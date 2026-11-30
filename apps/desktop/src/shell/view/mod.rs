@@ -30,6 +30,7 @@ pub(crate) mod inbox;
 mod narrow;
 mod narrow_story;
 mod peek_story;
+mod pi_mark;
 mod rhythm_stories;
 mod session;
 pub(crate) mod server_unavailable;
