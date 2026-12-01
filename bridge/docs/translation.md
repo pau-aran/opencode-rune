@@ -15,7 +15,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `toolResult` | Folded into the matching assistant tool's completed or error state. Text results are preserved; image blocks, implementation-specific details and nested calls are not forwarded. |
 | `bashExecution` | `shell` with command, text output, exit code, and truncation/cancel state. This is different from an assistant's `bash` tool. |
 | `compaction` / `compactionSummary` | The persisted compaction entry becomes a completed `compaction` with its summary. The model-only `compactionSummary` role isn't repeated. Pi does not retain the reason on the entry; reload uses `auto`. |
-| `system`, `branchSummary`, `custom` / `custom_message` | Not printed in Rune's transcript. Pi still loads them for its own context. |
+| `system`, `branchSummary`, `custom` / `custom_message` | Not printed in Rune's transcript. Pi still loads them for its own context. Live custom messages also emit `pi.message`. |
 | `session_info` | Supplies session title, not a transcript item. |
 | `model_change`, `thinking_level_change`, `usage`, `context_edit`, `branch_summary`, `custom`, `label` entries | No standalone transcript items. Assistant model and usage are read from the recorded message. Context edits and branch summaries are Pi's model context, not rewrites of what Rune shows. |
 | No Pi idle message | Synthesized from the final assistant stop reason on reload. `aborted` maps to interrupted; `error` maps to failed. A tool-only step does not end the run. |
@@ -39,12 +39,24 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `turn_end` | `session.step.ended` and cumulative `session.usage.updated`, or `session.step.failed`. Pi runs the tools before ending their assistant step. |
 | `agent_end` | Not terminal; Pi may still retry or recover. |
 | `agent_settled` | Exactly one `session.execution.succeeded`, `session.execution.failed`, or `session.execution.interrupted`. Abort closes the current part before the step failure, with no `session.step.ended`. |
+| `prompt` RPC response with `disposition: "handled"` and no agent run | `session.inbox.cancelled` removes the inbox item without adding a transcript message. The execution ends as succeeded, or interrupted if a stop was requested. |
 | `compaction_start`, `compaction_end` | `session.compaction.started`, then `session.compaction.ended` or `session.compaction.failed` within a run. |
 | `auto_retry_start`, `auto_retry_end` | Start emits `session.retry.scheduled` when a failed step is known; end has no separate event. |
 | `summarization_retry_scheduled`, `summarization_retry_attempt_start`, `summarization_retry_finished` | Dropped; the bridge reports compaction's final outcome instead. |
 | `session_info_changed` | In a run, `session.renamed` when Pi has a name; a rename requested through the HTTP route also emits it. |
 | `thinking_level_changed` | Invalidates the directory's catalogue during a run. The HTTP model route emits `session.model.selected` and invalidates the same catalogue. |
 | `queue_update`, `entry_appended` | No live projection. Only one admitted prompt runs per session at a time; attached/queued prompts and extension context cards are not supported. |
-| `bash_execution_update`, `extension_error`, `extension_ui_request` | Not projected. The bridge does not drive the direct RPC `bash` command, and extension UI is not part of this unit. |
+| `bash_execution_update`, `extension_error` | Not projected. The bridge does not drive the direct RPC `bash` command. |
+| `extension_ui_request` (`select`, `confirm`, `input`, `editor`) | `form.created`: a single string choice, yes/no, or free-text field. The form stays in `GET /api/session/{id}/form` until answered or cancelled. Rune's question dock ignores input placeholders and editor prefill, though the bridge includes both in the form. |
+| `extension_ui_request` (`notify`) | `tui.toast.show`, using Pi's `info`, `warning` or `error` severity. The [`pi-toast` plugin](../../plugins/pi-toast/) displays it in Rune. |
+| `extension_ui_request` (`setStatus`) | Dropped. Rune has no slot for Pi's keyed footer status. |
+| `extension_ui_request` (`setWidget`, `setTitle`) | `pi.widget` and `pi.title`; see [the extension event contract](extensions.md). The `pi-widget` plugin draws widgets; the title is available to plugins but does not rename the session. |
+| `extension_ui_request` (`set_editor_text`) | Dropped. The bridge does not replace Rune's composer text. |
 
 The `src/translate/fixtures/` turns were recorded from the unmodified Pi RPC subprocess during the Rune demo. RPC responses, system instructions, provider response IDs and diagnostics were removed. The tool turn preserves the documented step order, with three Pi tools rather than the oracle's one Code Mode `execute` call. The interrupted turn ended during reasoning, which Pi persisted as a partial block.
+
+## Extension dialogs and notifications
+
+A form reply returns the selected string, typed text, or Boolean to the originating Pi process. Dismissal, interruption, or a Pi timeout removes the form and sends a cancellation. A process exit also removes the form, but delivery to a dead process is impossible. Settled forms are not retained; late replies see `FormNotFoundError`. Pi does not report an extension's private `AbortSignal` to the bridge, so a signal can close Pi's wait before Rune's form disappears at run settlement.
+
+Rune doesn't display `tui.toast.show` natively; the bundled `pi-toast` plugin listens on the active server and displays it. Rune's toast API has no warning variant, so warning and info both use the default style.

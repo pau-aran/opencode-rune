@@ -28,10 +28,11 @@ type StepState = BetweenSteps
 /** Explicit execution and assistant-step state for one Pi prompt. */
 export type SessionStreamState = { type: "idle" } | { type: "running"; stepState: StepState; usage: ReturnType<typeof openCodeUsage> };
 
-/** Inputs from HTTP admission or Pi's JSONL event stream. */
+/** Inputs from HTTP admission, Pi RPC responses, or Pi's JSONL event stream. */
 export type SessionStreamInput = { type: "admitted"; usage: ReturnType<typeof openCodeUsage> }
   | { type: "pi"; event: JsonAgentSessionEvent; now: number; nextAssistantID: string }
   | { type: "unavailable"; error: StructuredError }
+  | { type: "handled"; inboxID: string; outcome: "succeeded" | "interrupted" }
   | { type: "aborted" };
 
 /** Project an open assistant header without replaying still-in-flight deltas in HTTP pages. */
@@ -53,7 +54,9 @@ export function stepSessionStream(state: SessionStreamState, sessionID: string, 
   if (input.type === "pi" && input.event.type !== "agent_settled") {
     return { events, state: stepPiEvent(state, run, input, events) };
   }
-  const aborted = input.type === "aborted" || (input.type === "pi" && input.event.type === "agent_settled" && input.event.aborted);
+  if (input.type === "handled") events.push({ type: "session.inbox.cancelled", data: { ...run, inboxID: input.inboxID } });
+  const aborted = input.type === "aborted" || (input.type === "handled" && input.outcome === "interrupted")
+    || (input.type === "pi" && input.event.type === "agent_settled" && input.event.aborted);
   const error = input.type === "unavailable" ? input.error
     : state.stepState.type === "between" ? state.stepState.previous?.error : undefined;
   if (state.stepState.type === "streaming") closeStream(state.stepState.step, run, events);

@@ -56,4 +56,4 @@ Sent on the `message_end` that Pi emits for each custom message it adds to the s
 
 ## Not forwarded here
 
-`notify`, `setStatus`, `set_editor_text` and the dialog methods (`select`, `confirm`, `input`, `editor`) belong to Rune's own toasts, status and forms (the `extension-ui` unit), not to `pi.*` events.
+`notify` and the dialog methods (`select`, `confirm`, `input`, `editor`) use Rune's toasts and forms, not `pi.*` events. `setStatus` and `set_editor_text` are dropped. See [the translation table](translation.md).

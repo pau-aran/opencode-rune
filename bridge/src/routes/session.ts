@@ -66,7 +66,7 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     }),
     // These are view reads even when Pi has no corresponding feature; see contract/endpoints.md.
     sessionRoute("GET", "/inbox", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/inbox", "get">)),
-    sessionRoute("GET", "/form", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/form", "get">)),
+    sessionRoute("GET", "/form", session => Response.json({ data: runtime.extensionUI.pendingForms(session.info.id) } satisfies Json200<"/api/session/{sessionID}/form", "get">)),
     sessionRoute("GET", "/permission", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/permission", "get">)),
     sessionRoute("PATCH", "", async (session, request) => {
       const body: unknown = await request.json().catch(() => undefined);
