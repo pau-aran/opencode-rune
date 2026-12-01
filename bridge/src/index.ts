@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { runSessionCli } from "./cli";
+import { PI_RUNE_SKILL_MARKDOWN } from "./pi-rune-env";
 import { startBridgeServer } from "./server";
 import { registerBridgeService } from "./service-registration";
 
@@ -12,14 +14,30 @@ const BRIDGE_VERSION =
     ? __PI_RUNE_BRIDGE_VERSION__
     : "local";
 
-async function serveBridge() {
+async function main() {
   const [command, ...args] = process.argv.slice(2);
   const version = process.env.OPENCODE_VERSION || BRIDGE_VERSION;
   if (command === "--version" && args.length === 0) {
     console.log(version);
     return;
   }
+  if (command === "--skill" && args.length === 0) {
+    process.stdout.write(PI_RUNE_SKILL_MARKDOWN);
+    return;
+  }
+  if (command === "--help" || command === "-h" || command === "help") {
+    console.log(USAGE);
+    return;
+  }
+  if (command === "session") {
+    process.exitCode = await runSessionCli(args);
+    return;
+  }
   if (command !== "serve") return usage();
+  await serveBridge(args, version);
+}
+
+async function serveBridge(args: string[], version: string) {
   const values = parseServeArgs(args);
   if (!values) return usage();
   const { service, hostname, port } = values;
@@ -40,7 +58,8 @@ async function serveBridge() {
   }
 
   const filename = process.env.OPENCODE_DESKTOP_SERVER_CHANNEL === "local" ? "service-local.json" : "service.json";
-  const result = await registerBridgeService(join(state, "opencode", filename), {
+  const serviceFile = join(state, "opencode", filename);
+  const result = await registerBridgeService(serviceFile, {
     id: randomBytes(8).toString("hex"),
     version,
     url: server.url.origin,
@@ -54,6 +73,7 @@ async function serveBridge() {
     return;
   }
 
+  server.setServiceFile(serviceFile);
   unregister = result.unregister;
 }
 
@@ -73,9 +93,19 @@ function parseServeArgs(args: string[]) {
   }
 }
 
+const USAGE = [
+  "Usage: pi-rune <command>",
+  "",
+  "Commands:",
+  "  serve [--service] [--hostname H] [--port P]",
+  "  session <list|get|new|prompt|wait|read|stop|open> [options]",
+  "  --skill      Print the bundled Pi Rune agent skill",
+  "  --version    Print the bridge version",
+].join("\n");
+
 function usage() {
-  console.error("Usage: pi-rune serve [--service] [--hostname H] [--port P]");
+  console.error(USAGE);
   process.exitCode = 1;
 }
 
-await serveBridge();
+await main();

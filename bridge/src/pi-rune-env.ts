@@ -1,0 +1,110 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
+import skillMarkdown from "../../skills/pi-rune/SKILL.md" with { type: "text" };
+import type { PiPoolOptions } from "./pi/index";
+import { openCodeSessionId } from "./translate/session-history";
+
+/** Bundled `skills/pi-rune/SKILL.md` text for `--skill` output and compiled bridge binaries. */
+export const PI_RUNE_SKILL_MARKDOWN: string = skillMarkdown;
+
+/** Mutable bridge endpoint coordinates populated as the HTTP server binds and registers. */
+export type BridgeEndpointRef = {
+  url?: string;
+  serviceFile?: string;
+};
+
+/** Resolve or materialize the `skills/pi-rune` directory passed to Pi via `--skill`. */
+export function resolvePiRuneSkillDirectory(stateDirectory?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const override = env.PI_RUNE_SKILL_DIR;
+  if (override !== undefined) {
+    const trimmed = override.trim();
+    return !trimmed || trimmed === "none" ? undefined : resolve(trimmed);
+  }
+  if (!isVirtualBunfsPath(import.meta.dir)) {
+    const repoSkillDir = resolve(import.meta.dir, "..", "..", "skills", "pi-rune");
+    if (existsSync(join(repoSkillDir, "SKILL.md"))) return repoSkillDir;
+  }
+  if (!stateDirectory) return undefined;
+  const targetDir = join(stateDirectory, "skills", "pi-rune");
+  const targetFile = join(targetDir, "SKILL.md");
+  writeFileIfChanged(targetDir, targetFile, PI_RUNE_SKILL_MARKDOWN, 0o644);
+  return targetDir;
+}
+
+/** Materialize a `pi-rune` CLI shim in `<stateDirectory>/bin` pointing at the running bridge entrypoint. */
+export function ensurePiRuneCliShim(stateDirectory?: string): string | undefined {
+  if (!stateDirectory) return undefined;
+  const binDir = join(stateDirectory, "bin");
+  const isCompiled = isVirtualBunfsPath(import.meta.dir);
+  const entryScript = resolve(import.meta.dir, "index.ts");
+  if (process.platform === "win32") {
+    const target = join(binDir, "pi-rune.cmd");
+    const body = isCompiled
+      ? `@echo off\r\n"${process.execPath}" %*\r\n`
+      : `@echo off\r\n"${process.execPath}" run "${entryScript}" %*\r\n`;
+    writeFileIfChanged(binDir, target, body, 0o755);
+    return binDir;
+  }
+  const target = join(binDir, "pi-rune");
+  const execLine = isCompiled
+    ? `exec ${shellQuotePosix(process.execPath)} "$@"`
+    : `exec ${shellQuotePosix(process.execPath)} run ${shellQuotePosix(entryScript)} "$@"`;
+  writeFileIfChanged(binDir, target, `#!/bin/sh\n${execLine}\n`, 0o755);
+  return binDir;
+}
+
+/** Build the PiProcessPool `spawnOptions` callback that injects Rune session context and `--skill`. */
+export function createBridgeSpawnOptions(options: {
+  stateDirectory?: string;
+  endpoint: BridgeEndpointRef;
+  custom?: PiPoolOptions["spawnOptions"];
+}): PiPoolOptions["spawnOptions"] {
+  const skillDir = resolvePiRuneSkillDirectory(options.stateDirectory);
+  const binDir = ensurePiRuneCliShim(options.stateDirectory);
+
+  return (piId, cwd) => {
+    const extra = options.custom?.(piId, cwd);
+    const basePathKey = process.platform === "win32" && !("PATH" in process.env) && "Path" in process.env ? "Path" : "PATH";
+    const inheritedPath = extra?.env?.[basePathKey] ?? process.env[basePathKey] ?? "";
+    const env: NodeJS.ProcessEnv = {
+      PI_RUNE_SESSION_ID: openCodeSessionId(piId),
+      ...(options.endpoint.url ? { PI_RUNE_URL: options.endpoint.url } : {}),
+      ...(options.endpoint.serviceFile ? { PI_RUNE_SERVICE_FILE: options.endpoint.serviceFile } : {}),
+      ...extra?.env,
+      ...(binDir ? { [basePathKey]: prependPath(binDir, inheritedPath) } : {}),
+    };
+    const args: string[] = [
+      ...(skillDir ? ["--skill", skillDir] : []),
+      ...(extra?.args ?? []),
+    ];
+    return { env, args };
+  };
+}
+
+function isVirtualBunfsPath(dir: string): boolean {
+  return dir.includes("$bunfs") || dir.includes("~BUN");
+}
+
+function prependPath(dir: string, existing: string): string {
+  if (!existing) return dir;
+  const parts = existing.split(delimiter);
+  if (parts[0] === dir) return existing;
+  return `${dir}${delimiter}${existing}`;
+}
+
+function shellQuotePosix(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+function writeFileIfChanged(dir: string, target: string, content: string, mode: number): void {
+  try {
+    if (existsSync(target) && readFileSync(target, "utf8") === content) return;
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const temp = `${target}.${process.pid}.tmp`;
+    writeFileSync(temp, content, { mode });
+    if (process.platform !== "win32") chmodSync(temp, mode);
+    renameSync(temp, target);
+  } catch (error) {
+    console.error(`Pi Rune could not prepare ${target}:`, error instanceof Error ? error.message : "unknown error");
+  }
+}

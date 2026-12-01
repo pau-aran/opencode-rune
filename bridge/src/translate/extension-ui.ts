@@ -50,7 +50,11 @@ function stepDialog(state: Extract<DialogState, { type: "created" }>, event: Dia
 type PendingDialog = { state: DialogState; rpc: DialogPeer; location?: Location; timer?: ReturnType<typeof setTimeout> };
 
 /** Translate Pi extension UI requests and settle each live session form once. */
-export function createExtensionUI(events: EventBus, forwardExtensionEvent?: (sessionID: string, request: ExtensionEvent) => void) {
+export function createExtensionUI(
+  events: EventBus,
+  forwardExtensionEvent?: (sessionID: string, request: ExtensionEvent) => void,
+  onFormChange?: (sessionID: string, delta: "opened" | "closed") => void,
+) {
   const pending = new Map<string, PendingDialog>();
   const observedPeers = new WeakSet<DialogPeer>();
 
@@ -78,6 +82,7 @@ export function createExtensionUI(events: EventBus, forwardExtensionEvent?: (ses
       dialog.timer.unref();
     }
     pending.set(id, dialog);
+    onFormChange?.(sessionID, "opened");
     if (!observedPeers.has(rpc)) {
       observedPeers.add(rpc);
       void rpc.exited.then(() => cancelSessionForms(sessionID, rpc));
@@ -94,6 +99,7 @@ export function createExtensionUI(events: EventBus, forwardExtensionEvent?: (ses
     dialog.state = state;
     pending.delete(id);
     clearTimeout(dialog.timer);
+    onFormChange?.(sessionID, "closed");
     if (state.type === "answered") events.publish("form.replied", { id, sessionID, answer: state.answer }, undefined, dialog.location);
     else events.publish("form.cancelled", { id, sessionID }, undefined, dialog.location);
     // Exit can make the pipe unwritable; the form is still removed and the response is never retried.
