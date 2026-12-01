@@ -16,9 +16,9 @@
 #
 # Environment, as the macOS build reads it (every artifact of a build gets the same):
 #   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `opencode-desktop --version` must report them
-#   OPENCODE_RUNE_WINDOW_TITLE                           default "OpenCode (Rune)"
-#   OPENCODE_RUNE_BUNDLE_ID                              default "anomaly.opencode-rune"
-#   OPENCODE_RUNE_URL_SCHEME                             default "opencode-rune"
+#   OPENCODE_RUNE_WINDOW_TITLE                           default "Pi Rune"
+#   OPENCODE_RUNE_BUNDLE_ID                              default "dev.pauaran.pi-rune"
+#   OPENCODE_RUNE_URL_SCHEME                             default "pi-rune"
 #
 # -Cargo runs cargo another way, such as a build throttle ("pwsh tools/cargo.ps1 +1.99.1").
 #

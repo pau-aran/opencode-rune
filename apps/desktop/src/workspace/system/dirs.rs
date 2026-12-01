@@ -30,8 +30,10 @@ use rune::dirs::AppDirs;
 
 use crate::App;
 
-const APP_ID: &str = "rune-opencode";
-const DEBUG_APP_ID: &str = "rune-opencode.debug";
+// Pi Rune keeps `pi-rune` (and `pi-rune.debug`, ...) wherever the table above says
+// `rune-opencode`, so it never shares a profile with upstream's OpenCode (Rune).
+const APP_ID: &str = "pi-rune";
+const DEBUG_APP_ID: &str = "pi-rune.debug";
 
 /// The app's folders, for code that removes them (`install`).
 pub(crate) fn app() -> Option<&'static AppDirs> {
@@ -55,7 +57,7 @@ fn release_id() -> &'static str {
 }
 
 fn pr_id() -> String {
-    match option_env!("OPENCODE_RUNE_BUNDLE_ID").and_then(|id| id.strip_prefix("anomaly.opencode-rune.pr.")) {
+    match option_env!("OPENCODE_RUNE_BUNDLE_ID").and_then(|id| id.strip_prefix("dev.pauaran.pi-rune.pr.")) {
         Some(n) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => format!("{APP_ID}.pr-{n}"),
         // Stable and beta are apps of their own beside dev's (`win_install::side_by_side`), each
         // with its own `userData` as OpenCode Desktop's channels have; dev keeps `rune-opencode`.
@@ -90,7 +92,7 @@ pub fn cache() -> Option<PathBuf> {
 /// macOS keeps the folder it always had.
 pub fn logs() -> Option<PathBuf> {
     let app = app()?;
-    Some(if cfg!(target_os = "macos") { app.sibling("opencode-rune").logs().to_owned() } else { app.logs().to_owned() })
+    Some(if cfg!(target_os = "macos") { app.sibling("pi-rune").logs().to_owned() } else { app.logs().to_owned() })
 }
 
 /// The motion log (`motion.jsonl`).

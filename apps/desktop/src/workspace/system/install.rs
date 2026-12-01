@@ -323,16 +323,16 @@ fn data_free(exe: &Path) -> Result<(), String> {
 }
 
 /// The data folder an installed build keeps (`dirs::app`), from its id: a pull request's build,
-/// stable and beta their own, dev (and a local build) `rune-opencode`; every build
-/// `rune-opencode` under this run's `RUNE_DIRS_ROOT`.
+/// stable and beta their own, dev (and a local build) `pi-rune`; every build
+/// `pi-rune` under this run's `RUNE_DIRS_ROOT`.
 fn folder_of(id: &str) -> String {
     if crate::dirs::rooted() {
-        return "rune-opencode".to_owned();
+        return "pi-rune".to_owned();
     }
-    match id.strip_prefix("anomaly.opencode-rune.") {
-        Some(own @ ("stable" | "beta")) => format!("rune-opencode.{own}"),
-        Some(own) => own.strip_prefix("pr.").map_or_else(|| "rune-opencode".to_owned(), |n| format!("rune-opencode.pr-{n}")),
-        None => "rune-opencode".to_owned(),
+    match id.strip_prefix("dev.pauaran.pi-rune.") {
+        Some(own @ ("stable" | "beta")) => format!("pi-rune.{own}"),
+        Some(own) => own.strip_prefix("pr.").map_or_else(|| "pi-rune".to_owned(), |n| format!("pi-rune.pr-{n}")),
+        None => "pi-rune".to_owned(),
     }
 }
 

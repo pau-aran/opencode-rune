@@ -247,7 +247,9 @@ fn menu(s: &App) -> Menu {
         }
         (m, title, sub)
     });
-    menus.fold(Menu::new(opencode_i18n::t!("desktop.menu.app")).standard(W).remembers_focus().group(opencode_i18n::t!("desktop.menu.app")), |menu, (m, title, sub)| {
+    // Pi Rune: the menu is the app's name, not the locale's "OpenCode" (`desktop.menu.app`).
+    let app = crate::launch::window_title();
+    menus.fold(Menu::new(app).standard(W).remembers_focus().group(app), |menu, (m, title, sub)| {
         menu.submenu(format!("app-menu-{m}"), title, sub)
     })
 }
