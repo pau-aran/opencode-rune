@@ -47,7 +47,8 @@ use super::feed;
 use super::platform::Platform;
 use super::protocol::{ArchiveFormat, Target};
 
-pub const EXE: &str = "opencode-desktop.exe";
+/// The app's exe in an install, as the setup names it (`win_install::EXE`).
+pub use win_install::EXE;
 
 /// Who signs every program and library of a release: the signing certificate's subject name as
 /// `CertGetNameStringW` reads it (`CERT_NAME_SIMPLE_DISPLAY_TYPE`: the CN), the identity Azure

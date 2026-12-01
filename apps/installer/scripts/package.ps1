@@ -1,9 +1,13 @@
-# Builds OpenCode (Rune)'s Windows artifacts into -Out:
+# Builds Pi Rune's Windows artifacts into -Out:
 #
-#   OpenCode-Rune-<version>-windows-<arch>.tar.zst    the install folder (opencode-desktop.exe, opencode-desktop.dll,
-#                                                     the toasts' icon, the licences), the updater's windows-<arch>-zst target
-#   OpenCode-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
-#   OpenCode-Rune-<version>-windows-<arch>-setup.exe  the setup, with the .tar.zst payload embedded
+#   Pi-Rune-<version>-windows-<arch>.tar.zst    the install folder (pi-rune.exe, pi-rune.dll, pi-rune-bridge.exe,
+#                                               the toasts' icon, the licences), the updater's windows-<arch>-zst target
+#   Pi-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
+#   Pi-Rune-<version>-windows-<arch>-setup.exe  the setup (pi-rune-setup.exe), with the .tar.zst payload embedded
+#
+# Cargo's names stay upstream's (opencode-desktop.exe, opencode_desktop_app.dll,
+# opencode-rune-setup.exe); the install's are Pi Rune's, renamed here when staged. pi-rune.exe and
+# pi-rune.dll are crates/win-install/src/product.rs's EXE and DLL: change them together.
 #
 #   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|dev] [-Arch x64|arm64] [-Cargo <command>] [-Payload <archive>]
 #
@@ -15,7 +19,7 @@
 # so the setup installs the same signed files the updater downloads. It writes the setup alone.
 #
 # Environment, as the macOS build reads it (every artifact of a build gets the same):
-#   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `opencode-desktop --version` must report them
+#   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `pi-rune.exe --version` must report them
 #   OPENCODE_RUNE_WINDOW_TITLE                           default "Pi Rune"
 #   OPENCODE_RUNE_BUNDLE_ID                              default "dev.pauaran.pi-rune"
 #   OPENCODE_RUNE_URL_SCHEME                             default "pi-rune"
@@ -48,7 +52,7 @@ $triple = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }
 if ($cross) { $target = Join-Path $target $triple }
 $bin = Join-Path $target ($(if ($Profile -eq 'release') { 'release' } else { 'debug' }))
 $flags = @(if ($Profile -eq 'release') { '--release' }) + @(if ($cross) { '--target', $triple })
-$stem = "OpenCode-Rune-$version-windows-$Arch"
+$stem = "Pi-Rune-$version-windows-$Arch"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 
@@ -68,8 +72,8 @@ if ($Payload) {
         # source (perf/README.md). Only the debug directory of the exe differs from a build without:
         # release.ps1 asks for the line tables, in a way that keeps every symbol's name.
         $symbols = $env:OPENCODE_RUNE_SYMBOLS -eq '1' -or $env:GITHUB_HEAD_REF -match 'symbols'
-        # The shipped app is two files: a thin opencode-desktop.exe (apps/desktop-thin) that loads the
-        # app from opencode-desktop.dll beside it (apps/desktop-library: the same code, allocator and
+        # The shipped app is two files: a thin pi-rune.exe (apps/desktop-thin) that loads the
+        # app from pi-rune.dll beside it (apps/desktop-library: the same code, allocator and
         # profile as the one-file exe). Windows Defender checks a new exe before its first process
         # exists at 30-36 ms per MiB of the exe, and does not check a library that way
         # (apps/desktop-thin/src/main.rs has the numbers). A build that records a profile
@@ -93,21 +97,25 @@ if ($Payload) {
     $stage = Join-Path $Out 'stage'
     Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
     New-Item -ItemType Directory $stage | Out-Null
-    $exe = Join-Path $stage 'opencode-desktop.exe'
+    $exe = Join-Path $stage 'pi-rune.exe'
     if ($thin) {
         Copy-Item (Join-Path $appBin 'opencode-desktop-thin.exe') $exe
-        Copy-Item (Join-Path $appBin 'opencode_desktop_app.dll') (Join-Path $stage 'opencode-desktop.dll')
+        Copy-Item (Join-Path $appBin 'opencode_desktop_app.dll') (Join-Path $stage 'pi-rune.dll')
     } else {
         Copy-Item (Join-Path $appBin 'opencode-desktop.exe') $exe
     }
     if (-not $cross) {
         $reported = (& $exe --version | Out-String).Trim()
-        if ($reported -ne "opencode-rune $version ($channel)") { throw "opencode-desktop --version reported '$reported', expected 'opencode-rune $version ($channel)'" }
+        if ($reported -ne "opencode-rune $version ($channel)") { throw "pi-rune.exe --version reported '$reported', expected 'opencode-rune $version ($channel)'" }
     }
-    if ($env:OPENCODE_RUNE_BUNDLE_CLI -ne '0') {
-        $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled opencode-cli.' }
-        & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
-        if ($LASTEXITCODE -ne 0) { throw 'fetching bundled opencode-cli failed' }
+    # Pi Rune's server is the Pi bridge, never OpenCode's CLI: the install carries the bridge
+    # compiled to one exe (bridge/scripts/compile.ts), once that script is in the checkout.
+    if (Test-Path (Join-Path $root 'bridge/scripts/compile.ts')) {
+        if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { throw 'Need bun on PATH to compile the Pi bridge.' }
+        & bun install --cwd (Join-Path $root 'bridge') --frozen-lockfile
+        if ($LASTEXITCODE -ne 0) { throw 'installing the Pi bridge dependencies failed' }
+        & bun run --cwd (Join-Path $root 'bridge') compile -- --target "bun-windows-$Arch" --outfile (Join-Path $stage 'pi-rune-bridge.exe')
+        if ($LASTEXITCODE -ne 0) { throw 'compiling the Pi bridge failed' }
     }
     Copy-Item (Join-Path $root 'apps/desktop/assets/icon/art-512.png') (Join-Path $stage 'notification-icon.png')
     Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE')

@@ -1,12 +1,19 @@
 //! The identity a build installs under: what people see, and the ids Windows keys it by.
 
-/// The app's executable in the install root.
-pub const EXE: &str = "opencode-desktop.exe";
-/// Who Apps & features and the exe's version resource (CompanyName) say made the app: `OpenCode`,
-/// as OpenCode Desktop shows in both. A display name only; the signature the updater trusts is
-/// the certificate's (`updater::windows::EXPECTED_PUBLISHER` in the app).
-pub const PUBLISHER: &str = "OpenCode";
-pub const HOMEPAGE: &str = "https://opencode.ai";
+/// The app's executable in the install root: Pi Rune's own name, so Explorer's icon cache (keyed
+/// by the file's path) never shows an older build's logo for it. Cargo still builds
+/// `opencode-desktop.exe`; `apps/installer/scripts/package.ps1` renames it when it stages.
+pub const EXE: &str = "pi-rune.exe";
+/// The app's library beside [`EXE`] in a packaged build (`apps/desktop-thin` loads it).
+pub const DLL: &str = "pi-rune.dll";
+/// The executable every install before Pi Rune's own names had: kept only to recognise what
+/// those installs registered (a taskbar pin, `opencode://`).
+pub const LEGACY_EXE: &str = "opencode-desktop.exe";
+/// Who Apps & features and the exe's version resource (CompanyName) say made the app: Pi Rune's
+/// maintainer. A display name only; the signature the updater trusts is the certificate's
+/// (`updater::windows::EXPECTED_PUBLISHER` in the app).
+pub const PUBLISHER: &str = "pau-aran";
+pub const HOMEPAGE: &str = "https://github.com/pau-aran/pi-rune";
 /// The scheme OpenCode Desktop registers. The install takes it too, so `opencode://open?project=…`
 /// opens the project here; OpenCode Desktop takes it back each time it starts.
 pub const OPENCODE_SCHEME: &str = "opencode";
@@ -113,7 +120,7 @@ impl Product {
         let h = (hash & !(0xf << 76) | (0x4 << 76)) & !(0x3 << 62) | (0x2 << 62);
         format!("{{{:08x}-{:04x}-{:04x}-{:04x}-{:012x}}}", h >> 96, (h >> 80) & 0xffff, (h >> 64) & 0xffff, (h >> 48) & 0xffff, h & 0xffff_ffff_ffff)
     }
-    /// The install folder's name: the name without parentheses (`OpenCode Rune`).
+    /// The install folder's name: the name without parentheses (`Pi Rune`).
     pub fn folder(&self) -> String {
         self.name.replace(['(', ')'], "").split_whitespace().collect::<Vec<_>>().join(" ")
     }

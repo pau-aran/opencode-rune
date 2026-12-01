@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use windows_registry::CURRENT_USER;
 
 use crate::product::FAMILY;
-use crate::{EXE, HOMEPAGE, OPENCODE_SCHEME, PUBLISHER, Product};
+use crate::{EXE, HOMEPAGE, LEGACY_EXE, OPENCODE_SCHEME, PUBLISHER, Product};
 
 /// The toast icon the install folder ships (the release zip carries it beside the app).
 pub const NOTIFICATION_ICON: &str = "notification-icon.png";
@@ -124,15 +124,15 @@ fn identity_key(p: &Product) -> String {
 }
 
 /// Gives `opencode://` back to OpenCode Desktop when an earlier Rune build took it: the scheme
-/// still starts an `opencode-desktop.exe` (any Rune build, in any folder) or a program that's
-/// gone. It points at OpenCode Desktop's executable when OpenCode Desktop is installed (found from
+/// still starts a `pi-rune.exe` or, from before the rename, an `opencode-desktop.exe` (any Rune
+/// build, in any folder) or a program that's gone. It points at OpenCode Desktop's executable when OpenCode Desktop is installed (found from
 /// its own Apps & features entry: OpenCode, then Beta, then Dev), as OpenCode Desktop registers it
 /// (`app.setAsDefaultProtocolClient`), and is removed otherwise. Any other program's stays.
 pub fn hand_back_opencode() -> Option<String> {
     let path = format!(r"Software\Classes\{OPENCODE_SCHEME}");
     let command = CURRENT_USER.open(format!(r"{path}\shell\open\command")).ok()?.get_string("").ok()?;
     let program = PathBuf::from(command.trim_start().trim_start_matches('"').split('"').next().unwrap_or_default().trim());
-    let ours = program.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(EXE));
+    let ours = program.file_name().is_some_and(|n| [EXE, LEGACY_EXE].iter().any(|exe| n.to_string_lossy().eq_ignore_ascii_case(exe)));
     if !ours && program.is_file() {
         return None;
     }
