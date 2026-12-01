@@ -1,29 +1,24 @@
-# logo: replace the OpenCode wordmark on the new-session page with a `π` mark
+# logo: a native Pi Rune logo and app icon
 
-Repo: the Rune fork, worktree `~/dev/opencode-rune-wt/logo`, branch `logo` (based on `pi`). Follow that repo's `AGENTS.md`: no tests, explicit state machines, guardrails.
+Repo root. Read `tasks/_wave5-common.md` and `tasks/logo.md`'s history (`apps/desktop/src/shell/view/pi_mark.rs`, wave 1).
 
 ## Goal
-A new-session tab shows a static `π` mark where the OpenCode wordmark was, drawn in the same pin-grid style and placement so it looks native in dark and light themes.
+The user wants the logo "more native". Today:
+- The new-session mark is five flat rectangles approximating pi.dev's logo (`https://pi.dev/logo-auto.svg`), colours washed 40% toward white, same in light and dark.
+- The window/taskbar/dock icon, Linux `.desktop` icon, Windows `.ico` and macOS `.icns` (`apps/desktop/assets/icon*`, `assets/icon/build.py`) are still OpenCode's.
+- Other places may still draw OpenCode's mark (loading/boot screen, about, empty states, tray, notifications, favicon for `apps/web`).
 
-## Constraint: smallest possible diff against upstream
-Upstream changes this repo daily and we merge it regularly. Every line changed in an upstream file is a future merge conflict.
+## Work
+1. **Investigate** how upstream draws its own wordmark and icons natively (vector paths via Rune/`rune-parts`, theme tokens, the Easter-egg wordmark in `features/egg`), and every place an OpenCode logo or icon is drawn or bundled. Fetch the real pi.dev logo SVG(s).
+2. **Make the mark native**: draw the real pi logo geometry as vector, using the app's theme (light/dark, accent tokens) the way upstream draws its wordmark, crisp at any zoom. Keep it in fork-owned files.
+3. **App icon**: generate Pi Rune icons for every platform from the pi logo with the existing `assets/icon/build.py` pipeline (or document why not), and replace the files. Check the Windows exe icon resource (`crates/win-install`, `apps/desktop/build.rs`) and Linux packaging pick them up.
+4. Replace any other OpenCode logo found in step 1 with the same mark, fewest upstream lines possible.
 
-- The wordmark is drawn by the Easter-egg feature (`features/egg`), called from `apps/desktop/src/shell/view/draft.rs`. Leave `features/egg` unchanged.
-- Add the new mark as new code in a new file, and change only the call site in `draft.rs` to use it. The Easter egg stops appearing on that page; that is accepted.
-- The mark is static: no interaction, no animation, no state.
+If the logo direction is a matter of taste (colours, washed vs. full, wordmark "Pi Rune" text beside it or not), produce 2–3 variants as snapshots in `/tmp/pi-rune-logo/variants/`, implement the one you judge best, and list the others in your report so the user can choose.
 
-## Build and look
-```sh
-export PATH="$HOME/.cargo/bin:$PATH"
-cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs
-RUNE_DIRS_ROOT=/tmp/pi-rune-logo ./target/dev-fast/opencode-desktop --fixture apps/desktop/assets/fixture.json
-```
-`target/` in this worktree is a pre-seeded copy, so the first build recompiles only workspace crates. A fixture run needs no server. The repo's `--snap` mode renders a view to PNG offscreen (see `README.md`); a live window can be captured with `grim` using geometry from `hyprctl clients -j`. Close every window you open.
+## Ports
+Direct mode bridge on `4321`, `RUNE_DIRS_ROOT=/tmp/pi-rune-logo`.
 
 ## Done when
-- You looked at a screenshot of a new-session tab in dark theme and one in light theme, and each shows the `π` mark, centred where the wordmark was, with no OpenCode wordmark.
-- `scripts/guardrails.sh` passes.
-- `git diff --stat pi..logo` touches `draft.rs`, the new file, and only the module/registration lines needed to reach it.
-- The branch is committed in one work unit and pushed.
-
-Report: the diff stat, where the two screenshots are saved, and anything in this brief that turned out wrong.
+- Snapshots you looked at, light and dark, of the new-session page and any other replaced place; the generated icon PNGs looked at.
+- `scripts/guardrails.sh` passes. Report files changed (binary assets listed separately) and upstream line count.
