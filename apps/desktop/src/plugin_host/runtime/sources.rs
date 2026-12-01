@@ -169,9 +169,15 @@ pub fn scripts(origin: &Origin, files: &[(String, String)], folder: &str, entry:
     origin.scripts_with_luaurc(files, folder, entry, parent_luaurc(), precompiled())
 }
 
+/// Pi Rune: the built-ins without the ones `plugins/pi-rune-skip.txt` lists.
+pub fn builtins() -> Vec<Found> {
+    let skip = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins/pi-rune-skip.txt"));
+    upstream_builtins().into_iter().filter(|f| !skip.lines().any(|l| l.trim() == f.manifest.id)).collect()
+}
+
 /// The built-ins: the copies built into the binary, after (in a debug build) the repository's
 /// folders, so saving one reloads it. A release build reads no file here.
-pub fn builtins() -> Vec<Found> {
+fn upstream_builtins() -> Vec<Found> {
     #[cfg(disk_builtins)]
     {
         opencode_plugin_runtime::sources::scan(Tier::Bundled, disk::root())
