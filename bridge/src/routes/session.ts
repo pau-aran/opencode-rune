@@ -38,10 +38,17 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     { method: "GET", pattern: active, handle: () => Response.json({ data: runtime.activeSessions() } satisfies Json200<"/api/session/active", "get">) },
     { method: "GET", pattern: root, async handle(request) {
       const query = new URL(request.url).searchParams;
-      const directory = query.get("location[directory]") ?? undefined;
+      const directory = query.get("location[directory]") ?? query.get("directory") ?? undefined;
       const parentID = query.get("parentID");
-      const projectID = query.get("projectID");
-      const sessions = (await runtime.listSessions(directory)).filter(({ info }) => (parentID === null || parentID === info.parentID) && (projectID === null || projectID === info.projectID));
+      const projectID = query.get("projectID") ?? query.get("project");
+      const sessions = (await runtime.listSessions(directory)).filter(({ info }) => {
+        const matchesParent = parentID === null
+          ? true
+          : parentID === "null"
+            ? info.parentID === undefined
+            : info.parentID === parentID;
+        return matchesParent && (projectID === null || projectID === info.projectID);
+      });
       sessions.sort(({ info: a }, { info: b }) => a.time.updated - b.time.updated || a.id.localeCompare(b.id));
       const page = sessionPage(sessions, query, 100, session => session.info.id);
       if (!page) return invalidSessionCursor();
@@ -52,16 +59,33 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     { method: "POST", pattern: root, async handle(request) {
       const raw: unknown = await request.json().catch(() => undefined);
       if (!isObject(raw)) return invalidSessionRequest("Expected a session location");
-      if (raw.parentID != null) return unsupportedSessionRequest("Pi does not create child sessions");
-      const directory = isObject(raw.location) ? raw.location.directory : requestDirectory(new URL(request.url));
-      if (typeof directory !== "string" || !isAbsolute(directory)) return invalidSessionRequest("Session directory must be absolute");
       // Rune's IDs (opencode-kit client/ids.rs) are `ses_` and base62; `ses_cli_` stays reserved for Pi CLI sessions.
       if (raw.id != null && (typeof raw.id !== "string" || !/^ses_[A-Za-z0-9]+$/.test(raw.id))) return invalidSessionRequest("Invalid session ID");
+      let parentID: string | undefined;
+      let parentDirectory: string | undefined;
+      if (raw.parentID != null) {
+        if (typeof raw.parentID !== "string" || !/^ses_[A-Za-z0-9_-]+$/.test(raw.parentID)) {
+          return invalidSessionRequest("Invalid parent session ID");
+        }
+        if (raw.id === raw.parentID) return invalidSessionRequest("Session cannot be its own parent");
+        const parent = await runtime.findSession(raw.parentID);
+        if (!parent) {
+          return Response.json(
+            { _tag: "SessionNotFoundError", sessionID: raw.parentID, message: "Parent Pi session not found" } satisfies Schemas["SessionNotFoundErrorEncoded"],
+            { status: 404 },
+          );
+        }
+        parentID = parent.info.id;
+        parentDirectory = parent.info.location.directory;
+      }
+      const explicitDir = isObject(raw.location) ? raw.location.directory : undefined;
+      const directory = explicitDir ?? parentDirectory ?? requestDirectory(new URL(request.url));
+      if (typeof directory !== "string" || !isAbsolute(directory)) return invalidSessionRequest("Session directory must be absolute");
       // Pi has one agent, `pi`, so `agent` needs no switch; the model is applied before the first prompt.
       const model = raw.model == null ? undefined : parseModelRef(raw.model);
       if (model && "error" in model) return invalidSessionRequest(model.error);
       const title = typeof raw.title === "string" ? raw.title.trim() || undefined : undefined;
-      return Response.json({ data: await runtime.createSession(directory, title, raw.id ?? undefined, model) } satisfies Json200<"/api/session", "post">);
+      return Response.json({ data: await runtime.createSession(directory, title, raw.id ?? undefined, model, parentID) } satisfies Json200<"/api/session", "post">);
     } },
     sessionRoute("GET", "", async session => Response.json({ data: await runtime.sessionDetails(session) } satisfies Json200<"/api/session/{sessionID}", "get">)),
     sessionRoute("GET", "/message", async (session, _, url) => {
@@ -81,6 +105,14 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       const body: unknown = await request.json().catch(() => undefined);
       if (!isObject(body) || typeof body.title !== "string" || !body.title.trim()) return invalidSessionRequest("Session title must not be empty");
       await runtime.renameSession(session, body.title.trim());
+      return new Response(null, { status: 204 });
+    }),
+    sessionRoute("POST", "/view", async (session, request) => {
+      const body: unknown = await request.json().catch(() => undefined);
+      if (!isObject(body) || typeof body.idle !== "number" || !Number.isFinite(body.idle)) {
+        return invalidSessionRequest("Expected a numeric idle timestamp");
+      }
+      runtime.markSessionViewed(session, body.idle);
       return new Response(null, { status: 204 });
     }),
     sessionRoute("DELETE", "", async session => {

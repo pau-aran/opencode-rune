@@ -2,8 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 import { hostname, tmpdir } from "node:os";
 import { EventBus } from "./events";
 import { CatalogStore } from "./catalog/store";
-import { createBridgeRuntime } from "./runtime";
+import { createBridgeRuntime, type BridgeRuntimeOptions } from "./runtime";
 import { createFormRoutes } from "./routes/form";
+import { createPiControlRoutes } from "./routes/pi-control";
 import { createSessionRoutes } from "./routes/session";
 import type { PtySocketData } from "./local/pty";
 import type { components } from "./opencode-api";
@@ -19,10 +20,14 @@ export function startBridgeServer(options: {
   version: string;
   password?: string;
   stateDirectory?: string;
+  spawnOptions?: BridgeRuntimeOptions["spawnOptions"];
 }) {
   const events = new EventBus();
   const workspace = createWorkspace(events, options.stateDirectory);
-  const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore());
+  const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
+    stateDirectory: options.stateDirectory,
+    spawnOptions: options.spawnOptions,
+  });
   const credentials = options.password === undefined
     ? undefined
     : Buffer.from(`opencode:${options.password}`).toString("base64");
@@ -32,6 +37,7 @@ export function startBridgeServer(options: {
     ...workspace.routes,
     ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd }),
     ...createSessionRoutes(runtime),
+    ...createPiControlRoutes(runtime),
     ...createFormRoutes(runtime.extensionUI),
     ...declinedRoutes,
     ...Object.entries(bootResponses).map(([pathname, response]) => ({
@@ -86,7 +92,7 @@ export function startBridgeServer(options: {
   });
 
   return Object.assign(server, { async close() {
-    await Promise.all([workspace.close(), server.stop(true), runtime.pool.close()]);
+    await Promise.all([workspace.close(), server.stop(true), runtime.close()]);
   } });
 }
 
