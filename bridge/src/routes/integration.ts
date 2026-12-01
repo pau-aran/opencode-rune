@@ -4,6 +4,7 @@ import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";
 import type { CatalogRoute } from "./catalog";
+import { createPackageRoutes } from "./packages";
 
 /** Serve Rune's provider integrations and delegate credential changes to the Pi CLI. */
 export function createIntegrationRoutes(catalog: CatalogStore, events: EventBus): CatalogRoute[] {
@@ -27,11 +28,15 @@ export function createIntegrationRoutes(catalog: CatalogStore, events: EventBus)
       case "unsupported-prompt": return Response.json({
         message: "This provider requires more input than an API key. Run pi auth login <provider> --api-key in a terminal.",
       }, { status: 501 });
+      case "extension-only": return Response.json({
+        message: "This provider comes from a Pi extension and cannot be configured via pi auth login. Run /login inside pi or set its environment variable, then reload.",
+      }, { status: 501 });
       case "failed": return invalidCredentialRequest("Pi could not complete the credential change. Check pi auth check --json or try pi auth in a terminal.");
     }
   }
 
   return [
+    ...createPackageRoutes(catalog, events),
     { method: "GET", pattern: list, handle: async (request) => {
       const directory = requestDirectory(new URL(request.url));
       const snapshot = await catalog.get(directory).catch(() => undefined);
