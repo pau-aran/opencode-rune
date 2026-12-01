@@ -8,7 +8,7 @@ import { PiProcessPool, type PiRpc, type PiRpcEvent, type PiSessionSummary } fro
 import { piExtensionEvent } from "./translate/extension-events";
 import { createExtensionUI } from "./translate/extension-ui";
 import {
-  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId,
+  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, transcriptExecutionTimes,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
 } from "./translate/session-history";
 import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
@@ -34,6 +34,7 @@ export function newBridgeMessageId(now: number): string {
 /** The one event bus, Pi pool and catalog shared by all session and model routes. */
 export function createBridgeRuntime(version: string, resolveLocation: (directory: string) => Promise<Schemas["Location.PublicInfo"]>, events: EventBus, catalog: CatalogStore) {
   const drafts = new Map<string, SessionInfo>();
+  const executionTimes = new Map<string, Pick<SessionInfo["time"], "busy" | "idle">>();
   const runs = new Map<string, Run>();
   const children = new Map<string, PiRpc>();
   const known = new Map<string, PiSessionSummary>();
@@ -67,10 +68,13 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       if (!runs.has(id)) drafts.delete(id);
       const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd);
       projects.set(summary.cwd, project);
-      return openCodeSessionInfo(summary, (await project).project.id, summary.parentSession && idsByPath.get(summary.parentSession));
+      const info = openCodeSessionInfo(summary, (await project).project.id, summary.parentSession && idsByPath.get(summary.parentSession));
+      return sessionDetails({ type: "saved", info, path: summary.path });
     }));
     const savedIds = new Set(sessions.map(session => session.id));
-    return sessions.concat([...drafts.values()].filter(info => !savedIds.has(info.id) && (!directory || info.location.directory === directory)));
+    return sessions.concat([...drafts.values()]
+      .filter(info => !savedIds.has(info.id) && (!directory || info.location.directory === directory))
+      .map(info => withExecutionTimes(info, [])));
   }
 
   async function findSession(sessionID: string, directory?: string): Promise<RuntimeSession | undefined> {
@@ -117,10 +121,14 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const tail = messages.at(-1);
     const run = runs.get(session.info.id);
     return {
-      ...session.info, ...transcriptUsage(messages),
-      ...(run ? { time: { ...session.info.time, busy: run.item.time.created } } : {}),
-      ...(tail?.type === "idle" && !run ? { outcome: tail.outcome, time: { ...session.info.time, idle: tail.time.created } } : {}),
+      ...withExecutionTimes(session.info, messages), ...transcriptUsage(messages),
+      ...(tail?.type === "idle" && !run ? { outcome: tail.outcome } : {}),
     };
+  }
+
+  function withExecutionTimes(info: SessionInfo, messages: readonly Message[]): SessionInfo {
+    const execution = executionTimes.get(info.id) ?? transcriptExecutionTimes(messages);
+    return { ...info, time: { ...info.time, ...execution } };
   }
 
   function submitPrompt(session: RuntimeSession, item: InboxUser) {
@@ -142,8 +150,9 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const { type, payload, delivery } = item;
     events.publish("session.inbox.enqueued", { sessionID, inboxID, item: { type, payload, delivery } }, sessionID, session.info.location);
     try {
-      const usage = transcriptUsage(await sessionMessages(session));
-      transition(run, { type: "admitted", usage });
+      const messages = await sessionMessages(session);
+      if (!executionTimes.has(sessionID)) executionTimes.set(sessionID, transcriptExecutionTimes(messages));
+      transition(run, { type: "admitted", usage: transcriptUsage(messages) });
       if (run.phase.type === "stopping-start") return finishPrompt(run, { type: "aborted" });
       const rpc = await acquire(sessionID, directory);
       const { sessionFile: path } = await rpc.ready;
@@ -219,6 +228,12 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     for (const { type, data } of result.events) {
       const transient = type.endsWith(".delta") || type === "session.tool.progress" || type === "session.usage.updated";
       const location = type.startsWith("session.execution.") || type === "session.usage.updated" ? undefined : run.session.info.location;
+      // packages/core/src/session/projector.ts: start and settlement update separate clocks.
+      if (type === "session.execution.started") {
+        executionTimes.set(id, { ...executionTimes.get(id), busy: Date.now() });
+      } else if (type === "session.execution.succeeded" || type === "session.execution.interrupted" || type === "session.execution.failed") {
+        executionTimes.set(id, { ...executionTimes.get(id), idle: Date.now() });
+      }
       events.publish(type, data, transient ? undefined : id, location);
     }
   }
@@ -272,6 +287,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     }
     drafts.delete(id);
     known.delete(id);
+    executionTimes.delete(id);
     events.publish("session.deleted", { sessionID: id }, id, location);
   }
 

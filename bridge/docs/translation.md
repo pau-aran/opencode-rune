@@ -6,6 +6,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 
 - Rune-created `ses_…` IDs are passed unchanged to Pi; CLI UUIDs are exposed as `ses_cli_<uuid>` and decoded before acquiring a process. Rune receives a draft immediately with no Pi process. A model selection can start Pi before the prompt; Pi still writes the session only once it has a conversation to save. Unprompted drafts are lost if the bridge restarts.
 - Both clients use Pi's JSONL history. The bridge projects only the active parent chain. Historical message IDs come from Pi entry IDs. Live Pi messages have timestamps but **no entry IDs** until the append after `message_end`. The bridge binds the IDs it already sent (including Rune's prompt ID) to Pi entry IDs at settlement in an adjacent `.rune-ids.json` file. No transcript content is stored there. A hard exit before settlement can lose the live IDs, not the Pi history.
+- Session detail and list retain the latest execution start (`time.busy`) after recording its settlement (`time.idle`). After a bridge restart, Pi JSONL has no execution events, so the first assistant step and the synthesized idle marker stand in for those times.
 - Session information uses Pi's session name, or a short first-prompt title without a second model call. Cost and usage come from Pi's assistant usage, not from an invented title call. The exact live reasoning duration is not recorded on Pi content blocks; the reloaded duration is an estimate based on the saved step times.
 
 | Pi message or entry | OpenCode projection |

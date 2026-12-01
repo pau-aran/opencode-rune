@@ -47,6 +47,19 @@ export function transcriptUsage(messages: readonly Message[]) {
   return total;
 }
 
+/** Estimate saved execution times from the first assistant step and the final idle marker. */
+export function transcriptExecutionTimes(messages: readonly Message[]): Pick<Schemas["Session.Info"]["time"], "busy" | "idle"> {
+  const lastStep = messages.findLastIndex(message => message.type === "assistant");
+  let busy: number | undefined;
+  for (let i = lastStep; i >= 0; i--) {
+    const message = messages[i]!;
+    if (message.type === "idle") break;
+    if (message.type === "assistant") busy = message.time.created;
+  }
+  const idle = messages.findLast(message => message.type === "idle")?.time.created;
+  return { busy, idle };
+}
+
 /** Use a Pi session name when set; otherwise use the first prompt as a local title. */
 export function openCodeSessionInfo(summary: PiSessionSummary, projectID: string, parentID?: string): Schemas["Session.Info"] {
   return {
