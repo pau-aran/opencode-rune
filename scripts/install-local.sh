@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Pi Rune: installs Pi Rune for the current user on Linux, so the launcher (Walker) and the dock
+# show it by name with the pi icon:
+#   <prefix>/lib/pi-rune/pi-rune             the app (cargo's opencode-desktop)
+#   <prefix>/lib/pi-rune/pi-rune-bridge      the compiled bridge, which the app starts from beside it
+#   <prefix>/bin/pi-rune                     the command (a symlink)
+#   <prefix>/share/applications/dev.pauaran.pi-rune.desktop
+#   <prefix>/share/icons/hicolor/<size>/apps/pi-rune.png
+# The prefix defaults to ~/.local. Without --binary it builds the dev-fast app first.
+set -euo pipefail
+
+usage() {
+  echo "usage: scripts/install-local.sh [--prefix DIR] [--binary PATH]" >&2
+  exit 2
+}
+
+prefix=$HOME/.local
+bin=""
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --prefix) prefix=${2:?missing --prefix value}; shift 2 ;;
+    --binary) bin=${2:?missing --binary value}; shift 2 ;;
+    *) usage ;;
+  esac
+done
+
+[[ $(uname -s) == Linux ]] || { echo "install-local: Linux only" >&2; exit 1; }
+repo_root=$(realpath "$(dirname "$0")/..")
+if [[ -z $bin ]]; then
+  (cd "$repo_root" && cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs)
+  bin=${CARGO_TARGET_DIR:-$repo_root/target}/dev-fast/opencode-desktop
+fi
+bin=$(realpath "$bin")
+version=$("$bin" --version)
+
+lib=$prefix/lib/pi-rune
+install -Dm755 "$bin" "$lib/pi-rune.new"
+mv -f "$lib/pi-rune.new" "$lib/pi-rune"
+bun run --cwd "$repo_root/bridge" compile -- --outfile "$lib/pi-rune-bridge"
+mkdir -p "$prefix/bin"
+ln -sfn "$lib/pi-rune" "$prefix/bin/pi-rune"
+
+icons=$repo_root/apps/desktop/assets/icon
+hicolor=$prefix/share/icons/hicolor
+for size in 16 22 24 32 48 64 128 256; do
+  install -Dm644 "$icons/linux/$size.png" "$hicolor/${size}x${size}/apps/pi-rune.png"
+done
+install -Dm644 "$icons/art-512.png" "$hicolor/512x512/apps/pi-rune.png"
+
+# The build's own URL scheme, as `win_install::Product::from_build` names it from the channel
+# that `--version` ends with: a local build's is pi-rune-dev.
+channel=${version##*(}
+channel=${channel%)}
+case $channel in
+  local | "") scheme=pi-rune-dev ;;
+  stable | beta) scheme=pi-rune-$channel ;;
+  *) scheme=pi-rune ;;
+esac
+
+# The window's app id (`apply_app_icon`) is dev.pauaran.pi-rune, so docks match it to this file.
+desktop=$prefix/share/applications/dev.pauaran.pi-rune.desktop
+mkdir -p "$(dirname "$desktop")"
+cat > "$desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Pi Rune
+Exec=$prefix/bin/pi-rune %u
+Icon=pi-rune
+StartupWMClass=dev.pauaran.pi-rune
+Categories=Development;
+Terminal=false
+MimeType=x-scheme-handler/$scheme;
+EOF
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q "$prefix/share/applications" || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1 && [[ -f $hicolor/index.theme ]]; then
+  gtk-update-icon-cache -q -t -f "$hicolor" || true
+fi
+echo "install-local: $version installed as $prefix/bin/pi-rune"
