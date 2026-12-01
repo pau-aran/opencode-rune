@@ -9,6 +9,7 @@ import {
 } from "../local/pty";
 import {
   ProjectRegistry,
+  type PiHistoryFolder,
   type ProjectPatch,
   type WorktreeCreateInput,
   type WorktreeRemoveInput,
@@ -41,7 +42,7 @@ type Json200<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] exte
 const TICKET_SOCKET_PATTERN = new URLPattern({ pathname: "/api/experimental/persistent-pty/:ptyID/connect" });
 
 /** Create the bridge-local workspace services, HTTP routes, and terminal WebSocket handler. */
-export function createWorkspace(events: EventBus, stateDirectory?: string) {
+export function createWorkspace(events: EventBus, stateDirectory?: string, piHistory?: () => Promise<readonly PiHistoryFolder[]>) {
   const projects = new ProjectRegistry(events, { stateDirectory });
   const watcher = new FileWatcher(events);
   const ptys = new PersistentPtyManager(events);
@@ -67,8 +68,9 @@ export function createWorkspace(events: EventBus, stateDirectory?: string) {
     {
       method: "GET",
       pattern: new URLPattern({ pathname: "/api/project" }),
-      handle: (request) => {
+      handle: async (request) => {
         const archived = new URL(request.url).searchParams.get("archived") === "true";
+        if (piHistory) await projects.importPiHistory(await piHistory());
         const body = projects.listProjects(archived) satisfies Json200<"/api/project", "get">;
         return Response.json(body);
       },
@@ -438,7 +440,7 @@ export function createWorkspace(events: EventBus, stateDirectory?: string) {
     projects.close();
   }
 
-  return { routes, websocket: ptys.websocket, isTicketSocket, handleTicketSocket, close, resolveLocation: (directory: string) => projects.resolveLocation(directory) };
+  return { routes, websocket: ptys.websocket, isTicketSocket, handleTicketSocket, close, resolveLocation: (directory: string, activeAt?: number) => projects.resolveLocation(directory, activeAt) };
 }
 
 function param(pattern: URLPattern, url: string, name: string): string | undefined {

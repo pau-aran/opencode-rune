@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,7 +48,34 @@ async function json<T = any>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
+// Keep the user's real Pi session history out of /api/project.
+const piAgentDir = process.env.PI_CODING_AGENT_DIR;
+beforeAll(async () => {
+  process.env.PI_CODING_AGENT_DIR = await realpath(await mkdtemp(join(tmpdir(), "pi-rune-ws-agent-")));
+});
+afterAll(async () => {
+  await rm(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: true });
+  if (piAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+  else process.env.PI_CODING_AGENT_DIR = piAgentDir;
+});
+
 describe("workspace HTTP and WebSocket endpoints", () => {
+  test("lists folders that have Pi sessions as projects before Rune opens any", async () => {
+    const directory = await makeTempDir("pi-rune-pi-project-");
+    const bucket = join(process.env.PI_CODING_AGENT_DIR!, "sessions", "--pi-project--");
+    await mkdir(bucket, { recursive: true });
+    cleanups.push(() => rm(bucket, { recursive: true, force: true }));
+    const header = { type: "session", version: 3, id: "pi-history", timestamp: "2026-01-02T03:04:05.000Z", cwd: directory };
+    await writeFile(join(bucket, "pi-history.jsonl"), `${JSON.stringify(header)}\n`);
+    const server = startBridgeServer({ hostname: "127.0.0.1", port: 0, version: "test" });
+    try {
+      const projects = await json<Array<{ canonical: string; time: { active: number } }>>(await fetch(`${server.url.origin}/api/project`));
+      expect(projects).toEqual([expect.objectContaining({ canonical: directory, time: expect.objectContaining({ active: Date.parse(header.timestamp) }) })]);
+    } finally {
+      await server.close();
+    }
+  });
+
   test("lists previously opened projects on restart before resolving any location", async () => {
     const stateDirectory = await makeTempDir("pi-rune-project-state-");
     const directory = await makeTempDir("pi-rune-project-");

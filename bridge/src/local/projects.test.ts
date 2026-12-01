@@ -158,4 +158,29 @@ describe("ProjectRegistry", () => {
       second.close();
     }
   });
+
+  test("lists existing folders from Pi's session history, most recent first, ignoring deleted ones", async () => {
+    const older = await makeTempDir("pi-rune-proj-older-");
+    const newer = await makeTempDir("pi-rune-proj-newer-");
+    const deleted = join(older, "deleted");
+    const registry = new ProjectRegistry(new EventBus());
+    try {
+      await registry.importPiHistory([
+        { cwd: newer, lastActivityAt: 2_000 },
+        { cwd: older, lastActivityAt: 1_000 },
+        { cwd: deleted, lastActivityAt: 3_000 },
+        { cwd: older, lastActivityAt: 1_500 },
+      ]);
+      const listed = registry.listProjects();
+      expect(listed.map(project => project.canonical)).toEqual([newer, older]);
+      expect(listed.map(project => project.time.active)).toEqual([2_000, 1_500]);
+
+      // Opening a folder in Rune makes it the most recent; older Pi activity does not move it back.
+      await registry.resolveLocation(older);
+      await registry.resolveLocation(older, 1_000);
+      expect(registry.listProjects()[0]?.canonical).toBe(older);
+    } finally {
+      registry.close();
+    }
+  });
 });

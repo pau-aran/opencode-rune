@@ -21,7 +21,8 @@ export function startBridgeServer(options: {
   stateDirectory?: string;
 }) {
   const events = new EventBus();
-  const workspace = createWorkspace(events, options.stateDirectory);
+  // Pi's session history lists the user's projects before Rune has opened any.
+  const workspace = createWorkspace(events, options.stateDirectory, () => runtime.pool.sessions.list());
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore());
   const credentials = options.password === undefined
     ? undefined
