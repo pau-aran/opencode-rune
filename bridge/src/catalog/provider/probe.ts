@@ -5,7 +5,9 @@ import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent"
 
 /** Report provider capabilities from the running Pi, never resolved credentials or provider settings. */
 export default function reportPiProviders(pi: ExtensionAPI) {
-  pi.on("session_start", async (_event, { modelRegistry, ui }) => {
+  pi.on("session_start", async (_event, { modelRegistry, scopedModels, ui }) => {
+    // Pi Rune: Pi resolves `enabledModels` patterns itself; Rune shows these models by default.
+    ui.setWidget("pi-rune-scoped-models", scopedModels.map(({ model }) => `${model.provider}/${model.id}`));
     // RPC's model read uses a snapshot, whereas `pi --list-models` awaits availability.
     await modelRegistry.refresh({ allowNetwork: false, signal: AbortSignal.timeout(15_000) });
     const models = modelRegistry.getAll();

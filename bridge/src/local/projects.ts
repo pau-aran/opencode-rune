@@ -1,6 +1,6 @@
 import { Database, SQLiteError } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,6 +17,9 @@ export type WorktreeRemoveInput = Schemas["Worktree.RemoveInput"];
 
 const REQUEST_BUSY_TIMEOUT_MS = 250;
 
+/** A folder Pi has sessions in, with its newest session's activity (Unix ms). */
+export type PiHistoryFolder = { cwd: string; lastActivityAt: number };
+
 export interface ProjectPatch {
   canonical?: string;
   name?: string;
@@ -29,6 +32,7 @@ export interface ProjectPatch {
 export class ProjectRegistry {
   private database: Database;
   private seenLocations = new Set<string>();
+  private importedFolders = new Set<string>();
   private worktreeBase: string;
 
   constructor(private events: EventBus, options: { worktreeBase?: string; stateDirectory?: string } = {}) {
@@ -65,8 +69,14 @@ export class ProjectRegistry {
     ]);
   }
 
-  /** Resolve a directory to its project, registering it and publishing events on first sight. */
-  async resolveLocation(requestedDir: string): Promise<LocationInfo> {
+  /**
+   * Resolve a directory to its project, registering it and publishing events on first sight.
+   * `activeAt` is a Pi session's last activity in the folder. Pi Rune: a plain location read does
+   * not move an existing project to the top: Rune reads every listed project's location when it
+   * adds them, so the order follows session activity instead (packages/core/src/location-lifecycle.ts
+   * also activates on session events).
+   */
+  async resolveLocation(requestedDir: string, activeAt?: number): Promise<LocationInfo> {
     const directory = await resolveRealDirectory(requestedDir);
     const worktreeRoot = await gitTopLevel(directory);
     const isGit = worktreeRoot !== undefined;
@@ -76,8 +86,8 @@ export class ProjectRegistry {
     const sandboxes = worktrees.filter((dir) => dir !== canonical);
     const now = Date.now();
     const touch = (existing: ProjectInfo | undefined): ProjectInfo => existing
-      ? { ...existing, canonical, ...(isGit ? { vcs: "git" } : {}), sandboxes, time: { ...existing.time, active: now } }
-      : { id, canonical, ...(isGit ? { vcs: "git" } : {}), time: { created: now, updated: now, active: now }, sandboxes };
+      ? { ...existing, canonical, ...(isGit ? { vcs: "git" } : {}), sandboxes, time: { ...existing.time, active: Math.max(existing.time.active, activeAt ?? 0) } }
+      : { id, canonical, ...(isGit ? { vcs: "git" } : {}), time: { created: now, updated: now, active: activeAt ?? now }, sandboxes };
     let project: ProjectInfo;
     try {
       project = this.database.transaction(() => {
@@ -105,11 +115,26 @@ export class ProjectRegistry {
     return { directory, project: { id, directory: worktreeRoot ?? directory, canonical } };
   }
 
-  /** List registered projects sorted by most recently active. */
+  /** Register each existing folder of Pi's session history once, active at its newest session. */
+  async importPiHistory(folders: readonly PiHistoryFolder[]): Promise<void> {
+    const latest = new Map<string, number>();
+    for (const { cwd, lastActivityAt } of folders) {
+      if (this.importedFolders.has(cwd)) continue;
+      latest.set(cwd, Math.max(latest.get(cwd) ?? 0, lastActivityAt));
+    }
+    await Promise.all([...latest].map(async ([cwd, lastActivityAt]) => {
+      this.importedFolders.add(cwd);
+      if (existsSync(cwd)) await this.resolveLocation(cwd, lastActivityAt);
+    }));
+  }
+
+  /** List registered projects whose folder still exists, sorted by most recently active. */
   listProjects(archived = false): ProjectInfo[] {
     return this.database.query<{ info: string }, []>("SELECT info FROM project").all()
       .map(row => JSON.parse(row.info) as ProjectInfo)
       .filter((project) => (archived ? project.time.archived !== undefined : project.time.archived === undefined))
+      // Pi's history keeps sessions of deleted folders and worktrees; Rune cannot open those.
+      .filter((project) => existsSync(project.canonical))
       .sort((a, b) => b.time.active - a.time.active);
   }
 
