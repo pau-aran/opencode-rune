@@ -20,7 +20,7 @@ rather than server errors.
 | `GET /api/integration` | `200` `{ location: { directory }, data: [] }` | `crates/opencode-kit/src/integration.rs:399-401` (`Server::integrations`) has no `Unsupported` variant; `501` makes `features/connect/src/catalog.rs:141-171` (`apply_read`) return `ok = false` and `features/connect/src/unpaid.rs:51-79` (`featured_providers`) fall back to hardcoded OpenCode providers. Returning `200 { location, data: [] }` succeeds cleanly, hides featured OpenCode Connect prompts, and renders an empty Connect list (`features/connect/src/view.rs:45-56`). |
 | `GET /api/plugin` | `200` `{ location: { directory }, data: [] }` | Rust callers (`crates/opencode-kit/src/client/plugins.rs:59-67`, `features/settings/src/jobs.rs:216-222`, `features/settings/src/pages/extensions.rs:235-242`, `apps/desktop/src/plugin_host/services/plugins.rs:72-80`, `apps/desktop/src/surfaces/browser/rpc/workers.rs:66-80`) treat `200 { data: [] }` and `501` identically (empty list, update controls hidden because `has_packages` is false), while `plugins/details/lists.luau:29, 139-162` turns `501` into `{ kind = "failed" }` in the Extensions popover and `200 { location, data: [] }` into `{ kind = "ready", items = {} }`. |
 | `POST /api/rpc/opencode.goal/get` | `200` `{ output: null }` | `plugins/goal/init.luau:67-78` and `plugins/goal/machine.luau:12-14, 65-78`: non-2xx responses trigger 3 retries (`1s, 2s, 4s`), whereas `200 { output: null }` parses to `nil` and settles immediately into `{ kind = "live", goal = nil }`, hiding the goal composer pill with zero retries. |
-| `POST /api/rpc/<id>/<method>` (`experimental.browser/*` and any other RPC) | `400` `{ _tag: "RpcError", type: "rpc.unavailable", message: "RPC is unavailable: <id>" }` | Matches the recorded real-server `400 RpcError` response in `contract/capture/boot-cold.jsonl` and `project.jsonl`. `crates/opencode-kit/src/client/browser_rpc/http.rs:132-135, 169-175, 204-217` maps `rpc.unavailable` to `Some(false)` in `browser_rpc_probe` (stopping capability probes) and `AttachOutcome::Unavailable` in `classify_attach_error`; `crates/opencode-kit/src/client/browser_rpc/machine.rs:27-28, 415-429, 576-592` settles into `AttachState::Unavailable` after a bounded 10 s `PLUGINS_WAIT` poll of `GET /api/plugin`, with no error toast. |
+| `POST /api/rpc/<id>/<method>` (`experimental.browser/*` and any other RPC) | `400` `{ _tag: "RpcError", type: "rpc.not_found", message: "RPC not found: <id>" }` | Deliberate difference from `contract/capture/boot-cold.jsonl` and `project.jsonl` (which recorded `rpc.unavailable`): in `crates/opencode-kit/src/client/browser_rpc/http.rs:134, 171, 214`, `rpc.not_found` maps to `RpcCallError::Unsupported` (`browser_rpc_probe` returns `Some(false)`, `apps/desktop/src/surfaces/browser/rpc/session.rs:749` returns without retry) and `AttachOutcome::Unsupported`, so `crates/opencode-kit/src/client/browser_rpc/machine.rs:560-566` settles immediately into `AttachState::Unsupported` with zero toasts and skips the 10 s `GET /api/plugin` polling burst triggered by `rpc.unavailable`. |
 
 ## Observed boot and project-open trace (Wave 2, port `4311`)
 
@@ -28,14 +28,14 @@ Verified on Linux against `bun run src/index.ts serve --port 4311` with
 `RUNE_DIRS_ROOT=/tmp/pi-rune-declined` and `--realtime --harness-writes --client-mcp`:
 
 - Boot onto `Default Project` produced zero `UNHANDLED` lines and zero error toasts:
-  - `POST /api/rpc/experimental.browser/state` → `400` (`rpc.unavailable`, probed once)
+  - `POST /api/rpc/experimental.browser/state` → `400` (`rpc.not_found`, probed once)
   - `GET /api/experimental/automation` → `501` (requested once, polling stopped)
   - `GET /api/experimental/client-mcp?...&name=rune` → `501` (backed off quietly)
   - `GET /api/experimental/flag?...` → `200` (`{ full_codemode: false }`, cached once per directory)
 - Opening `/tmp/pi-rune-declined/repo` and the model picker additionally hit
-  `GET /api/integration?...` → `200` (`data: []`) and produced no `UNHANDLED` line
-  for any route outside `/api/session` (the only remaining `UNHANDLED` was
-  `POST /api/session`, owned by the `session` unit).
+  `GET /api/integration?...` → `200` (`data: []`), with zero `GET /api/plugin`
+  burst and no `UNHANDLED` line outside `/api/session` (the only remaining
+  `UNHANDLED` was `POST /api/session`, owned by the `session` unit).
 
 ## Historical Wave 1 baseline (`core` capture)
 

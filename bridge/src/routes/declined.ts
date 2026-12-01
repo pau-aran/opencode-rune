@@ -49,8 +49,8 @@ function handleRpc(request: Request): Response {
   }
   const body: components["schemas"]["RpcErrorEncoded"] = {
     _tag: "RpcError",
-    type: "rpc.unavailable",
-    message: `RPC is unavailable: ${rpcID}`,
+    type: "rpc.not_found",
+    message: `RPC not found: ${rpcID}`,
   };
   return Response.json(body, { status: 400 });
 }

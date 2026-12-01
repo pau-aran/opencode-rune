@@ -74,7 +74,7 @@ describe("declined routes", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  test("answers opencode.goal/get with null output and declines all other RPCs with rpc.unavailable", async () => {
+  test("answers opencode.goal/get with null output and declines all other RPCs with rpc.not_found", async () => {
     const base = startTestServer();
     const errorSpy = spyOn(console, "error");
     cleanups.push(() => errorSpy.mockRestore());
@@ -87,7 +87,7 @@ describe("declined routes", () => {
     expect(goal.status).toBe(200);
     expect(await goal.json()).toEqual({ output: null });
 
-    const unavailableCases = [
+    const notFoundCases = [
       ["experimental.browser", "state", { input: {} }],
       ["experimental.browser", "attach", { input: { sessionID: "ses_123", connectionID: "c1", version: 4 } }],
       ["experimental.browser", "tunnel.ticket", { input: {} }],
@@ -95,7 +95,7 @@ describe("declined routes", () => {
       ["custom.plugin", "ping", { input: {} }],
     ] as const;
 
-    for (const [rpcID, method, payload] of unavailableCases) {
+    for (const [rpcID, method, payload] of notFoundCases) {
       const res = await fetch(`${base}/api/rpc/${rpcID}/${method}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -105,8 +105,8 @@ describe("declined routes", () => {
       expect(res.headers.get("content-type")).toContain("application/json");
       expect(await res.json()).toEqual({
         _tag: "RpcError",
-        type: "rpc.unavailable",
-        message: `RPC is unavailable: ${rpcID}`,
+        type: "rpc.not_found",
+        message: `RPC not found: ${rpcID}`,
       });
     }
 
