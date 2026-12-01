@@ -52,6 +52,7 @@ Merged: `brand-strings` (OpenCode renamed to Pi Rune / Pi at build time in `crat
 ## Things to know
 
 - **Rune binary.** `../target/dev-fast/opencode-desktop`, built from the repository root: `export PATH="$HOME/.cargo/bin:$PATH"`, then `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs`.
+- **Standalone bridge binary.** Build with `bun run --cwd bridge compile [-- --target <bun-target> --outfile <path>]` (defaults to `bridge/dist/pi-rune-bridge[.exe]`, baking `OPENCODE_RUNE_VERSION` or the git rev for `--version`). Rune prefers `pi-rune-bridge[.exe]` beside the executable (macOS: `Contents/Resources`, Linux packages: `/usr/share/opencode-rune`) before `opencode-cli`, after `OPENCODE_DESKTOP_SIDECAR_COMMAND`.
 - **WSL build.** Ubuntu here lacks the `libxkbcommon` dev symlink: `export LIBRARY_PATH=$HOME/dev/pi-rune-bin/lib` (symlinks to the runtime `.so.0`), or `sudo apt install libxkbcommon-dev`. Agents use `GIT_CONFIG_GLOBAL=~/.config/pi-rune/gitconfig` (pau-aran via `gh`), never the global work config.
 - **Windows build and run.**
   - This machine: checkout `C:\Users\PauAranMiguel\dev\pi-rune-win` (branch `pi`, fetch only), target `C:\Users\PauAranMiguel\dev\pi-rune-win-target`, launcher `pi-rune.ps1` there, Start menu "Pi Rune". WSL: `~/dev/pi-rune-bin/pi-rune` via `pi-rune-app.sh`, Start menu "Pi Rune (WSL)".

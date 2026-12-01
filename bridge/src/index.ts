@@ -5,13 +5,24 @@ import { parseArgs } from "node:util";
 import { startBridgeServer } from "./server";
 import { registerBridgeService } from "./service-registration";
 
+declare const __PI_RUNE_BRIDGE_VERSION__: string | undefined;
+
+const BRIDGE_VERSION =
+  typeof __PI_RUNE_BRIDGE_VERSION__ === "string" && __PI_RUNE_BRIDGE_VERSION__.length > 0
+    ? __PI_RUNE_BRIDGE_VERSION__
+    : "local";
+
 async function serveBridge() {
   const [command, ...args] = process.argv.slice(2);
+  const version = process.env.OPENCODE_VERSION || BRIDGE_VERSION;
+  if (command === "--version" && args.length === 0) {
+    console.log(version);
+    return;
+  }
   if (command !== "serve") return usage();
   const values = parseServeArgs(args);
   if (!values) return usage();
   const { service, hostname, port } = values;
-  const version = process.env.OPENCODE_VERSION || "local";
   const password = service ? randomBytes(32).toString("base64url") : undefined;
   const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
   const stateDirectory = join(process.env.RUNE_DIRS_ROOT || state, "pi-rune");

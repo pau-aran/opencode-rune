@@ -127,6 +127,10 @@ fn packaged() -> bool {
     !cfg!(debug_assertions)
 }
 
+fn bridge_executable_name() -> &'static str {
+    if cfg!(windows) { "pi-rune-bridge.exe" } else { "pi-rune-bridge" }
+}
+
 fn executable_name() -> &'static str {
     if cfg!(windows) { "opencode-cli.exe" } else { "opencode-cli" }
 }
@@ -255,7 +259,7 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
         return Ok(ResolvedCli { version: None, command, staged_binary: None, bundled: false });
     }
 
-    Err("Pi bridge not found. Set OPENCODE_DESKTOP_SIDECAR_COMMAND to the command that starts it, or run bun run bridge/src/index.ts serve --service in Pi Rune's checkout.".into())
+    Err("Pi bridge not found. Ship pi-rune-bridge beside Pi Rune (bun run --cwd bridge compile), or set OPENCODE_DESKTOP_SIDECAR_COMMAND.".into())
 }
 
 /// The command that replaces the bundled CLI: OPENCODE_DESKTOP_SIDECAR_COMMAND in any build,
@@ -314,22 +318,29 @@ fn split_command(command: &str) -> Option<Vec<String>> {
 fn find_bundled_cli(isolated: bool) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
-    let name = if !packaged() && isolated { dev_executable_name() } else { executable_name() };
+    let cli_name = if !packaged() && isolated { dev_executable_name() } else { executable_name() };
     let mut candidates = Vec::new();
-    #[cfg(target_os = "macos")]
-    if let Some(contents) = exe_dir.parent() {
-        candidates.push(contents.join("Resources").join(name));
-    }
-    candidates.push(exe_dir.join(name));
-    #[cfg(target_os = "linux")]
-    if let Some(prefix) = exe_dir.parent() {
-        candidates.push(prefix.join("share").join("opencode-rune").join(name));
+    for name in [bridge_executable_name(), cli_name] {
+        #[cfg(target_os = "macos")]
+        if let Some(contents) = exe_dir.parent() {
+            candidates.push(contents.join("Resources").join(name));
+        }
+        candidates.push(exe_dir.join(name));
+        #[cfg(target_os = "linux")]
+        if let Some(prefix) = exe_dir.parent() {
+            candidates.push(prefix.join("share").join("opencode-rune").join(name));
+        }
     }
     candidates.into_iter().find(|p| p.is_file())
 }
 
 fn read_bundled_version_file(bundled: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(bundled.parent()?.join("opencode-cli.version")).ok()?;
+    let version_file = if bundled.file_name().is_some_and(|n| n == bridge_executable_name()) {
+        "pi-rune-bridge.version"
+    } else {
+        "opencode-cli.version"
+    };
+    let text = std::fs::read_to_string(bundled.parent()?.join(version_file)).ok()?;
     let trimmed = text.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
@@ -394,12 +405,13 @@ fn run_version(binary: &Path) -> Result<String, String> {
 fn stage_cli(source: &Path, version: &str) -> Result<PathBuf, String> {
     let data = crate::dirs::data().ok_or_else(|| "App data directory unavailable".to_owned())?;
     let directory = data.join("cli").join(stage_name(version));
-    let destination = directory.join(executable_name());
+    let name = source.file_name().and_then(|n| n.to_str()).unwrap_or(executable_name());
+    let destination = directory.join(name);
     if destination.is_file() {
         return Ok(destination);
     }
     std::fs::create_dir_all(&directory).map_err(|e| format!("Failed creating CLI stage dir: {e}"))?;
-    let temp = directory.join(format!("{}.{}.tmp", executable_name(), std::process::id()));
+    let temp = directory.join(format!("{name}.{}.tmp", std::process::id()));
     std::fs::copy(source, &temp).map_err(|e| format!("Failed copying CLI to stage: {e}"))?;
     #[cfg(unix)]
     {
