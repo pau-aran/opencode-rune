@@ -13,7 +13,7 @@ State on 2026-12-01. Read with `PLAN.md` (architecture: sections 2, 7, 10) and `
 
 In `bridge/`, `bun run typecheck` and `bun test` (46 tests, including the contract replay) pass. Paths in the bridge's docs are relative to `bridge/` unless they start with `../`.
 
-**Upstream sync:** `pi` includes upstream `dev` up to `940a1a8b`. Upstream targets OpenCode `c31dca429a`; the vendored contract is synced to it (`contract/OPENCODE_REV`). The recordings in `contract/capture/` were made at `d39473afce`. Runbook: `docs/parity.md`.
+**Upstream sync:** `pi` includes upstream `dev` up to `301cf1be`. Upstream targets OpenCode `c31dca429a`; the vendored contract is synced to it (`contract/OPENCODE_REV`). The recordings in `contract/capture/` were made at `d39473afce`. Runbook: `docs/parity.md`.
 
 ## What works
 
@@ -38,6 +38,12 @@ Merged: `brand-strings` (OpenCode renamed to Pi Rune / Pi at build time in `crat
 ## Wave 6 (2026-12-01)
 
 Merged: `providers` (Connect dialog and Settings › Providers list Pi's providers; API keys saved and removed through `pi auth login --api-key` / `logout`; catalog refreshes live; Settings › Models switches control the picker; account/OAuth sign-in answers `501`, so use `pi auth login <provider>` in a terminal), `win-identity` (install files `pi-rune.exe`/`pi-rune.dll`/`pi-rune-setup.exe`, no OpenCode CLI, publisher pau-aran, icon cache refreshed; stale-logo steps under Windows notes), `bridge-bin` (`bun run --cwd bridge compile` builds `pi-rune-bridge`; Rune starts it from beside its exe with no env var), `side-tabs-default` (fresh profiles open with side tabs). Not run on Windows yet: see `tasks/win-identity.md` and the unit's checklist.
+
+## Wave 7 (2026-12-01)
+
+Merged: upstream `dev` to `301cf1be`; `fixes` (Ctrl+L stays with a focused terminal; Context panel `borderSides` error fixed in `plugins/context/tab.luau`, upstream issue text in the unit report; contract at OpenCode `c31dca429a`, no API change; Linux installs as `pi-rune`, `scripts/install-local.sh`), `subsessions` (child sessions with `parentID`, per-session status, `pi-rune session ...` CLI, `skills/pi-rune/SKILL.md` loaded into Rune's Pi processes, `plugins/pi-sessions/` opens tabs), `sidebar-tree` (children nested and foldable under parents in side tabs and Recent, with state and worktree; children open as their own tabs; `shell/view/sidebar/subsessions.rs`), `pi-config` (Pi's projects from session history, Pi's scoped models shown by default, first launch opens the latest Pi project), `pi-packages` (Popular providers and OpenCode Zen/Go removed; Settings › Pi packages installs, removes and discovers packages through `pi install/remove`; audit in `docs/providers.md`).
+
+Open: `cargo clippy -- -D warnings` stops on two upstream diagnostics (`features/settings/src/lib.rs:273`, `crates/session-view/src/timeline/mod.rs:720`); out-of-scope Pi models are hidden through `time.released: 1` (`src/catalog/map.ts`); extension providers cannot log in from the app because `pi auth login` does not load extensions (use Pi's `/login`); browser engine for local builds (`NotPublished` from Anomaly's feed) is being handled separately.
 
 ## Known gaps
 
@@ -78,6 +84,6 @@ One Herdr tab, git worktree (`~/dev/pi-rune-wt/<unit>`) and branch per unit; eac
 
 | Model (through Pi, medium) | Units |
 |---|---|
-| `openai/gpt-6.2-sol` | `core`, `pi`, `session`, `extension-ui` |
-| `pi-claude-cli/claude-opus-5-5` | `oracle`, `logo`, `sidecar`, `seam` |
-| `antigravity-acp/gemini-4-neon` | `workspace`, `catalog`, `declined`, `parity` |
+| `openai/gpt-6.2-sol` | `core`, `pi`, `session`, `extension-ui`, `providers` (wave 6); not used from wave 7 on (user preference) |
+| `pi-claude-cli/claude-opus-5-5` | `oracle`, `logo`, `sidecar`, `seam`, `win-identity`, `fixes`, `sidebar-tree`, `pi-config` |
+| `antigravity-acp/gemini-4-neon` | `workspace`, `catalog`, `declined`, `parity`, `bridge-bin`, `subsessions`, `pi-packages` |
