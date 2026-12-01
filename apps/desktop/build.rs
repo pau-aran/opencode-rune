@@ -2,7 +2,6 @@
 include!("delay_loaded.rs");
 
 // Pi Rune: built-in plugins' strings get the product name the app's catalog gets.
-#[allow(dead_code)]
 #[path = "../../crates/opencode-i18n/brand.rs"]
 mod brand;
 

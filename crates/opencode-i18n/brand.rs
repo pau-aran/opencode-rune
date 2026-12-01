@@ -1,9 +1,7 @@
-//! Pi Rune: the product name in the catalogs. The build reads `locales/`, kept identical to
-//! upstream's, and writes a copy to `OUT_DIR/locales` with every message's "OpenCode" renamed by
-//! [`RULES`], so no locale file differs from upstream and a sync brings new strings renamed.
-
-use std::path::{Path, PathBuf};
-use std::{fs, io};
+//! Pi Rune: the product name in the catalogs. The build renames every message's "OpenCode" by
+//! [`RULES`] (`brand_build.rs` for the app's catalog, `apps/desktop/build.rs` for built-in
+//! plugins'), and folder plugins' catalogs are renamed as they are read, so no locale file
+//! differs from upstream and a sync brings new strings renamed.
 
 /// `(key prefix, words in the message, what Pi Rune shows)`. At each place in a message the first
 /// rule whose prefix starts the key and whose words are there wins. The rule of thumb:
@@ -67,34 +65,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("", "OpenCode", "Pi Rune"),
 ];
 
-/// Copies the catalogs in `src` to `out/locales` with the product renamed and returns the copy.
-/// A file is written only when its text changes, so an unchanged catalog doesn't rebuild.
-pub fn rename(src: &Path, out: &Path) -> io::Result<PathBuf> {
-    println!("cargo:rerun-if-changed={}", src.display());
-    let dst = out.join("locales");
-    fs::create_dir_all(&dst)?;
-    write_if_changed(&dst.join("locales.json"), &fs::read_to_string(src.join("locales.json"))?)?;
-    for layer in fs::read_dir(src)? {
-        let layer = layer?;
-        if !layer.file_type()?.is_dir() {
-            continue;
-        }
-        let into = dst.join(layer.file_name());
-        fs::create_dir_all(&into)?;
-        for file in fs::read_dir(layer.path())? {
-            let file = file?;
-            let mut messages: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&fs::read_to_string(file.path())?)?;
-            for (key, value) in &mut messages {
-                if let Some(text) = value.as_str() {
-                    *value = rename_message(key, text).into();
-                }
-            }
-            write_if_changed(&into.join(file.file_name()), &serde_json::to_string(&messages)?)?;
-        }
-    }
-    Ok(dst)
-}
-
+/// `text`, message `key`, with the product named as Pi Rune names it.
 pub fn rename_message(key: &str, text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -111,11 +82,4 @@ pub fn rename_message(key: &str, text: &str) -> String {
         }
     }
     out
-}
-
-fn write_if_changed(path: &Path, text: &str) -> io::Result<()> {
-    if fs::read_to_string(path).is_ok_and(|old| old == text) {
-        return Ok(());
-    }
-    fs::write(path, text)
 }

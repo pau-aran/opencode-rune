@@ -2,12 +2,14 @@ use std::path::{Path, PathBuf};
 
 #[path = "brand.rs"]
 mod brand;
+#[path = "brand_build.rs"]
+mod brand_build;
 
 fn main() -> std::io::Result<()> {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default());
     println!("cargo:rustc-check-cfg=cfg(bundle_assets)");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUNDLE_ASSETS");
-    let locales = brand::rename(Path::new("locales"), &out)?;
+    let locales = brand_build::rename(Path::new("locales"), &out)?;
     let bundled = std::env::var("OPENCODE_RUNE_BUNDLE_ASSETS").as_deref() == Ok("1") && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
     if !bundled {
         return rune_i18n::codegen::generate(&locales, &out);
