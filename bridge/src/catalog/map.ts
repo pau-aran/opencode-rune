@@ -20,6 +20,8 @@ export type PiCatalogRaw = {
   models: readonly PiModel[];
   providers?: readonly PiProvider[];
   thinkingLevels?: readonly PiThinkingLevel[];
+  /** Pi's scoped models (`enabledModels` or `--models`) as `provider/id`; empty when Pi scopes none. */
+  scopedModels?: readonly string[];
   commands: readonly PiSlashCommand[];
 };
 
@@ -44,6 +46,13 @@ const THINKING_LEVELS: readonly PiThinkingLevel[] = [
 ];
 
 const THINKING_LEVEL_SET = new Set<string>(THINKING_LEVELS);
+
+// Rune lists a model with no release date (0) by default, and hides one released over six months
+// ago until a search or Settings › Models shows it (crates/session-view/src/pickers/mod.rs
+// `shown_models`, after packages/app/src/providers/models.tsx `visible`). Pi Rune: models outside
+// Pi's scope get this oldest date so Pi's scoped models are the picker's defaults; Rune's own
+// Manage models switches still win, as they do over the server's defaults.
+const OUT_OF_SCOPE_RELEASE = 1;
 
 const PROVIDER_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
@@ -81,8 +90,11 @@ export function supportedThinkingLevels(model: PiModel): readonly PiThinkingLeve
   });
 }
 
-/** Map one Pi model to OpenCode's `Model.Info`, using live thinking levels when provided. */
-export function mapPiModel(model: PiModel, liveLevels?: readonly PiThinkingLevel[]): ModelInfo {
+/**
+ * Map one Pi model to OpenCode's `Model.Info`, using live thinking levels when provided.
+ * A model outside Pi's scope is hidden from Rune's picker by default.
+ */
+export function mapPiModel(model: PiModel, liveLevels?: readonly PiThinkingLevel[], outOfScope = false): ModelInfo {
   const levels = liveLevels ?? supportedThinkingLevels(model);
   const variants = !model.reasoning || (levels.length === 1 && levels[0] === "off")
     ? []
@@ -115,7 +127,7 @@ export function mapPiModel(model: PiModel, liveLevels?: readonly PiThinkingLevel
     },
     variants,
     // `released: 0` tells Rune the release date is unknown so it does not hide models by age.
-    time: { released: 0 },
+    time: { released: outOfScope ? OUT_OF_SCOPE_RELEASE : 0 },
     cost,
     status: "active",
     enabled: true,
@@ -198,9 +210,11 @@ export function mapPiSkills(commands: readonly PiSlashCommand[]): SkillInfo[] {
 /** Assemble the full OpenCode catalog snapshot from one Pi RPC probe. */
 export function buildCatalogSnapshot(raw: PiCatalogRaw): CatalogSnapshot {
   const active = raw.state.model;
+  const scope = new Set(raw.scopedModels);
   const models = raw.models.map((model) => {
     const isActive = active !== undefined && model.provider === active.provider && model.id === active.id;
-    return mapPiModel(model, isActive ? raw.thinkingLevels : undefined);
+    const outOfScope = scope.size > 0 && !isActive && !scope.has(`${model.provider}/${model.id}`);
+    return mapPiModel(model, isActive ? raw.thinkingLevels : undefined, outOfScope);
   });
 
   let defaultModel: ModelInfo | null = null;

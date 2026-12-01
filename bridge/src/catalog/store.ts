@@ -33,6 +33,7 @@ export async function probePiCatalog(
   const extension = join(scratch, "pi-provider-probe.ts");
   let rpc: PiRpc | undefined;
   let providers: PiProvider[] | undefined;
+  let scopedModels: string[] | undefined;
   try {
     // SAFETY: Bun's text import returns source, but TypeScript checks the module's normal export.
     await writeFile(extension, providerProbeSource as unknown as string);
@@ -41,10 +42,9 @@ export async function probePiCatalog(
       cwd,
       args: [...(rpcOptions?.args ?? []), "--no-session", "--extension", extension],
       onEvent: (event) => {
-        if (event.type === "extension_ui_request" && event.method === "setWidget"
-          && event.widgetKey === "pi-rune-provider-catalog") {
-          providers = parsePiProviderCatalog(event.widgetLines?.[0]);
-        }
+        if (event.type !== "extension_ui_request" || event.method !== "setWidget") return;
+        if (event.widgetKey === "pi-rune-provider-catalog") providers = parsePiProviderCatalog(event.widgetLines?.[0]);
+        if (event.widgetKey === "pi-rune-scoped-models") scopedModels = event.widgetLines;
       },
     });
     const state = await rpc.ready;
@@ -58,6 +58,7 @@ export async function probePiCatalog(
       models: modelsRes.data.models,
       providers,
       thinkingLevels: levelsRes.data.levels,
+      scopedModels,
       commands: commandsRes.data.commands,
     });
   } finally {
