@@ -1,6 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { hostname, tmpdir } from "node:os";
 import { EventBus } from "./events";
+import { CatalogStore } from "./catalog/store";
+import { createBridgeRuntime } from "./runtime";
+import { createSessionRoutes } from "./routes/session";
 import type { PtySocketData } from "./local/pty";
 import type { components } from "./opencode-api";
 import { bootResponses } from "./routes/boot";
@@ -17,6 +20,7 @@ export function startBridgeServer(options: {
 }) {
   const events = new EventBus();
   const workspace = createWorkspace(events);
+  const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore());
   const credentials = options.password === undefined
     ? undefined
     : Buffer.from(`opencode:${options.password}`).toString("base64");
@@ -24,7 +28,8 @@ export function startBridgeServer(options: {
     { method: "GET", pattern: new URLPattern({ pathname: "/api/info" }), handle: serverInfo },
     { method: "GET", pattern: new URLPattern({ pathname: "/api/event" }), handle: eventStream },
     ...workspace.routes,
-    ...createCatalogRoutes({ events }),
+    ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd }),
+    ...createSessionRoutes(runtime),
     ...declinedRoutes,
     ...Object.entries(bootResponses).map(([pathname, response]) => ({
       method: "GET",
@@ -49,7 +54,7 @@ export function startBridgeServer(options: {
     return events.stream();
   }
 
-  return Bun.serve<PtySocketData>({
+  const server = Bun.serve<PtySocketData>({
     hostname: options.hostname,
     port: options.port,
     websocket: workspace.websocket,
@@ -76,6 +81,11 @@ export function startBridgeServer(options: {
       return fallbackResponse(404, "Not found");
     },
   });
+
+  return Object.assign(server, { async close() {
+    workspace.close();
+    await Promise.all([server.stop(true), runtime.pool.close()]);
+  } });
 }
 
 // The contract has no 501 schema; keep the error untagged for Rune feature detection.
