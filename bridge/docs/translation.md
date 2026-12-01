@@ -47,7 +47,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `queue_update`, `entry_appended` | No live projection. Only one admitted prompt runs per session at a time; attached/queued prompts and extension context cards are not supported. |
 | `bash_execution_update`, `extension_error` | Not projected. The bridge does not drive the direct RPC `bash` command. |
 | `extension_ui_request` (`select`, `confirm`, `input`, `editor`) | `form.created`: a single string choice, yes/no, or free-text field. The form stays in `GET /api/session/{id}/form` until answered or cancelled. Rune's question dock ignores input placeholders and editor prefill, though the bridge includes both in the form. |
-| `extension_ui_request` (`notify`) | `tui.toast.show`, using Pi's `info`, `warning` or `error` severity. This Rune version needs a Luau event listener to display it (see below). |
+| `extension_ui_request` (`notify`) | `tui.toast.show`, using Pi's `info`, `warning` or `error` severity. The [`pi-toast` plugin](../../plugins/pi-toast/) displays it in Rune. |
 | `extension_ui_request` (`setStatus`) | Dropped. Rune has no slot for Pi's keyed footer status. |
 | `extension_ui_request` (`setWidget`, `setTitle`) | `pi.widget` and `pi.title`; see [the extension event contract](extensions.md). The `pi-widget` plugin draws widgets; the title is available to plugins but does not rename the session. |
 | `extension_ui_request` (`set_editor_text`) | Dropped. The bridge does not replace Rune's composer text. |
@@ -58,31 +58,4 @@ The `src/translate/fixtures/` turns were recorded from the unmodified Pi RPC sub
 
 A form reply returns the selected string, typed text, or Boolean to the originating Pi process. Dismissal, interruption, or a Pi timeout removes the form and sends a cancellation. A process exit also removes the form, but delivery to a dead process is impossible. Settled forms are not retained; late replies see `FormNotFoundError`. Pi does not report an extension's private `AbortSignal` to the bridge, so a signal can close Pi's wait before Rune's form disappears at run settlement.
 
-Rune doesn't handle `tui.toast.show` natively. To render Pi notifications without modifying Rune, place these files in a `pi-toast` subfolder and start Rune with `--plugin-dir` pointing to its parent. Rune's toast API has no warning variant, so warning and info both use the default style.
-
-`plugin.toml`:
-
-```toml
-id = "pi-toast"
-name = "Pi toast"
-version = "0.1.0"
-contract = "1.14"
-```
-
-`init.luau`:
-
-```luau
---!strict
-local plugin = require("@opencode/plugin")
-
-return plugin.defineWindow(function(ctx)
-    local Server = ctx:GetService("Server")
-    local Toast = ctx:GetService("Toast")
-    Server:OnEvent("tui.toast.show"):Connect(function(event)
-        local data = event.data
-        if type(data) ~= "table" or type(data.message) ~= "string" then return end
-        local variant = if data.variant == "error" then "error" else "default"
-        Toast:Show({ title = data.message, variant = variant })
-    end)
-end)
-```
+Rune doesn't display `tui.toast.show` natively; the bundled `pi-toast` plugin listens on the active server and displays it. Rune's toast API has no warning variant, so warning and info both use the default style.
