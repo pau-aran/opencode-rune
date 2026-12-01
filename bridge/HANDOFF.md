@@ -6,65 +6,60 @@ State on 2026-12-01. Read with `PLAN.md` (architecture: sections 2, 7, 10) and `
 
 | What | Where | Branch with all work |
 |---|---|---|
-| This repository | `pau-aran/pi-rune` (public), a fork of `anomalyco/opencode-rune` | `pi` (the only branch; upstream is the `upstream` remote) |
-| Rune app | repository root (`apps/`, `crates/`, `features/`, ...) | |
+| This repository | `pau-aran/pi-rune` (public), a fork of `anomalyco/opencode-rune` | `pi` (the only branch; upstream is the `upstream` remote, fetching `dev` only) |
+| Rune app | repository root (`apps/`, `crates/`, `features/`, `plugins/`, ...) | |
 | Bridge | `bridge/` (run `bun` commands from there) | |
 | OpenCode source | `~/dev/refs/anomalyco_opencode` (checked out at `d39473afce`, deps installed) | reference only |
 
-In `bridge/`, `bun run typecheck` and `bun test` (36 tests) pass. Paths in the bridge's docs are relative to `bridge/` unless they start with `../`.
+In `bridge/`, `bun run typecheck` and `bun test` (46 tests, including the contract replay) pass. Paths in the bridge's docs are relative to `bridge/` unless they start with `../`.
 
-**Upstream sync:** `pi` includes upstream `dev` up to `940a1a8b` (merged without conflicts; builds; `scripts/guardrails.sh` passes). Upstream now targets OpenCode `e9eccb881c`. The vendored contract is synced to it: no endpoint or event changed, one schema (`Config.InfoEncoded`) did. The recordings in `contract/capture/` were made at `d39473afce`.
+**Upstream sync:** `pi` includes upstream `dev` up to `940a1a8b`. Upstream targets OpenCode `e9eccb881c`; the vendored contract is synced to it. The recordings in `contract/capture/` were made at `d39473afce`. Runbook: `docs/parity.md`.
 
 ## What works
 
-Checked live: Rune started with `--server` shows its new-session page with the agent, model and effort pickers filled from Pi.
+Checked live in Rune against the bridge:
 
-- **Sidecar contract** (`src/index.ts`, `src/server.ts`, `src/service-registration.ts`): `serve --service`, registration file, Basic auth, `/api/info`, SSE with `server.connected` and heartbeat, `501` JSON fallback that logs `UNHANDLED <method> <path>`.
-- **Pi layer** (`src/pi/**`, API in `docs/pi-layer.md`): JSONL RPC client, session index read from Pi's files, pool of 8 processes with 10-minute idle eviction.
-- **Catalog** (`src/catalog/**`, `src/routes/catalog.ts`): providers, models, effort levels as variants, one `pi` agent, commands, skills, and the session model switch.
-- **Workspace** (`src/local/**`, `src/routes/workspace.ts`): location and projects, file list/read/find/watch, git info/status/branch/diff, worktrees, shell config, persistent terminals over a ticketed WebSocket (`Bun.Terminal`).
-- **Contract** (`contract/`): OpenAPI at the pinned rev, recordings of Rune against a real OpenCode server, and `endpoints.md` (wire facts and the 36-step prompt turn). `tools/` re-records them.
-- **Rune changes** (the only edits outside `bridge/`): a static pi mark replacing the OpenCode wordmark on the new-session page (`apps/desktop/src/shell/view/pi_mark.rs`).
+- **Sessions** (`src/runtime.ts`, `src/routes/session.ts`, `src/translate/**`, `docs/translation.md`): list, create, rename, delete; a prompt streams text, reasoning and tool calls (`read`, `bash`, `edit` render); stop; reopening after a bridge restart shows the same transcript and message ids. Sessions are shared with the `pi` CLI (`pi --session <id>` opens a Rune session). One shared Pi pool; SIGINT/SIGTERM closes the pool, watchers and terminals.
+- **Declined features** (`src/routes/declined.ts`, `contract/boot-requests.md`): every boot and session-open request has a deliberate answer: Code Mode off, empty integrations/plugins/usage, `501` for automations/jobs/client MCP, `rpc.not_found` for browser RPCs (skips Rune's 10 s plugin poll).
+- **Extension UI** (`src/translate/extension-ui.ts`, `src/routes/form.ts`): Pi's `select`, `confirm`, `input`, `editor` become Rune forms; answers and dismissals reach Pi; `notify` becomes `tui.toast.show`, drawn by `../plugins/pi-toast/`. `setStatus` and `set_editor_text` are dropped.
+- **Extension seam** (`src/translate/extension-events.ts`, `docs/extensions.md`): `setWidget`, `setTitle` and custom messages are forwarded as `pi.widget`, `pi.title`, `pi.message`; `../plugins/pi-widget/` draws widgets at the window's foot.
+- **Catalog, workspace, sidecar contract** as before: providers, models, effort, commands, skills; files, git, worktrees, terminals.
+- **Rune changes** (the only edits outside `bridge/`): the pi mark (`apps/desktop/src/shell/view/pi_mark.rs`); `OPENCODE_DESKTOP_SIDECAR_COMMAND` in `apps/desktop/src/workspace/servers/sidecar/cli.rs` (overrides the sidecar command in packaged builds too; split on whitespace, no quoting; upstream PR candidate); the plugins `plugins/pi-toast/` and `plugins/pi-widget/`.
+- **Parity** (`docs/parity.md`, `tools/parity/`): the same prompt in `pi` and through the bridge gives structurally identical session JSONL. Time to first token is the same within noise; SSE adds ~0.3 ms.
 
-## What does not work yet
+## Known gaps
 
-**Nothing can be prompted.** The `session` unit never ran: its agent hit a model usage limit while reading and wrote no code. Sessions still answer from empty placeholders in `src/routes/boot.ts`.
+From the parity and unit reports, none assigned yet:
 
-## Next: the `session` unit
+1. `GET /api/session/{id}` drops `time.busy` after a run settles; OpenCode keeps both `busy` and `idle`.
+2. `GET /api/project` is empty on a cold bridge until a location is resolved; OpenCode persists projects.
+3. A full pool can reach ~2 GB when user Pi extensions spawn their own processes. Consider a lower default `maxProcesses` or a setting.
+4. The edit tool row in Rune shows no file name; the reasoning duration after reload is estimated.
+5. `pi.*` events are live only: a widget set while Rune is disconnected is not replayed.
+6. `OPENCODE_DESKTOP_SIDECAR_COMMAND` cannot hold a path with spaces.
+7. `scripts/clippy.sh` fails on lints that pre-date this work (Rust 1.99.1 turns workspace warn lints into errors).
 
-Brief: `tasks/session.md` (with `tasks/_wave2-common.md`). No branch exists for it yet: create `session` from `pi`.
+## Next
 
-Besides the brief, the unit must do this integration, which the finished units asked for:
-
-1. **One shared pool.** `createCatalogRoutes({ events })` currently makes its own `PiProcessPool`. Build the pool once in `src/runtime.ts` and pass `{ events, pool, resolveSessionCwd }`, so a model switch reaches the same Pi process the prompt uses. `resolveSessionCwd` must also know sessions that have no file on disk yet.
-2. **Shutdown.** `startBridgeServer` returns only the Bun server. On SIGINT/SIGTERM the bridge must also call `workspace.close()` (file watchers, terminals) and `pool.close()`. Today terminals and Pi processes can outlive the bridge.
-3. **Session-view reads.** Rune will not open a project's side panel or a terminal until `POST /api/session` and the per-session reads (`inbox`, `permission`, `form`, `message`) succeed. Workspace features are therefore only tested through their own tests and scripted runs until this lands.
-4. **Catalog refresh.** Share the `CatalogStore` and call `catalog.invalidate(directory)` when something changes models or commands.
-
-## After that
-
-1. **Still `501`, by first appearance at boot:** `/api/experimental/flag` (must report Code Mode off), `/api/experimental/client-mcp`, `/api/experimental/automation`, `/api/experimental/job`, `/api/integration`, `/api/plugin`, RPCs `opencode.goal/get` and `experimental.browser/*`. Decide per endpoint: serve empty, or keep declined.
-2. **Extension UI.** Map Pi's `extension_ui_request` dialogs to Rune forms (`form.created`, form reply), and `notify`/`setStatus` to toasts.
-3. **Phase 3, extension seam.** Pass `setWidget` and custom messages through as `pi.*` events (`EventBus.publishExtension` exists) and prove it with one minimal Luau plugin.
-4. **Phase 4.** Rune patch for a configurable sidecar command in packaged builds; rebrand beyond the mark; parity and performance checks against standalone Pi.
+1. **Phase 4, rebrand** beyond the mark: product name and app ID. This touches upstream files, so decide the scope first (each changed line is a merge conflict).
+2. The known gaps above.
+3. Windows: the terminal (`Bun.Terminal`) and the sidecar command were never run there.
 
 ## Things to know
 
-- **Rune binary.** `../target/dev-fast/opencode-desktop`, built from the repository root. To rebuild: `export PATH="$HOME/.cargo/bin:$PATH"`, then the command in `tasks/logo.md`.
-- **Syncing upstream again.** `git fetch upstream dev`, merge `upstream/dev` into `pi`, rebuild, run `scripts/guardrails.sh`. Then read the new OpenCode rev from `docs/upstream-sync/ledger.md`, replace `bridge/contract/opencode-openapi.json` with that rev's `packages/protocol/openapi.json`, and run `bun run gen:api`, `bun run typecheck`, `bun test`.
-- **Running Rune against the bridge.** Direct: `bun run src/index.ts serve --port 4310`, then Rune with `--live --server http://127.0.0.1:4310`. As a managed sidecar: the launch block in `tasks/core.md`. Always set `RUNE_DIRS_ROOT`.
+- **Rune binary.** `../target/dev-fast/opencode-desktop`, built from the repository root: `export PATH="$HOME/.cargo/bin:$PATH"`, then `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs`.
+- **Running Rune against the bridge.** Direct: `bun run src/index.ts serve --port 4310`, then Rune with `--live --server http://127.0.0.1:4310`. As a managed sidecar: the launch block in `tasks/core.md`, or `OPENCODE_DESKTOP_SIDECAR_COMMAND` in a packaged build. Always set `RUNE_DIRS_ROOT`.
 - **Scripted, windowless Rune runs.** `--realtime --script <file> --snap <png> --harness-writes`; examples in `tools/scenarios/`.
-- **Windows.** The terminal uses `Bun.Terminal`. Whether it works on Windows was not tested.
-- **History.** The bridge was developed in a separate private repository, kept as `pau-aran/pi-rune-bridge-archive`, and imported here as one commit. The recordings in `contract/capture/` had the hostname and home path replaced on import.
-- **Branches.** One branch, `pi`. Finished unit branches and worktrees were deleted after merging. Scratch data is under `/tmp/pi-rune-*`.
+- **Message ids.** Live Pi events carry no entry ids; the bridge binds them at settlement in a `.rune-ids.json` file beside the session file.
+- **History.** The bridge was developed in a separate private repository, kept as `pau-aran/pi-rune-bridge-archive`, and imported here as one commit.
+- **Branches.** One branch, `pi`. Unit branches and worktrees are deleted after merging. Scratch data is under `/tmp/pi-rune-*`.
 
 ## How the work was run
 
-One Herdr tab, git worktree and branch per unit; each agent got its `tasks/<unit>.md` brief and pushed its own branch; the orchestrator reviewed and merged.
+One Herdr tab, git worktree (`~/dev/pi-rune-wt/<unit>`) and branch per unit; each agent got its `tasks/<unit>.md` brief and pushed its own branch; the orchestrator reviewed and merged.
 
-| Model (through Pi, medium) | Result |
+| Model (through Pi, medium) | Units |
 |---|---|
-| `openai/gpt-6.2-sol` | `core`, `pi`: completed first try |
-| `pi-claude-cli/claude-opus-5-5` | `oracle`, `logo`: completed. `session`: stopped by the 5-hour usage limit |
-| `antigravity-acp/gemini-4-neon` | `workspace`, `catalog`: completed |
-| `gemini-app/gemini-neon` (old provider, since removed) | failed twice: provider errors, then quota |
+| `openai/gpt-6.2-sol` | `core`, `pi`, `session`, `extension-ui` |
+| `pi-claude-cli/claude-opus-5-5` | `oracle`, `logo`, `sidecar`, `seam` |
+| `antigravity-acp/gemini-4-neon` | `workspace`, `catalog`, `declined`, `parity` |

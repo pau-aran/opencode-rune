@@ -177,12 +177,13 @@ Rune has two different "browsers":
 4. **Pi binary:** the `pi` on `PATH`, so the bridge runs the same Pi and config as the terminal. The npm package is pinned for types only.
 
 ## 9. Execution
-Agents work in parallel in Herdr tabs, one git worktree and branch per work unit, and push their own branches. The orchestrator reviews and merges to `main`.
+Agents work in parallel in Herdr tabs, one git worktree and branch per work unit, and push their own branches. The orchestrator reviews and merges to `pi`.
 
 - **Wave 1:** `core` (server skeleton, Rune boots), `pi` (RPC client, pool, session index), `oracle` (real-server capture). Briefs: `tasks/*.md`.
 - **Wave 1 result:** all three merged.
 - **State and next steps:** `HANDOFF.md`.
-- **Wave 2:** `workspace` and `catalog` merged; `session` not started. Units: `session` (translation, routes, streaming), `workspace` (fs, vcs, projects, terminal), `catalog` (models, effort, commands). Briefs: `tasks/session.md`, `tasks/workspace.md`, `tasks/catalog.md`.
+- **Wave 2:** `session`, `workspace`, `catalog`, `declined` (remaining `501`s) and `sidecar` (Rune patch) merged. Briefs: `tasks/*.md`.
+- **Wave 3:** `extension-ui`, `seam` (Phase 3) and `parity` (Phase 4 measurements) merged. Briefs: `tasks/_wave3-common.md` and one per unit.
 
 ## 10. Corrections from the real-server capture
 Full detail: `contract/endpoints.md`. These replace the matching statements in 7.4 and 7.5.
