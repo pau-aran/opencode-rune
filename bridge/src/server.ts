@@ -3,6 +3,7 @@ import { hostname, tmpdir } from "node:os";
 import { EventBus } from "./events";
 import { CatalogStore } from "./catalog/store";
 import { createBridgeRuntime, type BridgeRuntimeOptions } from "./runtime";
+import { createBridgeSpawnOptions, type BridgeEndpointRef } from "./pi-rune-env";
 import { createFormRoutes } from "./routes/form";
 import { createPiControlRoutes } from "./routes/pi-control";
 import { createSessionRoutes } from "./routes/session";
@@ -24,9 +25,14 @@ export function startBridgeServer(options: {
 }) {
   const events = new EventBus();
   const workspace = createWorkspace(events, options.stateDirectory);
+  const endpoint: BridgeEndpointRef = {};
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
-    spawnOptions: options.spawnOptions,
+    spawnOptions: createBridgeSpawnOptions({
+      stateDirectory: options.stateDirectory,
+      endpoint,
+      custom: options.spawnOptions,
+    }),
   });
   const credentials = options.password === undefined
     ? undefined
@@ -91,9 +97,16 @@ export function startBridgeServer(options: {
     },
   });
 
-  return Object.assign(server, { async close() {
-    await Promise.all([workspace.close(), server.stop(true), runtime.close()]);
-  } });
+  endpoint.url = server.url.origin;
+
+  return Object.assign(server, {
+    setServiceFile(file: string) {
+      endpoint.serviceFile = file;
+    },
+    async close() {
+      await Promise.all([workspace.close(), server.stop(true), runtime.close()]);
+    },
+  });
 }
 
 // The contract has no 501 schema; keep the error untagged for Rune feature detection.
