@@ -103,6 +103,7 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
           providerID: parsed.providerID,
           ...(parsed.variant !== undefined ? { variant: parsed.variant } : {}),
         };
+        catalog.invalidate(cwd);
         options.events.publish("session.model.selected", { sessionID, model }, sessionID);
         return new Response(null, { status: 204 });
       },

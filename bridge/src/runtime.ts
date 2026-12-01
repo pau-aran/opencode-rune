@@ -1,0 +1,316 @@
+import { randomBytes } from "node:crypto";
+import { readFile, rename as renameFile, rm, writeFile } from "node:fs/promises";
+import type { FileEntry, SessionEntry } from "@earendil-works/pi-coding-agent";
+import { CatalogStore } from "./catalog/store";
+import { EventBus } from "./events";
+import type { components } from "./opencode-api";
+import { PiProcessPool, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
+import {
+  activePiBranch, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId,
+  streamedMessageKey, toOpenCodeMessages, transcriptUsage,
+} from "./translate/session-history";
+import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
+
+type Schemas = components["schemas"];
+type SessionInfo = Schemas["Session.Info"];
+type InboxUser = Schemas["Session.Inbox.User"];
+type Message = Schemas["Session.Message.Info"];
+type RuntimeSession = { type: "draft"; info: SessionInfo } | { type: "saved"; info: SessionInfo; path: string };
+type RunPhase = { type: "starting" } | { type: "stopping-start" }
+  | { type: "running"; rpc: PiRpc; path?: string } | { type: "stopping"; rpc: PiRpc; path?: string }
+  | { type: "finishing"; path?: string };
+type Run = {
+  item: InboxUser; session: RuntimeSession; phase: RunPhase; stream: SessionStreamState;
+  messageIDs: Map<string, string>; user: Extract<Message, { type: "user" }>;
+};
+
+/** A time-ordered message ID like Rune's client-generated `msg_` IDs. */
+export function newBridgeMessageId(now: number): string {
+  return `msg_${now.toString(16).padStart(12, "0")}${randomBytes(8).toString("hex")}`;
+}
+
+/** The one event bus, Pi pool and catalog shared by all session and model routes. */
+export function createBridgeRuntime(version: string, resolveLocation: (directory: string) => Promise<Schemas["Location.PublicInfo"]>, events: EventBus, catalog: CatalogStore) {
+  const drafts = new Map<string, SessionInfo>();
+  const runs = new Map<string, Run>();
+  const children = new Map<string, PiRpc>();
+  const known = new Map<string, PiSessionSummary>();
+  const pool = new PiProcessPool({ onEvent: (id, event) => onPiEvent(openCodeSessionId(id), event) });
+
+  async function acquire(sessionID: string, directory: string) {
+    const child = await pool.acquire(piSessionId(sessionID), directory);
+    if (children.get(sessionID) !== child) {
+      children.set(sessionID, child);
+      void child.exited.then(() => {
+        if (children.get(sessionID) === child) children.delete(sessionID);
+      });
+    }
+    return child;
+  }
+
+  async function savedSession(summary: PiSessionSummary, parentID?: string): Promise<RuntimeSession> {
+    const location = await resolveLocation(summary.cwd);
+    const info = openCodeSessionInfo(summary, location.project.id, parentID);
+    return { type: "saved", info, path: summary.path };
+  }
+
+  async function listSessions(directory?: string): Promise<SessionInfo[]> {
+    const saved = await pool.sessions.list(directory);
+    const idsByPath = new Map(saved.map(s => [s.path, openCodeSessionId(s.id)]));
+    const projects = new Map<string, ReturnType<typeof resolveLocation>>();
+    const sessions = await Promise.all(saved.map(async (summary) => {
+      const id = openCodeSessionId(summary.id);
+      known.set(id, summary);
+      drafts.delete(id);
+      const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd);
+      projects.set(summary.cwd, project);
+      return openCodeSessionInfo(summary, (await project).project.id, summary.parentSession && idsByPath.get(summary.parentSession));
+    }));
+    return sessions.concat([...drafts.values()].filter(info => !directory || info.location.directory === directory));
+  }
+
+  async function findSession(sessionID: string, directory?: string): Promise<RuntimeSession | undefined> {
+    const draft = drafts.get(sessionID);
+    if (draft) return { type: "draft", info: draft };
+    const summaries = await pool.sessions.list(directory ?? known.get(sessionID)?.cwd);
+    const summary = summaries.find(s => openCodeSessionId(s.id) === sessionID);
+    if (!summary) return;
+    known.set(sessionID, summary);
+    const parent = summaries.find(s => s.path === summary.parentSession);
+    return savedSession(summary, parent && openCodeSessionId(parent.id));
+  }
+
+  async function createSession(directory: string, title?: string): Promise<SessionInfo> {
+    const location = await resolveLocation(directory);
+    const id = `ses_${randomBytes(16).toString("hex")}`;
+    const now = Date.now();
+    const info = {
+      id, title, projectID: location.project.id, location: { directory: location.directory },
+      time: { created: now, updated: now }, ...openCodeUsage(),
+    };
+    drafts.set(id, info);
+    events.publish("session.created", {
+      sessionID: id, projectID: info.projectID, location: info.location, slug: id, version, title, subpath: "",
+    }, id, info.location);
+    return info;
+  }
+
+  async function sessionMessages(session: RuntimeSession): Promise<Message[]> {
+    const run = runs.get(session.info.id);
+    const path = session.type === "saved" ? session.path : run && "path" in run.phase ? run.phase.path : undefined;
+    const entries = path ? await readPiEntries(path) : [];
+    const ids = path ? await readMessageAliases(path) : new Map<string, string>();
+    const messages = toOpenCodeMessages(entries, entry => ids.get(entry.id) ?? run?.messageIDs.get(streamedMessageKey(entry.message)));
+    if (!run) return messages;
+    if (!messages.some(message => message.id === run.item.id)) messages.push(run.user);
+    const assistant = openStreamingAssistant(run.stream);
+    if (!assistant) return messages;
+    return messages.filter(message => message.id !== assistant.id && message.id !== `${assistant.id}_idle`).concat(assistant);
+  }
+
+  async function sessionDetails(session: RuntimeSession): Promise<SessionInfo> {
+    const messages = await sessionMessages(session);
+    const tail = messages.at(-1);
+    const run = runs.get(session.info.id);
+    return {
+      ...session.info, ...transcriptUsage(messages),
+      ...(run ? { time: { ...session.info.time, busy: run.item.time.created } } : {}),
+      ...(tail?.type === "idle" && !run ? { outcome: tail.outcome, time: { ...session.info.time, idle: tail.time.created } } : {}),
+    };
+  }
+
+  function submitPrompt(session: RuntimeSession, item: InboxUser) {
+    const existing = runs.get(item.sessionID);
+    if (existing) return existing.item.id === item.id ? { type: "accepted", item: existing.item } as const : { type: "busy" } as const;
+    const run: Run = {
+      item, session, phase: { type: "starting" }, stream: { type: "idle" }, messageIDs: new Map(),
+      user: { type: "user", id: item.id, time: item.time, text: item.payload.text },
+    };
+    runs.set(item.sessionID, run);
+    setTimeout(() => void startPrompt(run), 0);
+    return { type: "accepted", item } as const;
+  }
+
+  async function startPrompt(run: Run) {
+    const { session, item } = run;
+    const { sessionID, id: inboxID } = item;
+    const directory = session.info.location.directory;
+    const { type, payload, delivery } = item;
+    events.publish("session.inbox.enqueued", { sessionID, inboxID, item: { type, payload, delivery } }, sessionID, session.info.location);
+    try {
+      const usage = transcriptUsage(await sessionMessages(session));
+      transition(run, { type: "admitted", usage });
+      if (run.phase.type === "stopping-start") return finishPrompt(run, { type: "aborted" });
+      const rpc = await acquire(sessionID, directory);
+      const { sessionFile: path } = await rpc.ready;
+      if (isStopping(run)) return finishPrompt(run, { type: "aborted" });
+      if (session.type === "draft" && session.info.title) await rpc.request({ type: "set_session_name", name: session.info.title });
+      if (isStopping(run)) return finishPrompt(run, { type: "aborted" });
+      run.phase = { type: "running", rpc, path };
+      void rpc.exited.then(() => {
+        if (runs.get(sessionID) === run) void finishPrompt(run, processFailure);
+      });
+      await rpc.request({ type: "prompt", message: payload.text });
+      if (payload.text.startsWith("/")) catalog.invalidate(directory);
+    } catch (error) {
+      console.error(`Pi prompt failed for ${sessionID}:`, error instanceof Error ? error.name : "unknown error");
+      await finishPrompt(run, isStopping(run) ? { type: "aborted" } : processFailure);
+    }
+  }
+
+  function onPiEvent(sessionID: string, event: PiRpcEvent) {
+    const run = runs.get(sessionID);
+    if (!run || run.phase.type === "finishing" || event.type === "extension_ui_request") return;
+    if (event.type === "thinking_level_changed") catalog.invalidate(run.session.info.location.directory);
+    if (event.type === "session_info_changed" && event.name) {
+      events.publish("session.renamed", { sessionID, title: event.name }, sessionID, run.session.info.location);
+    }
+    const now = Date.now();
+    const input = { type: "pi", event, now, nextAssistantID: "" } as const;
+    if (event.type === "agent_settled") {
+      void finishPrompt(run, input);
+      return;
+    }
+    if (event.type === "message_start" && event.message.role === "user") {
+      const key = streamedMessageKey(event.message);
+      if (run.messageIDs.has(key)) return;
+      run.messageIDs.set(key, run.item.id);
+      events.publish("session.inbox.delivered", { sessionID, inboxID: run.item.id }, sessionID, run.session.info.location);
+      const title = run.item.payload.text.trim().replace(/\s+/g, " ").slice(0, 80);
+      if (run.session.type === "draft" && !run.session.info.title && title) {
+        run.session.info.title = title;
+        events.publish("session.renamed", { sessionID, title }, sessionID, run.session.info.location);
+      }
+    }
+    if (event.type === "message_start" && event.message.role === "assistant") {
+      const nextAssistantID = newBridgeMessageId(now);
+      run.messageIDs.set(streamedMessageKey(event.message), nextAssistantID);
+      transition(run, { ...input, nextAssistantID });
+      return;
+    }
+    transition(run, input);
+  }
+
+  function transition(run: Run, input: SessionStreamInput) {
+    const id = run.item.sessionID;
+    const result = stepSessionStream(run.stream, id, input);
+    run.stream = result.state;
+    for (const { type, data } of result.events) {
+      const transient = type.endsWith(".delta") || type === "session.tool.progress" || type === "session.usage.updated";
+      const location = type.startsWith("session.execution.") || type === "session.usage.updated" ? undefined : run.session.info.location;
+      events.publish(type, data, transient ? undefined : id, location);
+    }
+  }
+
+  async function finishPrompt(run: Run, input: SessionStreamInput) {
+    if (run.phase.type === "finishing") return;
+    const path = "path" in run.phase ? run.phase.path : undefined;
+    run.phase = { type: "finishing", path };
+    if (path) {
+      try {
+        if (await saveMessageAliases(path, run.messageIDs)) drafts.delete(run.item.sessionID);
+      } catch {
+        console.error(`Pi message IDs could not be saved for ${run.item.sessionID}`);
+      }
+    }
+    transition(run, input);
+    runs.delete(run.item.sessionID);
+  }
+
+  async function interruptSession(sessionID: string): Promise<boolean> {
+    const run = runs.get(sessionID);
+    if (!run) return false;
+    if (run.phase.type === "starting") {
+      run.phase = { type: "stopping-start" };
+      return true;
+    }
+    if (run.phase.type !== "running") return false;
+    const { rpc } = run.phase;
+    run.phase = { ...run.phase, type: "stopping" };
+    await rpc.request({ type: "abort" });
+    return true;
+  }
+
+  async function renameSession(session: RuntimeSession, title: string) {
+    const { id, location } = session.info;
+    if (session.type === "draft") session.info.title = title;
+    else await (await acquire(id, location.directory)).request({ type: "set_session_name", name: title });
+    if (!runs.has(id) || session.type === "draft") events.publish("session.renamed", { sessionID: id, title }, id, location);
+  }
+
+  async function deleteSession(session: RuntimeSession) {
+    const { id, location } = session.info;
+    await children.get(id)?.close();
+    if (session.type === "saved") {
+      await rm(session.path, { force: true });
+      await rm(aliasPath(session.path), { force: true });
+    }
+    drafts.delete(id);
+    known.delete(id);
+    events.publish("session.deleted", { sessionID: id }, id, location);
+  }
+
+  return {
+    events, pool, catalog, catalogPool: { acquire, sessions: pool.sessions },
+    resolveSessionCwd: async (id: string) => (await findSession(id))?.info.location.directory,
+    createSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
+    sessionIsActive: (id: string) => runs.has(id),
+    activeSessions: () => Object.fromEntries([...runs.keys()].map(id => [id, { type: "running" }] satisfies [string, Schemas["SessionActive"]])),
+  };
+}
+
+/** Runtime operations consumed by the session HTTP routes. */
+export type BridgeRuntime = ReturnType<typeof createBridgeRuntime>;
+
+const processFailure = { type: "unavailable", error: { type: "pi.unavailable", message: "Pi could not complete the run" } } as const;
+
+function isStopping(run: Run) {
+  return run.phase.type === "stopping" || run.phase.type === "stopping-start";
+}
+
+async function readPiEntries(path: string): Promise<SessionEntry[]> {
+  const body = await readFile(path, "utf8").catch(() => "");
+  return activePiBranch(body.split("\n").flatMap(line => {
+    if (!line) return [];
+    try {
+      // SAFETY: Pi owns this JSONL file and its documented entry format. A concurrent append can leave a partial line.
+      const entry = JSON.parse(line) as FileEntry;
+      return entry && entry.type !== "session" && typeof entry.id === "string" && typeof entry.timestamp === "string" ? [entry] : [];
+    } catch {
+      return [];
+    }
+  }));
+}
+
+function aliasPath(path: string) {
+  return `${path}.rune-ids.json`;
+}
+
+async function readMessageAliases(path: string): Promise<Map<string, string>> {
+  try {
+    const data: unknown = JSON.parse(await readFile(aliasPath(path), "utf8"));
+    if (!data || typeof data !== "object") return new Map();
+    return new Map(Object.entries(data).flatMap(([key, value]) => typeof value === "string" ? [[key, value]] : []));
+  } catch {
+    return new Map();
+  }
+}
+
+async function saveMessageAliases(path: string, liveIDs: Map<string, string>): Promise<boolean> {
+  const entries = await readPiEntries(path);
+  if (!entries.length) return false;
+  const aliases = await readMessageAliases(path);
+  const oldSize = aliases.size;
+  for (const entry of entries) {
+    if (entry.type !== "message" || aliases.has(entry.id)) continue;
+    const id = liveIDs.get(streamedMessageKey(entry.message));
+    if (id) aliases.set(entry.id, id);
+  }
+  if (aliases.size !== oldSize) {
+    const target = aliasPath(path);
+    const temp = `${target}.${process.pid}.tmp`;
+    await writeFile(temp, JSON.stringify(Object.fromEntries(aliases)), { mode: 0o600 });
+    await renameFile(temp, target);
+  }
+  return true;
+}

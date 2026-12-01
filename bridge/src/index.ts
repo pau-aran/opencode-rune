@@ -14,6 +14,13 @@ async function serveBridge() {
   const version = process.env.OPENCODE_VERSION || "local";
   const password = service ? randomBytes(32).toString("base64url") : undefined;
   const server = startBridgeServer({ hostname, port, version, password });
+  let unregister: (() => Promise<void>) | undefined;
+  const stop = async () => {
+    await server.close();
+    await unregister?.();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
   if (password === undefined) {
     console.error(`pi-rune listening at ${server.url.origin}`);
     return;
@@ -29,20 +36,13 @@ async function serveBridge() {
     password,
   });
   if (result.type === "registration-failed") {
-    await server.stop(true);
+    await server.close();
     console.error("pi-rune could not register the managed service:", result.cause);
     process.exitCode = 1;
     return;
   }
 
-  const stop = async () => {
-    process.off("SIGINT", stop);
-    process.off("SIGTERM", stop);
-    await server.stop(true);
-    await result.unregister();
-  };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+  unregister = result.unregister;
 }
 
 function parseServeArgs(args: string[]) {

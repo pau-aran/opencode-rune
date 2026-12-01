@@ -437,7 +437,7 @@ export function createWorkspace(events: EventBus) {
     ptys.closeAll();
   }
 
-  return { routes, websocket: ptys.websocket, isTicketSocket, handleTicketSocket, close };
+  return { routes, websocket: ptys.websocket, isTicketSocket, handleTicketSocket, close, resolveLocation: (directory: string) => projects.resolveLocation(directory) };
 }
 
 function param(pattern: URLPattern, url: string, name: string): string | undefined {
