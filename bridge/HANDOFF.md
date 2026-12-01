@@ -24,30 +24,30 @@ Checked live in Rune against the bridge:
 - **Extension UI** (`src/translate/extension-ui.ts`, `src/routes/form.ts`): Pi's `select`, `confirm`, `input`, `editor` become Rune forms; answers and dismissals reach Pi; `notify` becomes `tui.toast.show`, drawn by `../plugins/pi-toast/`. `setStatus` and `set_editor_text` are dropped.
 - **Extension seam** (`src/translate/extension-events.ts`, `docs/extensions.md`): `setWidget`, `setTitle` and custom messages are forwarded as `pi.widget`, `pi.title`, `pi.message`; `../plugins/pi-widget/` draws widgets at the window's foot.
 - **Catalog, workspace, sidecar contract** as before: providers, models, effort, commands, skills; files, git, worktrees, terminals.
-- **Rune changes** (the only edits outside `bridge/`): the pi mark (`apps/desktop/src/shell/view/pi_mark.rs`); `OPENCODE_DESKTOP_SIDECAR_COMMAND` in `apps/desktop/src/workspace/servers/sidecar/cli.rs` (overrides the sidecar command in packaged builds too; split on whitespace, no quoting; upstream PR candidate); the plugins `plugins/pi-toast/` and `plugins/pi-widget/`.
+- **Rune changes** (the only edits outside `bridge/`): the pi mark (`apps/desktop/src/shell/view/pi_mark.rs`); `OPENCODE_DESKTOP_SIDECAR_COMMAND` in `apps/desktop/src/workspace/servers/sidecar/cli.rs` (overrides the sidecar command in packaged builds too; double quotes group an argument, backslashes literal; upstream PR candidate); the plugins `plugins/pi-toast/` and `plugins/pi-widget/`.
 - **Parity** (`docs/parity.md`, `tools/parity/`): the same prompt in `pi` and through the bridge gives structurally identical session JSONL. Time to first token is the same within noise; SSE adds ~0.3 ms.
+
+## Wave 4 (2026-12-01)
+
+Merged into `pi`: `pool-limits` (`PI_RUNE_MAX_PROCESSES`, `PI_RUNE_IDLE_MS`; default 4 processes, 5 min idle; measurements in `docs/pi-layer.md`), `events-replay` (`pi.widget`/`pi.title` state replayed after `server.connected`), `session-gaps` (`time.busy` kept, projects persisted in `<state>/pi-rune/projects.sqlite`, edit rows show file names), `sidecar-quoting` (double quotes group arguments, backslashes literal), `rebrand` (Pi Rune, app ID `dev.pauaran.pi-rune`, data dir `pi-rune`, updater disabled, README), the bridge half of `windows` (Pi `.cmd` shim unwrapping, ConPTY teardown, 30 s Pi startup; 46/46 bridge tests pass on Windows Bun 1.4.5), and upstream `dev` with the contract synced to OpenCode `e2ffc9ea76` (blob endpoints only; no event changes).
 
 ## Known gaps
 
-From the parity and unit reports, none assigned yet:
-
-1. `GET /api/session/{id}` drops `time.busy` after a run settles; OpenCode keeps both `busy` and `idle`.
-2. `GET /api/project` is empty on a cold bridge until a location is resolved; OpenCode persists projects.
-3. A full pool can reach ~2 GB when user Pi extensions spawn their own processes. Consider a lower default `maxProcesses` or a setting.
-4. The edit tool row in Rune shows no file name; the reasoning duration after reload is estimated.
-5. `pi.*` events are live only: a widget set while Rune is disconnected is not replayed.
-6. `OPENCODE_DESKTOP_SIDECAR_COMMAND` cannot hold a path with spaces.
-7. `scripts/clippy.sh` fails on lints that pre-date this work (Rust 1.99.1 turns workspace warn lints into errors).
+1. **Clippy** (`scripts/clippy.sh`): ~300 pre-existing upstream diagnostics; upstream CI does not run clippy. Fixes exist on branch `upstream-clippy` (118 upstream files) but are not merged: each line would be a merge conflict. Decide: merge, offer upstream, or ignore.
+2. **Rune on Windows**: not built yet (needs MSVC Build Tools + Windows SDK). The `windows` agent and worktree wait for them; its checkout is `C:\Users\PauAranMiguel\dev\pi-rune-win`.
+3. Reasoning duration after reload stays estimated: Pi stores no per-block timestamps (`docs/translation.md`).
+4. Real-Pi tests (`catalog`, contract replay) are slow or flaky under load with the user's own Pi extensions; they pass with an isolated `PI_CODING_AGENT_DIR`.
+5. The menu's screen-reader label and Help links still say OpenCode (locale key `desktop.menu.ariaLabel`, `app_menu.rs`).
 
 ## Next
 
-1. **Phase 4, rebrand** beyond the mark: product name and app ID. This touches upstream files, so decide the scope first (each changed line is a merge conflict).
-2. The known gaps above.
-3. Windows: the terminal (`Bun.Terminal`) and the sidecar command were never run there.
+1. Finish `windows` once MSVC is installed: build, sidecar and direct runs, terminal, docs.
+2. Decide on the clippy branch.
 
 ## Things to know
 
 - **Rune binary.** `../target/dev-fast/opencode-desktop`, built from the repository root: `export PATH="$HOME/.cargo/bin:$PATH"`, then `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs`.
+- **WSL build.** Ubuntu here lacks the `libxkbcommon` dev symlink: `export LIBRARY_PATH=$HOME/dev/pi-rune-bin/lib` (symlinks to the runtime `.so.0`), or `sudo apt install libxkbcommon-dev`. Agents use `GIT_CONFIG_GLOBAL=~/.config/pi-rune/gitconfig` (pau-aran via `gh`), never the global work config.
 - **Running Rune against the bridge.** Direct: `bun run src/index.ts serve --port 4310`, then Rune with `--live --server http://127.0.0.1:4310`. As a managed sidecar: the launch block in `tasks/core.md`, or `OPENCODE_DESKTOP_SIDECAR_COMMAND` in a packaged build. Always set `RUNE_DIRS_ROOT`.
 - **Scripted, windowless Rune runs.** `--realtime --script <file> --snap <png> --harness-writes`; examples in `tools/scenarios/`.
 - **Message ids.** Live Pi events carry no entry ids; the bridge binds them at settlement in a `.rune-ids.json` file beside the session file.
