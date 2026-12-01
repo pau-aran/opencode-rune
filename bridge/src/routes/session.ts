@@ -42,7 +42,8 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       const projectID = query.get("projectID");
       const sessions = (await runtime.listSessions(directory)).filter(info => (parentID === null || parentID === info.parentID) && (projectID === null || projectID === info.projectID));
       sessions.sort((a, b) => a.time.updated - b.time.updated || a.id.localeCompare(b.id));
-      return Response.json(sessionPage(sessions, query, "desc") satisfies Json200<"/api/session", "get">);
+      const page = sessionPage(sessions, query, 100);
+      return page ? Response.json(page satisfies Json200<"/api/session", "get">) : invalidSessionCursor();
     } },
     { method: "POST", pattern: root, async handle(request) {
       const raw: unknown = await request.json().catch(() => undefined);
@@ -54,9 +55,10 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       return Response.json({ data: await runtime.createSession(directory, title) } satisfies Json200<"/api/session", "post">);
     } },
     sessionRoute("GET", "", async session => Response.json({ data: await runtime.sessionDetails(session) } satisfies Json200<"/api/session/{sessionID}", "get">)),
-    sessionRoute("GET", "/message", async (session, _, url) => Response.json(
-      sessionPage(await runtime.sessionMessages(session), url.searchParams, "asc") satisfies Json200<"/api/session/{sessionID}/message", "get">,
-    )),
+    sessionRoute("GET", "/message", async (session, _, url) => {
+      const page = sessionPage(await runtime.sessionMessages(session), url.searchParams, 50);
+      return page ? Response.json(page satisfies Json200<"/api/session/{sessionID}/message", "get">) : invalidSessionCursor();
+    }),
     sessionRoute("GET", "/message/:messageID", async (session, _, _url, messageID) => {
       const data = (await runtime.sessionMessages(session)).find(message => message.id === messageID);
       if (data) return Response.json({ data } satisfies Json200<"/api/session/{sessionID}/message/{messageID}", "get">);
@@ -95,20 +97,39 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
   ];
 }
 
-function sessionPage<T extends { id: string }>(items: T[], query: URLSearchParams, defaultOrder: "asc" | "desc") {
-  if ((query.get("order") ?? defaultOrder) === "desc") items.reverse();
+// packages/server/src/handlers/message.ts: Rune follows a cursor without resending the order.
+function sessionPage<T extends { id: string }>(items: T[], query: URLSearchParams, defaultLimit: number) {
+  const raw = query.get("cursor");
+  const cursor = raw === null ? undefined : parseSessionCursor(raw);
+  if (raw !== null && (!cursor || query.has("order"))) return;
+  const order = cursor?.order ?? query.get("order") ?? "desc";
+  if (order !== "asc" && order !== "desc") return;
+  if (order === "desc") items.reverse();
   const requested = Number(query.get("limit"));
-  const limit = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 200) : 100;
-  const cursor = query.get("cursor");
-  const [direction, anchor] = cursor ? Buffer.from(cursor, "base64url").toString().split(":") : [];
-  const at = anchor ? items.findIndex(item => item.id === anchor) : -1;
-  const start = direction === "previous" && at >= 0 ? Math.max(at - limit, 0) : at + 1;
-  const end = direction === "previous" && at >= 0 ? at : start + limit;
+  const limit = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 200) : defaultLimit;
+  const at = cursor ? items.findIndex(item => item.id === cursor.id) : -1;
+  if (cursor && at < 0) return { data: [], cursor: { previous: null, next: null } };
+  const end = cursor?.direction === "previous" ? at : at + 1 + limit;
+  const start = cursor?.direction === "previous" ? Math.max(0, at - limit) : at + 1;
   const data = items.slice(start, end);
-  return { data, cursor: {
-    previous: start > 0 && data[0] ? Buffer.from(`previous:${data[0].id}`).toString("base64url") : null,
-    next: end < items.length && data.at(-1) ? Buffer.from(`next:${data.at(-1)?.id}`).toString("base64url") : null,
-  } };
+  const encode = (item: T | undefined, direction: "previous" | "next") =>
+    item ? Buffer.from(JSON.stringify({ id: item.id, order, direction })).toString("base64url") : null;
+  return { data, cursor: { previous: encode(data[0], "previous"), next: encode(data.at(-1), "next") } };
+}
+
+function parseSessionCursor(encoded: string) {
+  try {
+    const cursor: unknown = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!isObject(cursor)) return;
+    const { id, order, direction } = cursor;
+    if (typeof id === "string" && (order === "asc" || order === "desc") && (direction === "next" || direction === "previous")) {
+      return { id, order, direction };
+    }
+  } catch { /* Malformed opaque cursor. */ }
+}
+
+function invalidSessionCursor(): Response {
+  return Response.json({ _tag: "InvalidCursorError", message: "Invalid Pi session cursor or order" } satisfies Schemas["InvalidCursorErrorEncoded"], { status: 400 });
 }
 
 function isObject(input: unknown): input is Record<string, unknown> {
