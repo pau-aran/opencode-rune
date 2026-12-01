@@ -58,7 +58,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     return { type: "saved", info, path: summary.path };
   }
 
-  async function listSessions(directory?: string): Promise<SessionInfo[]> {
+  async function listSessions(directory?: string): Promise<RuntimeSession[]> {
     const saved = await pool.sessions.list(directory);
     const idsByPath = new Map(saved.map(s => [s.path, openCodeSessionId(s.id)]));
     const projects = new Map<string, ReturnType<typeof resolveLocation>>();
@@ -69,12 +69,13 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd);
       projects.set(summary.cwd, project);
       const info = openCodeSessionInfo(summary, (await project).project.id, summary.parentSession && idsByPath.get(summary.parentSession));
-      return sessionDetails({ type: "saved", info, path: summary.path });
+      return { type: "saved", info, path: summary.path } as const;
     }));
-    const savedIds = new Set(sessions.map(session => session.id));
-    return sessions.concat([...drafts.values()]
+    const savedIds = new Set(sessions.map(session => session.info.id));
+    const unsaved = [...drafts.values()]
       .filter(info => !savedIds.has(info.id) && (!directory || info.location.directory === directory))
-      .map(info => withExecutionTimes(info, [])));
+      .map(info => ({ type: "draft", info }) as const);
+    return [...sessions, ...unsaved];
   }
 
   async function findSession(sessionID: string, directory?: string): Promise<RuntimeSession | undefined> {
