@@ -18,7 +18,7 @@
 #                                 from a branch with "thin-build" in its name builds release-thin)
 #   OPENCODE_RUNE_SYMBOLS        (folder for opencode-desktop.dSYM.zip; default: $RUNNER_TEMP/macos, else OUT)
 #   OPENCODE_RUNE_KEEP_SYMBOLS   (1 ships the exe with its symbol names and writes no dSYM)
-#   OPENCODE_RUNE_BUNDLE_CLI     (0 skips bundling Contents/Resources/opencode-cli + opencode-cli.version from npm;
+#   OPENCODE_RUNE_BUNDLE_CLI     (0 skips bundling Contents/Resources/pi-rune-bridge;
 #                                 default 1, matching official Desktop)
 
 #   OPENCODE_RUNE_LAYERS         (1 ships part of the app's code as a library in Contents/Frameworks beside a
@@ -249,9 +249,10 @@ if [ "$LAYERS" = 1 ]; then
 fi
 cp "$ICON_PATH" "$APP/Contents/Resources/icon.icns"
 if [ "${OPENCODE_RUNE_BUNDLE_CLI:-1}" != "0" ]; then
-  cli_target=$([ "$target_triple" = "x86_64-apple-darwin" ] && echo darwin-x64 || echo darwin-arm64)
-  bash "$ROOT/scripts/guardrails/run-js.sh" "$ROOT/scripts/fetch-cli.mjs" \
-    --target "$cli_target" --dest "$APP/Contents/Resources" --channel "$OPENCODE_RUNE_BUILD_CHANNEL"
+  bridge_target=$([ "$target_triple" = "x86_64-apple-darwin" ] && echo bun-darwin-x64 || echo bun-darwin-arm64)
+  bun run --cwd "$ROOT/bridge" compile -- \
+    --target "$bridge_target" --outfile "$APP/Contents/Resources/pi-rune-bridge"
+  codesign --force --sign - "$APP/Contents/Resources/pi-rune-bridge"
 fi
 cp -R "$ROOT/apps/desktop/assets/fonts" "$ROOT/apps/desktop/assets/sounds" "$APP/Contents/Resources/"
 # Every language but English: the i18n crate's build wrote them beside the exe (crates/opencode-i18n/build.rs).

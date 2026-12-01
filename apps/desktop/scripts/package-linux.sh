@@ -56,9 +56,9 @@ office_out=$("$root/usr/bin/opencode-rune" --office-check 2>&1) || {
 echo "package-linux: $office_out" >&2
 cli_rpm_files=""
 if [ "${OPENCODE_RUNE_BUNDLE_CLI:-1}" != "0" ]; then
-  bash "$repo_root/scripts/guardrails/run-js.sh" "$repo_root/scripts/fetch-cli.mjs" \
-    --target "linux-$arch" --dest "$root/usr/share/opencode-rune" --channel "$OPENCODE_RUNE_BUILD_CHANNEL"
-  cli_rpm_files=$'/usr/share/opencode-rune/opencode-cli\n/usr/share/opencode-rune/opencode-cli.version'
+  bun run --cwd "$repo_root/bridge" compile -- \
+    --target "bun-linux-$arch" --outfile "$root/usr/share/opencode-rune/pi-rune-bridge"
+  cli_rpm_files='/usr/share/opencode-rune/pi-rune-bridge'
 fi
 icon_assets="$(dirname "$0")/../assets/icon"
 icon_rpm_files=""
