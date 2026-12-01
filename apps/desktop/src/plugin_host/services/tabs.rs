@@ -79,8 +79,9 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, t: &Table) -> mlua::Result<()> {
             };
             let focus = s.focus.unwrap_or(true);
             if let Some(sid) = s.session_id.filter(|id| !id.is_empty()) {
+                // Pi Rune: on this server a subsession opens as its own tab (`App::open_in_background`).
                 let root = if server_key == *active {
-                    app.root_of(&sid).to_owned()
+                    sid.clone()
                 } else {
                     peer_root_of(&server_key, &sid)
                 };

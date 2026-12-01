@@ -16,6 +16,9 @@ pub(crate) mod recent_view;
 pub(crate) mod pins;
 pub(super) mod rows;
 mod sections;
+// Pi Rune: Herdr-style subsessions under their parents.
+pub(crate) mod subsessions;
+mod subsessions_scene;
 mod tab_groups;
 pub(crate) mod state;
 
@@ -362,8 +365,9 @@ fn list(s: &App, p: &Pal) -> El {
             crate::settings::Organize::Consolidated => pinned_area::side_tabs(s, p),
             crate::settings::Organize::List if crate::tabs::groups::on(s) => tab_groups::list(s, p),
             crate::settings::Organize::List | crate::settings::Organize::Projects if crate::tabs::sections::on(s) => sections::list(s, p, None),
+            // Pi Rune: each tab's subsessions under it (`subsessions`).
             crate::settings::Organize::List | crate::settings::Organize::Projects => {
-                tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None)
+                subsessions::side_tabs(s, p)
             }
         },
         _ => tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None),
