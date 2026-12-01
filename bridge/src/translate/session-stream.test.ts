@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { JsonAgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { openCodeUsage } from "./session-history";
+import type { JsonAgentSessionEvent, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
+import { openCodeUsage, toOpenCodeMessages } from "./session-history";
 import { stepSessionStream, type TranslatedSessionEvent } from "./session-stream";
 
 async function replayPiTurn(fixture: string) {
@@ -8,15 +8,20 @@ async function replayPiTurn(fixture: string) {
   const sessionID = "ses_fixture";
   let { state, events } = stepSessionStream({ type: "idle" }, sessionID, { type: "admitted", usage: openCodeUsage() });
   let assistant = 0;
+  const entries: SessionMessageEntry[] = [];
   for (const [index, line] of text.trim().split("\n").entries()) {
     // SAFETY: committed fixture lines are recorded Pi JSON events, with non-transcript data removed.
     const event = JSON.parse(line) as JsonAgentSessionEvent;
     if (event.type === "message_start" && event.message.role === "assistant") assistant += 1;
+    if (event.type === "message_end") entries.push({
+      type: "message", id: `${index}`, parentId: entries.at(-1)?.id ?? null,
+      timestamp: new Date(event.message.timestamp).toISOString(), message: event.message,
+    });
     const next = stepSessionStream(state, sessionID, { type: "pi", event, now: index, nextAssistantID: `msg_${assistant}` });
     state = next.state;
     events.push(...next.events);
   }
-  return events;
+  return { events, entries };
 }
 
 function milestones(events: TranslatedSessionEvent[]) {
@@ -24,7 +29,7 @@ function milestones(events: TranslatedSessionEvent[]) {
 }
 
 test("Pi tool turn preserves Rune's input, execution, result, and follow-on step order", async () => {
-  const events = await replayPiTurn("pi-tool-turn.jsonl");
+  const { events, entries } = await replayPiTurn("pi-tool-turn.jsonl");
   // contract/endpoints.md, steps 6–35: one assistant per model call; tools resolve before the step ends.
   const toolStep = (...progress: "session.tool.progress"[]) => [
     "session.step.started", "session.step.first-token", "session.tool.input.started", "session.tool.input.ended",
@@ -45,10 +50,19 @@ test("Pi tool turn preserves Rune's input, execution, result, and follow-on step
     ["msg_2", "msg_2", { type: "text", text: "1 sample.txt\n" }],
     ["msg_3", "msg_3", { type: "text", text: "Successfully replaced 1 block(s) in sample.txt." }],
   ]);
+
+  const editID = starts.find(start => start.name === "edit")?.id;
+  const success = events.find(event => event.type === "session.tool.success" && event.data.id === editID);
+  const savedEdit = toOpenCodeMessages(entries, () => undefined).flatMap(message => message.type === "assistant" ? message.content : [])
+    .find(part => part.type === "tool" && part.id === editID);
+  const metadata = { files: [{ file: "sample.txt", status: "modified", additions: 1, deletions: 1,
+    patch: "--- sample.txt\n+++ sample.txt\n@@ -1,1 +1,1 @@\n-bridge demo\n+bridge verified\n" }] };
+  expect(success?.data).toMatchObject({ metadata });
+  expect(savedEdit).toMatchObject({ state: { status: "completed", metadata } });
 });
 
 test("Pi abort closes the open reasoning with its received text and never reports success", async () => {
-  const events = await replayPiTurn("pi-interrupted-turn.jsonl");
+  const { events } = await replayPiTurn("pi-interrupted-turn.jsonl");
   expect(milestones(events)).toEqual([
     "session.execution.started", "session.instructions.updated", "session.step.started", "session.step.first-token",
     "session.reasoning.started", "session.reasoning.ended", "session.step.failed", "session.execution.interrupted",

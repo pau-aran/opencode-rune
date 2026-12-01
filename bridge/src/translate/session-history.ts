@@ -2,6 +2,7 @@ import type { SessionEntry, SessionMessageEntry } from "@earendil-works/pi-codin
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import type { components } from "../opencode-api";
 import type { PiSessionSummary } from "../pi/index";
+import { openCodeEditMetadata } from "./session-edit";
 
 type Schemas = components["schemas"];
 type Message = Schemas["Session.Message.Info"];
@@ -177,7 +178,7 @@ function completedAssistant(id: string, message: AssistantMessage, completed: nu
           time: { created: message.timestamp, completed: result?.timestamp },
           state: !result || result.isError
             ? { status: "error", input, error: { type: "tool", message: text }, content: output }
-            : { status: "completed", input, content: output },
+            : { status: "completed", input, content: output, metadata: openCodeEditMetadata(block.name, input.path, result) },
         };
       }
     }

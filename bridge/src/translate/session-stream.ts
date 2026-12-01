@@ -2,6 +2,7 @@ import type { JsonAgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, ToolCall } from "@earendil-works/pi-ai";
 import type { EventData } from "../events";
 import type { components } from "../opencode-api";
+import { openCodeEditMetadata } from "./session-edit";
 import {
   openCodeAssistant, openCodeFinish, openCodeStepError, openCodeToolOutput, openCodeUsage,
 } from "./session-history";
@@ -19,7 +20,7 @@ export type TranslatedSessionEvent = {
 
 type Block = { type: "text" | "reasoning"; ordinal: number; text: string }
   | { type: "tool"; id: string; text: string };
-type Step = { assistant: Assistant; blocks: Map<number, Block>; tools: Set<string>; text: number; reasoning: number };
+type Step = { assistant: Assistant; blocks: Map<number, Block>; tools: Map<string, ToolCall["arguments"] | undefined>; text: number; reasoning: number };
 type BetweenSteps = { type: "between"; previous?: { assistantMessageID: string; error: StructuredError } };
 type StepState = BetweenSteps
   | { type: "streaming"; step: Step }
@@ -74,7 +75,7 @@ function stepPiEvent(state: Extract<SessionStreamState, { type: "running" }>, ru
   const current = state.stepState;
   if (event.type === "message_start" && event.message.role === "assistant") {
     const assistant = openCodeAssistant(input.nextAssistantID, event.message);
-    const step: Step = { assistant, blocks: new Map(), tools: new Set(), text: 0, reasoning: 0 };
+    const step: Step = { assistant, blocks: new Map(), tools: new Map(), text: 0, reasoning: 0 };
     events.push({ type: "session.step.started", data: { ...run, assistantMessageID: assistant.id, agent: assistant.agent, model: assistant.model, started: assistant.time.created } });
     return { ...state, stepState: { type: "streaming", step } };
   }
@@ -85,7 +86,7 @@ function stepPiEvent(state: Extract<SessionStreamState, { type: "running" }>, ru
     translateCompaction(run, event, events);
     return state;
   }
-  const step = current.type === "streaming" ? { ...current.step, blocks: new Map(current.step.blocks), tools: new Set(current.step.tools) } : current.step;
+  const step = current.type === "streaming" ? { ...current.step, blocks: new Map(current.step.blocks), tools: new Map(current.step.tools) } : current.step;
   if (current.type === "streaming" && event.type === "message_update") {
     updateBlock(step, { ...run, assistantMessageID: step.assistant.id }, event.assistantMessageEvent, events);
     return { ...state, stepState: { type: "streaming", step } };
@@ -133,7 +134,7 @@ function updateBlock(step: Step, data: StepAddress, update: StreamUpdate, events
       break;
     }
     case "toolcall_start":
-      step.tools.add(update.id);
+      step.tools.set(update.id, undefined);
       startTool(data, update.id, update.toolName, events);
       step.blocks.set(index, { type: "tool", id: update.id, text: "" });
       break;
@@ -146,7 +147,6 @@ function updateBlock(step: Step, data: StepAddress, update: StreamUpdate, events
       break;
     case "toolcall_end":
       callTool(step, data, update.toolCall, block?.text, events);
-      step.tools.add(update.toolCall.id);
       step.blocks.delete(index);
       break;
   }
@@ -177,6 +177,7 @@ function startTool(data: StepAddress, id: string, name: string, events: Translat
 function callTool(step: Step, data: StepAddress, call: Pick<ToolCall, "id" | "name" | "arguments">, text: string | undefined, events: TranslatedSessionEvent[]) {
   const { id, name, arguments: input } = call;
   if (!step.tools.has(id)) startTool(data, id, name, events);
+  step.tools.set(id, input);
   events.push({ type: "session.tool.input.ended", data: { ...data, id, text: text || JSON.stringify(input) } });
   events.push({ type: "session.tool.called", data: { ...data, id, input, executed: true } });
 }
@@ -193,13 +194,16 @@ function translateToolExecution(step: Step, run: { sessionID: string }, event: J
   switch (event.type) {
     case "tool_execution_start":
       if (!step.tools.has(data.id)) callTool(step, data, { id: data.id, name: event.toolName, arguments: event.args }, undefined, events);
+      step.tools.set(data.id, event.args);
       break;
     case "tool_execution_update": events.push({ type: "session.tool.progress", data: { ...data, metadata: { output: toolResultText(event.partialResult) } } }); break;
     case "tool_execution_end": {
       const text = toolResultText(event.result);
       const content = openCodeToolOutput(text);
       events.push(event.isError ? { type: "session.tool.failed", data: { ...data, error: { type: "tool", message: text }, content, executed: true } }
-        : { type: "session.tool.success", data: { ...data, content, executed: true } });
+        : { type: "session.tool.success", data: {
+          ...data, content, executed: true, metadata: openCodeEditMetadata(event.toolName, step.tools.get(data.id)?.path, event.result),
+        } });
       break;
     }
   }
