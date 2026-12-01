@@ -6,16 +6,21 @@ export type PiCredentialChange = { type: "save-key"; provider: string; key: stri
   | { type: "logout"; provider: string };
 
 /** Pi's result for a stored credential change. */
-export type PiCredentialResult = "saved" | "removed" | "failed" | "unsupported-prompt";
+export type PiCredentialResult = "saved" | "removed" | "failed" | "unsupported-prompt" | "extension-only";
 
-type KeyPrompt = { type: "waiting"; output: string } | { type: "sent"; output: string } | { type: "unsupported" };
+type KeyPrompt = { type: "waiting"; output: string } | { type: "sent"; output: string } | { type: "unsupported" } | { type: "unknown-provider" };
 
 function stepKeyPrompt(state: KeyPrompt, chunk: string): { state: KeyPrompt; effect?: "send-key" | "stop" } {
-  if (state.type === "unsupported") return { state };
+  if (state.type === "unsupported" || state.type === "unknown-provider") return { state };
   const output = (state.output + chunk).slice(-1024);
+  const clean = stripVTControlCharacters(output);
+  // `pi auth login` loads built-ins and models.json, not extensions (`bridge/docs/providers.md`).
+  if (state.type === "waiting" && /Unknown provider\b/i.test(clean)) {
+    return { state: { type: "unknown-provider" } };
+  }
   // Pi's auth-login CLI writes prompts without a newline. Send a credential only to a key prompt,
   // not to method selectors or to additional account fields (e.g. Cloudflare's account ID).
-  const prompt = stripVTControlCharacters(output).split(/\r?\n/).at(-1)?.trim() ?? "";
+  const prompt = clean.split(/\r?\n/).at(-1)?.trim() ?? "";
   if (!prompt.endsWith(":")) return { state: { ...state, output } };
   if (state.type === "waiting" && /^Enter .*(?:API key|token):$/i.test(prompt)) {
     return { state: { type: "sent", output: "" }, effect: "send-key" };
@@ -42,7 +47,7 @@ export async function changePiCredential(change: PiCredentialChange): Promise<Pi
       });
       return await process.exited === 0 ? "removed" : "failed";
     }
-    let prompt: KeyPrompt = { type: "waiting", output: "" };
+    const prompt: { current: KeyPrompt } = { current: { type: "waiting", output: "" } };
     const deadline = AbortSignal.timeout(25_000);
     const decoder = new TextDecoder();
     const stop = new AbortController();
@@ -50,8 +55,8 @@ export async function changePiCredential(change: PiCredentialChange): Promise<Pi
       cwd, env, signal: AbortSignal.any([deadline, stop.signal]),
       terminal: {
         data(terminal, bytes) {
-          const next = stepKeyPrompt(prompt, decoder.decode(bytes, { stream: true }));
-          prompt = next.state;
+          const next = stepKeyPrompt(prompt.current, decoder.decode(bytes, { stream: true }));
+          prompt.current = next.state;
           if (next.effect === "send-key") terminal.write(`${change.key}\n`);
           if (next.effect === "stop") stop.abort();
         },
@@ -60,6 +65,7 @@ export async function changePiCredential(change: PiCredentialChange): Promise<Pi
     try {
       const exit = await process.exited;
       if (stop.signal.aborted) return "unsupported-prompt";
+      if (prompt.current.type === "unknown-provider") return "extension-only";
       return exit === 0 && await piCredentialReady(command(["auth", "check", "--provider", change.provider, "--json", "--no-refresh"]), cwd, env, deadline)
         ? "saved" : "failed";
     } finally {

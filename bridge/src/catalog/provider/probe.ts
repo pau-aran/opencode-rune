@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+// Pi Rune: never advertise OpenCode Zen or OpenCode Go in Pi Rune's provider catalog.
+const HIDDEN_PROVIDERS = new Set(["opencode", "opencode-go"]);
+
 /** Report provider capabilities from the running Pi, never resolved credentials or provider settings. */
 export default function reportPiProviders(pi: ExtensionAPI) {
   pi.on("session_start", async (_event, { modelRegistry, scopedModels, ui }) => {
@@ -19,6 +22,7 @@ export default function reportPiProviders(pi: ExtensionAPI) {
       ...modelRegistry.getRegisteredProviderIds(),
     ]);
     const providers = [...ids].flatMap(id => {
+      if (HIDDEN_PROVIDERS.has(id)) return [];
       const provider = modelRegistry.getProvider(id);
       if (!provider) return [];
       const key = provider.auth.apiKey?.login !== undefined;
