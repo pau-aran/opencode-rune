@@ -147,7 +147,7 @@ function runBurstPrompt(message) {
       emit({ type: "agent_settled" });
       return;
     }
-    const delta = `${sent}:${process.hrtime.bigint()}\n`;
+    const delta = `${sent}:${(performance.timeOrigin + performance.now()).toFixed(4)}\n`;
     fullText += delta;
     sent += 1;
     emit({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta } });
