@@ -1,0 +1,50 @@
+# Pi session translation
+
+Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune reads the OpenCode wire format in [`contract/endpoints.md`](../contract/endpoints.md). The reference reducer is OpenCode's `packages/core/src/session/message-updater.ts` at `d39473afce`.
+
+## Session and transcript
+
+- Rune-created `ses_…` IDs are passed unchanged to Pi; CLI UUIDs are exposed as `ses_cli_<uuid>` and decoded before acquiring a process. Rune receives a draft immediately with no Pi process. A model selection can start Pi before the prompt; Pi still writes the session only once it has a conversation to save. Unprompted drafts are lost if the bridge restarts.
+- Both clients use Pi's JSONL history. The bridge projects only the active parent chain. Historical message IDs come from Pi entry IDs. Live Pi messages have timestamps but **no entry IDs** until the append after `message_end`. The bridge binds the IDs it already sent (including Rune's prompt ID) to Pi entry IDs at settlement in an adjacent `.rune-ids.json` file. No transcript content is stored there. A hard exit before settlement can lose the live IDs, not the Pi history.
+- Session information uses Pi's session name, or a short first-prompt title without a second model call. Cost and usage come from Pi's assistant usage, not from an invented title call. The exact live reasoning duration is not recorded on Pi content blocks; the reloaded duration is an estimate based on the saved step times.
+
+| Pi message or entry | OpenCode projection |
+|---|---|
+| `user` | `user` with top-level `text`. Image blocks are dropped. |
+| `assistant` | `assistant`, with the Pi catalog's `pi` agent and actual provider/model/effort. `text` becomes text, `thinking` becomes reasoning, `toolCall` becomes a tool part. Provider signatures and hidden thinking are not forwarded. |
+| `toolResult` | Folded into the matching assistant tool's completed or error state. Text results are preserved; image blocks, implementation-specific details and nested calls are not forwarded. |
+| `bashExecution` | `shell` with command, text output, exit code, and truncation/cancel state. This is different from an assistant's `bash` tool. |
+| `compaction` / `compactionSummary` | The persisted compaction entry becomes a completed `compaction` with its summary. The model-only `compactionSummary` role isn't repeated. Pi does not retain the reason on the entry; reload uses `auto`. |
+| `system`, `branchSummary`, `custom` / `custom_message` | Not printed in Rune's transcript. Pi still loads them for its own context. |
+| `session_info` | Supplies session title, not a transcript item. |
+| `model_change`, `thinking_level_change`, `usage`, `context_edit`, `branch_summary`, `custom`, `label` entries | No standalone transcript items. Assistant model and usage are read from the recorded message. Context edits and branch summaries are Pi's model context, not rewrites of what Rune shows. |
+| No Pi idle message | Synthesized from the final assistant stop reason on reload. `aborted` maps to interrupted; `error` maps to failed. A tool-only step does not end the run. |
+
+## Stream
+
+`POST /prompt` acknowledges the inbox item before starting Pi. The bridge emits `session.inbox.enqueued`, `session.execution.started`, `session.instructions.updated` (empty delta; Pi manages its own instructions), then `session.inbox.delivered` when Pi starts the user message. As in the official reducer, text and reasoning ordinals count separately, even when both use the same ordinal in one assistant. The bridge does not fabricate OpenCode snapshots or tool jobs.
+
+| Pi JSON/RPC event | OpenCode projection |
+|---|---|
+| `agent_start`, `turn_start` | No direct event; the bridge has already admitted the execution and waits for an assistant header to start a step. |
+| `message_start` (assistant) | `session.step.started`. |
+| `message_start` (prompt user) | Marks the inbox item delivered and binds the prompt ID. Other roles have no live event. |
+| `message_update`: `text_start`, `text_delta`, `text_end` | `session.text.started`, `session.text.delta`, `session.text.ended`. First content also emits `session.step.first-token`. |
+| `message_update`: `thinking_start`, `thinking_delta`, `thinking_end` | `session.reasoning.started`, `session.reasoning.delta`, `session.reasoning.ended`; first content has the same first-token behavior. |
+| `message_update`: `toolcall_start`, `toolcall_delta`, `toolcall_end` | `session.tool.input.started` (real name), `session.tool.input.delta`, `session.tool.input.ended` then `session.tool.called` (parsed input, `executed: true`). |
+| `message_update`: `start`, `done`, `error` | Dropped; Pi normally reports these through `message_start` and `message_end`. |
+| `message_end` (assistant) | Closes any open parts, then `session.step.streamed` unless aborted. Other roles have no live event here. |
+| `tool_execution_start` | Fills in lifecycle for a call that had no input stream. Nested execution events are dropped. |
+| `tool_execution_update`, `tool_execution_end` | `session.tool.progress` with latest text, then `session.tool.success` or `session.tool.failed` (text output included). |
+| `turn_end` | `session.step.ended` and cumulative `session.usage.updated`, or `session.step.failed`. Pi runs the tools before ending their assistant step. |
+| `agent_end` | Not terminal; Pi may still retry or recover. |
+| `agent_settled` | Exactly one `session.execution.succeeded`, `session.execution.failed`, or `session.execution.interrupted`. Abort closes the current part before the step failure, with no `session.step.ended`. |
+| `compaction_start`, `compaction_end` | `session.compaction.started`, then `session.compaction.ended` or `session.compaction.failed` within a run. |
+| `auto_retry_start`, `auto_retry_end` | Start emits `session.retry.scheduled` when a failed step is known; end has no separate event. |
+| `summarization_retry_scheduled`, `summarization_retry_attempt_start`, `summarization_retry_finished` | Dropped; the bridge reports compaction's final outcome instead. |
+| `session_info_changed` | In a run, `session.renamed` when Pi has a name; a rename requested through the HTTP route also emits it. |
+| `thinking_level_changed` | Invalidates the directory's catalogue during a run. The HTTP model route emits `session.model.selected` and invalidates the same catalogue. |
+| `queue_update`, `entry_appended` | No live projection. Only one admitted prompt runs per session at a time; attached/queued prompts and extension context cards are not supported. |
+| `bash_execution_update`, `extension_error`, `extension_ui_request` | Not projected. The bridge does not drive the direct RPC `bash` command, and extension UI is not part of this unit. |
+
+The `src/translate/fixtures/` turns were recorded from the unmodified Pi RPC subprocess during the Rune demo. RPC responses, system instructions, provider response IDs and diagnostics were removed. The tool turn preserves the documented step order, with three Pi tools rather than the oracle's one Code Mode `execute` call. The interrupted turn ended during reasoning, which Pi persisted as a partial block.
