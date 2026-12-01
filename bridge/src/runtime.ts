@@ -154,8 +154,12 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       void rpc.exited.then(() => {
         if (runs.get(sessionID) === run) void finishPrompt(run, processFailure);
       });
-      await rpc.request({ type: "prompt", message: payload.text });
+      const { data } = await rpc.request({ type: "prompt", message: payload.text });
       if (payload.text.startsWith("/")) catalog.invalidate(directory);
+      if (data.disposition !== "handled" || runs.get(sessionID) !== run) return;
+      // A command can report "handled" and start its own agent run via the extension API.
+      const { data: state } = await rpc.request({ type: "get_state" });
+      if (!state.isStreaming) await finishPrompt(run, { type: "handled", inboxID, outcome: isStopping(run) ? "interrupted" : "succeeded" });
     } catch (error) {
       console.error(`Pi prompt failed for ${sessionID}:`, error instanceof Error ? error.name : "unknown error");
       await finishPrompt(run, isStopping(run) ? { type: "aborted" } : processFailure);

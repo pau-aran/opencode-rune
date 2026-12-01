@@ -39,6 +39,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `turn_end` | `session.step.ended` and cumulative `session.usage.updated`, or `session.step.failed`. Pi runs the tools before ending their assistant step. |
 | `agent_end` | Not terminal; Pi may still retry or recover. |
 | `agent_settled` | Exactly one `session.execution.succeeded`, `session.execution.failed`, or `session.execution.interrupted`. Abort closes the current part before the step failure, with no `session.step.ended`. |
+| `prompt` RPC response with `disposition: "handled"` and no agent run | `session.inbox.cancelled` removes the inbox item without adding a transcript message. The execution ends as succeeded, or interrupted if a stop was requested. |
 | `compaction_start`, `compaction_end` | `session.compaction.started`, then `session.compaction.ended` or `session.compaction.failed` within a run. |
 | `auto_retry_start`, `auto_retry_end` | Start emits `session.retry.scheduled` when a failed step is known; end has no separate event. |
 | `summarization_retry_scheduled`, `summarization_retry_attempt_start`, `summarization_retry_finished` | Dropped; the bridge reports compaction's final outcome instead. |
