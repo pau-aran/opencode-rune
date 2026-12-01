@@ -1,11 +1,12 @@
 import type { CatalogStore } from "../catalog/store";
 import { changePiCredential, type PiCredentialChange } from "../catalog/pi-provider-auth";
+import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";
 import type { CatalogRoute } from "./catalog";
 
 /** Serve Rune's provider integrations and delegate credential changes to the Pi CLI. */
-export function createIntegrationRoutes(catalog: CatalogStore): CatalogRoute[] {
+export function createIntegrationRoutes(catalog: CatalogStore, events: EventBus): CatalogRoute[] {
   const list = new URLPattern({ pathname: "/api/integration" });
   const detail = new URLPattern({ pathname: "/api/integration/:integrationID" });
   const key = new URLPattern({ pathname: "/api/integration/:integrationID/connect/key" });
@@ -15,6 +16,11 @@ export function createIntegrationRoutes(catalog: CatalogStore): CatalogRoute[] {
     const result = await changePiCredential(change);
     // Pi can persist a credential even if a subsequent catalog sync or readiness check fails.
     catalog.invalidate();
+    // packages/client/src/solid/data.ts: catalog readers refetch on these events. Pi auth is global.
+    events.publish("integration.updated", {});
+    events.publish("provider.updated", {});
+    events.publish("model.updated", {});
+    events.publish("agent.updated", {});
     switch (result) {
       case "saved":
       case "removed": return new Response(null, { status: 204 });

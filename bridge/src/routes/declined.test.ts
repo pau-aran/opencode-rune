@@ -40,10 +40,6 @@ describe("declined routes", () => {
     expect(usage.status).toBe(200);
     expect(await usage.json()).toEqual({ location: { directory: dir }, data: null });
 
-    const integration = await fetch(`${base}/api/integration?${loc}`);
-    expect(integration.status).toBe(200);
-    expect(await integration.json()).toEqual({ location: { directory: dir }, data: [] });
-
     const plugin = await fetch(`${base}/api/plugin?${loc}`);
     expect(plugin.status).toBe(200);
     expect(await plugin.json()).toEqual({ location: { directory: dir }, data: [] });

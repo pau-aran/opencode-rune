@@ -47,6 +47,22 @@ describe("CatalogStore", () => {
     expect(e.commands).toEqual([{ name: "call-3" }]);
   });
 
+  test("a read already running at invalidation cannot overwrite the refreshed catalog", async () => {
+    const old = Promise.withResolvers<typeof emptySnapshot>();
+    const fresh = Promise.withResolvers<typeof emptySnapshot>();
+    const probes = [old.promise, fresh.promise];
+    const store = new CatalogStore({ probe: () => probes.shift() ?? Promise.reject(new Error("Unexpected third probe")) });
+    const oldRead = store.get();
+    store.invalidate();
+    const freshRead = store.get();
+
+    fresh.resolve({ ...emptySnapshot, commands: [{ name: "fresh" }] });
+    old.resolve({ ...emptySnapshot, commands: [{ name: "old" }] });
+    expect((await freshRead).commands).toEqual([{ name: "fresh" }]);
+    await oldRead;
+    expect((await store.get()).commands).toEqual([{ name: "fresh" }]);
+  });
+
   test("does not cache failed probes", async () => {
     let attempt = 0;
     const store = new CatalogStore({

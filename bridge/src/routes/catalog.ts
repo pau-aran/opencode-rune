@@ -65,7 +65,7 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
   }
 
   return [
-    ...createIntegrationRoutes(catalog),
+    ...createIntegrationRoutes(catalog, options.events),
     readRoute("/api/provider", (directory, s) => ({ location: { directory }, data: s.providers })),
     readRoute("/api/model", (directory, s) => ({ location: { directory }, data: s.models })),
     readRoute("/api/model/default", (directory, s) => ({ location: { directory }, data: s.defaultModel })),

@@ -15,10 +15,12 @@ export type CatalogStoreOptions = {
   probe?: (cwd: string) => Promise<CatalogSnapshot>;
 };
 
-type CachedCatalog = {
-  snapshot: CatalogSnapshot;
-  expiresAt: number;
-};
+type CatalogReading = { type: "reading"; load: Promise<CatalogSnapshot> };
+type CatalogCached = { type: "cached"; snapshot: CatalogSnapshot; expiresAt: number };
+type CatalogEntry = CatalogReading | CatalogCached;
+type CatalogEvent = CatalogReading
+  | { type: "loaded"; reading: CatalogReading; snapshot: CatalogSnapshot }
+  | { type: "failed"; reading: CatalogReading };
 
 /** Spawn a sessionless Pi process to read models, thinking levels, default model, and commands. */
 export async function probePiCatalog(
@@ -69,8 +71,7 @@ export class CatalogStore {
   #ttlMs: number;
   #now: () => number;
   #probe: (cwd: string) => Promise<CatalogSnapshot>;
-  #cache = new Map<string, CachedCatalog>();
-  #inFlight = new Map<string, Promise<CatalogSnapshot>>();
+  #entries = new Map<string, CatalogEntry>();
 
   constructor(options: CatalogStoreOptions = {}) {
     this.#ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
@@ -81,26 +82,37 @@ export class CatalogStore {
   /** Return the cached catalog for `directory`, probing Pi once if missing or expired. */
   get(directory = process.cwd()): Promise<CatalogSnapshot> {
     const key = resolve(directory);
-    const cached = this.#cache.get(key);
-    if (cached && this.#now() < cached.expiresAt) return Promise.resolve(cached.snapshot);
-
-    const pending = this.#inFlight.get(key);
-    if (pending) return pending;
+    const entry = this.#entries.get(key);
+    if (entry?.type === "reading") return entry.load;
+    if (entry?.type === "cached" && this.#now() < entry.expiresAt) return Promise.resolve(entry.snapshot);
 
     const load = this.#probe(key).then((snapshot) => {
-      this.#cache.set(key, { snapshot, expiresAt: this.#now() + this.#ttlMs });
+      this.#step(key, { type: "loaded", reading, snapshot });
       return snapshot;
-    }).finally(() => {
-      this.#inFlight.delete(key);
+    }, (error: unknown) => {
+      this.#step(key, { type: "failed", reading });
+      throw error;
     });
-    this.#inFlight.set(key, load);
+    const reading = { type: "reading", load } as const;
+    this.#step(key, reading);
     return load;
   }
 
-  /** Drop cached snapshots for one directory or for all directories. */
+  /** Drop cached and in-flight snapshots for one directory or for all directories. */
   invalidate(directory?: string): void {
-    if (directory === undefined) this.#cache.clear();
-    else this.#cache.delete(resolve(directory));
+    if (directory === undefined) this.#entries.clear();
+    else this.#entries.delete(resolve(directory));
+  }
+
+  #step(key: string, event: CatalogEvent): void {
+    if (event.type === "reading") {
+      this.#entries.set(key, event);
+      return;
+    }
+    // An older read can complete after a credentials change and a new read began.
+    if (this.#entries.get(key) !== event.reading) return;
+    if (event.type === "failed") this.#entries.delete(key);
+    else this.#entries.set(key, { type: "cached", snapshot: event.snapshot, expiresAt: this.#now() + this.#ttlMs });
   }
 }
 
