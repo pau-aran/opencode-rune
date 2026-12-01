@@ -6,7 +6,7 @@ import type { RpcCommand } from "@earendil-works/pi-coding-agent";
 import { buildCatalogSnapshot, type PiModel, type PiSlashCommand } from "../catalog/map";
 import { CatalogStore } from "../catalog/store";
 import { EventBus } from "../events";
-import { PiPoolCapacityError, PiProcessPool, PiRpcCommandError } from "../pi/index";
+import { PiPoolClosedError, PiProcessPool, PiRpcCommandError } from "../pi/index";
 import { createCatalogRoutes, type CatalogRoute, type CatalogSessionPool } from "./catalog";
 
 const fixtureModels: PiModel[] = [
@@ -194,7 +194,7 @@ describe("catalog routes", () => {
     const events = new EventBus();
     const pool: CatalogSessionPool = {
       acquire: async (sessionId) => {
-        if (sessionId === "ses_full") throw new PiPoolCapacityError(8);
+        if (sessionId === "ses_full") throw new PiPoolClosedError();
         return {
           request: async () => {
             throw new PiRpcCommandError("set_model", "Model not found: nope/missing");
@@ -233,11 +233,11 @@ describe("catalog routes", () => {
     expect(missingModel.status).toBe(400);
     expect(await missingModel.json()).toMatchObject({ _tag: "InvalidRequestError", message: "Model not found: nope/missing" });
 
-    const poolBusy = await dispatch(routes, "POST", "/api/session/ses_full/model", {
+    const poolClosed = await dispatch(routes, "POST", "/api/session/ses_full/model", {
       model: { id: "claude-opus-5-5", providerID: "anthropic" },
     });
-    expect(poolBusy.status).toBe(503);
-    expect(await poolBusy.json()).toMatchObject({ _tag: "ServiceUnavailableError" });
+    expect(poolClosed.status).toBe(503);
+    expect(await poolClosed.json()).toMatchObject({ _tag: "ServiceUnavailableError" });
   });
 
   test("switches model and thinking level on a real pooled Pi session", async () => {

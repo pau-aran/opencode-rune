@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path";
 import { requestDirectory } from "../local/git";
 import type { components, paths } from "../opencode-api";
 import { newBridgeMessageId, type BridgeRuntime } from "../runtime";
+import { parseModelRef } from "./catalog";
 import type { Route } from "./workspace";
 
 type Schemas = components["schemas"];
@@ -56,8 +57,11 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       if (typeof directory !== "string" || !isAbsolute(directory)) return invalidSessionRequest("Session directory must be absolute");
       // Rune's IDs (opencode-kit client/ids.rs) are `ses_` and base62; `ses_cli_` stays reserved for Pi CLI sessions.
       if (raw.id != null && (typeof raw.id !== "string" || !/^ses_[A-Za-z0-9]+$/.test(raw.id))) return invalidSessionRequest("Invalid session ID");
+      // Pi has one agent, `pi`, so `agent` needs no switch; the model is applied before the first prompt.
+      const model = raw.model == null ? undefined : parseModelRef(raw.model);
+      if (model && "error" in model) return invalidSessionRequest(model.error);
       const title = typeof raw.title === "string" ? raw.title.trim() || undefined : undefined;
-      return Response.json({ data: await runtime.createSession(directory, title, raw.id ?? undefined) } satisfies Json200<"/api/session", "post">);
+      return Response.json({ data: await runtime.createSession(directory, title, raw.id ?? undefined, model) } satisfies Json200<"/api/session", "post">);
     } },
     sessionRoute("GET", "", async session => Response.json({ data: await runtime.sessionDetails(session) } satisfies Json200<"/api/session/{sessionID}", "get">)),
     sessionRoute("GET", "/message", async (session, _, url) => {

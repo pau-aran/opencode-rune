@@ -2,7 +2,6 @@ import { isAbsolute } from "node:path";
 import type { EventBus } from "../events";
 import type { components, paths } from "../opencode-api";
 import {
-  PiPoolCapacityError,
   PiPoolClosedError,
   PiProcessError,
   PiProcessPool,
@@ -88,11 +87,7 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
         if (cwd === undefined) return sessionNotFound(sessionID);
 
         try {
-          const rpc = await pool.acquire(sessionID, cwd);
-          await rpc.request({ type: "set_model", provider: parsed.providerID, modelId: parsed.id });
-          if (parsed.variant !== undefined) {
-            await rpc.request({ type: "set_thinking_level", level: parsed.variant });
-          }
+          await applyModelSwitch(await pool.acquire(sessionID, cwd), parsed);
         } catch (error) {
           if (error instanceof PiRpcCommandError) return invalidRequest(error.detail);
           return serviceUnavailable(error);
@@ -126,9 +121,16 @@ async function resolveCwd(
   return resolveSessionCwd ? undefined : locationDirectory(url);
 }
 
-type ParsedModelSwitch =
-  | { id: string; providerID: string; variant?: PiThinkingLevel }
-  | { error: string };
+/** A model pick in Rune's `Model.Ref` shape, with the variant as Pi's thinking level. */
+export type ModelSwitch = { id: string; providerID: string; variant?: PiThinkingLevel };
+
+type ParsedModelSwitch = ModelSwitch | { error: string };
+
+/** Switch a live Pi session to `model` and, when given, its thinking level. */
+export async function applyModelSwitch(rpc: Pick<PiRpc, "request">, model: ModelSwitch): Promise<void> {
+  await rpc.request({ type: "set_model", provider: model.providerID, modelId: model.id });
+  if (model.variant !== undefined) await rpc.request({ type: "set_thinking_level", level: model.variant });
+}
 
 async function parseModelSwitchBody(request: Request): Promise<ParsedModelSwitch> {
   let body: unknown;
@@ -140,7 +142,11 @@ async function parseModelSwitchBody(request: Request): Promise<ParsedModelSwitch
   if (!body || typeof body !== "object" || !("model" in body)) {
     return { error: "Missing required field: model" };
   }
-  const model = (body as { model?: unknown }).model;
+  return parseModelRef((body as { model?: unknown }).model);
+}
+
+/** Validate a `Model.Ref` from a request body; an empty or `default` variant keeps the model's default. */
+export function parseModelRef(model: unknown): ParsedModelSwitch {
   if (!model || typeof model !== "object") return { error: "Field 'model' must be an object" };
 
   const { id, providerID, variant } = model as Record<string, unknown>;
@@ -177,9 +183,7 @@ function sessionNotFound(sessionID: string): Response {
 }
 
 function serviceUnavailable(error: unknown): Response {
-  const message = error instanceof PiPoolCapacityError
-    ? "Pi process pool is busy"
-    : error instanceof PiPoolClosedError
+  const message = error instanceof PiPoolClosedError
       ? "Pi process pool is closed"
       : error instanceof PiProcessError
         ? "Pi process is unavailable"

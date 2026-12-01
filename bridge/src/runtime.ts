@@ -4,6 +4,7 @@ import type { FileEntry, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { CatalogStore } from "./catalog/store";
 import { EventBus } from "./events";
 import type { components } from "./opencode-api";
+import { applyModelSwitch, type ModelSwitch } from "./routes/catalog";
 import { PiProcessPool, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
 import { createExtensionEvents } from "./translate/extension-events";
 import { createExtensionUI } from "./translate/extension-ui";
@@ -18,7 +19,8 @@ type SessionInfo = Schemas["Session.Info"];
 type InboxUser = Schemas["Session.Inbox.User"];
 type Message = Schemas["Session.Message.Info"];
 type RuntimeSession = { type: "draft"; info: SessionInfo } | { type: "saved"; info: SessionInfo; path: string };
-type RunPhase = { type: "starting" } | { type: "stopping-start" }
+// "starting" includes waiting for a free Pi process; aborting `wait` ends that wait.
+type RunPhase = { type: "starting"; wait: AbortController } | { type: "stopping-start" }
   | { type: "running"; rpc: PiRpc; path?: string } | { type: "stopping"; rpc: PiRpc; path?: string }
   | { type: "finishing"; path?: string };
 type Run = {
@@ -38,12 +40,20 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   const runs = new Map<string, Run>();
   const children = new Map<string, PiRpc>();
   const known = new Map<string, PiSessionSummary>();
+  // Models picked when Rune created a draft, applied when the session's Pi is first acquired.
+  const createdModels = new Map<string, ModelSwitch>();
   const extensionEvents = createExtensionEvents(events);
   const extensionUI = createExtensionUI(events, extensionEvents.forward);
   const pool = new PiProcessPool({ onEvent: (id, event, rpc) => onPiEvent(openCodeSessionId(id), event, rpc) });
 
-  async function acquire(sessionID: string, directory: string) {
-    const child = await pool.acquire(piSessionId(sessionID), directory);
+  async function acquire(sessionID: string, directory: string, signal?: AbortSignal) {
+    const child = await pool.acquire(piSessionId(sessionID), directory, signal);
+    const model = createdModels.get(sessionID);
+    if (model) {
+      createdModels.delete(sessionID);
+      await applyModelSwitch(child, model);
+      catalog.invalidate(directory);
+    }
     if (children.get(sessionID) !== child) {
       children.set(sessionID, child);
       void child.exited.then(() => {
@@ -91,7 +101,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   }
 
   /** packages/core/src/session.ts: Rune picks the ID and prompts it next; an existing ID is returned unchanged. */
-  async function createSession(directory: string, title?: string, requestedID?: string): Promise<SessionInfo> {
+  async function createSession(directory: string, title?: string, requestedID?: string, model?: ModelSwitch): Promise<SessionInfo> {
     const existing = requestedID && await findSession(requestedID, directory);
     if (existing) return existing.info;
     const location = await resolveLocation(directory);
@@ -99,11 +109,12 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const now = Date.now();
     const info = {
       id, title, projectID: location.project.id, location: { directory: location.directory },
-      time: { created: now, updated: now }, ...openCodeUsage(),
+      time: { created: now, updated: now }, ...(model ? { model } : {}), ...openCodeUsage(),
     };
     drafts.set(id, info);
+    if (model) createdModels.set(id, model);
     events.publish("session.created", {
-      sessionID: id, projectID: info.projectID, location: info.location, slug: id, version, title, subpath: "",
+      sessionID: id, projectID: info.projectID, location: info.location, slug: id, version, title, subpath: "", ...(model ? { model } : {}),
     }, id, info.location);
     return info;
   }
@@ -140,7 +151,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const existing = runs.get(item.sessionID);
     if (existing) return existing.item.id === item.id ? { type: "accepted", item: existing.item } as const : { type: "busy" } as const;
     const run: Run = {
-      item, session, phase: { type: "starting" }, stream: { type: "idle" }, messageIDs: new Map(),
+      item, session, phase: { type: "starting", wait: new AbortController() }, stream: { type: "idle" }, messageIDs: new Map(),
       user: { type: "user", id: item.id, time: item.time, text: item.payload.text },
     };
     runs.set(item.sessionID, run);
@@ -158,8 +169,8 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       const messages = await sessionMessages(session);
       if (!executionTimes.has(sessionID)) executionTimes.set(sessionID, transcriptExecutionTimes(messages));
       transition(run, { type: "admitted", usage: transcriptUsage(messages) });
-      if (run.phase.type === "stopping-start") return finishPrompt(run, { type: "aborted" });
-      const rpc = await acquire(sessionID, directory);
+      if (run.phase.type !== "starting") return finishPrompt(run, { type: "aborted" });
+      const rpc = await acquire(sessionID, directory, run.phase.wait.signal);
       const { sessionFile: path } = await rpc.ready;
       if (isStopping(run)) return finishPrompt(run, { type: "aborted" });
       if (session.type === "draft" && session.info.title) await rpc.request({ type: "set_session_name", name: session.info.title });
@@ -175,7 +186,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       const { data: state } = await rpc.request({ type: "get_state" });
       if (!state.isStreaming) await finishPrompt(run, { type: "handled", inboxID, outcome: isStopping(run) ? "interrupted" : "succeeded" });
     } catch (error) {
-      console.error(`Pi prompt failed for ${sessionID}:`, error instanceof Error ? error.name : "unknown error");
+      if (!isStopping(run)) console.error(`Pi prompt failed for ${sessionID}:`, error instanceof Error ? error.name : "unknown error");
       await finishPrompt(run, isStopping(run) ? { type: "aborted" } : processFailure);
     }
   }
@@ -259,6 +270,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const run = runs.get(sessionID);
     if (!run) return false;
     if (run.phase.type === "starting") {
+      run.phase.wait.abort();
       run.phase = { type: "stopping-start" };
       extensionUI.cancelSessionForms(sessionID);
       return true;
@@ -287,6 +299,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       await rm(aliasPath(session.path), { force: true });
     }
     drafts.delete(id);
+    createdModels.delete(id);
     known.delete(id);
     extensionEvents.drop(id);
     executionTimes.delete(id);

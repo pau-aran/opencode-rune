@@ -9,16 +9,6 @@ export type PiPoolOptions = PiSessionIndexOptions & Omit<PiRpcOptions, "cwd" | "
   onEvent?: (sessionId: string, event: PiRpcEvent, rpc: PiRpc) => void;
 };
 
-/** Every process slot is occupied by a Pi session doing work. */
-export class PiPoolCapacityError extends Error {
-  /** Stable error identifier. */
-  readonly _tag = "PiPoolCapacityError";
-
-  constructor(readonly maxProcesses: number) {
-    super(`Pi process pool is full: all ${maxProcesses} slots are busy`);
-  }
-}
-
 /** The process pool is shutting down and cannot acquire another session. */
 export class PiPoolClosedError extends Error {
   /** Stable error identifier. */
@@ -30,10 +20,13 @@ export class PiPoolClosedError extends Error {
 }
 
 type LiveSession = { rpc: PiRpc; lastUsed: number; timer?: ReturnType<typeof setTimeout> };
+/** An acquisition waiting for a process slot; `wake` asks it to try again. */
+type Waiter = { wake: () => void };
 
 const DEFAULT_MAX_PROCESSES = 4;
 const DEFAULT_IDLE_MS = 5 * 60_000;
 const MAX_TIMER_MS = 2_147_483_647;
+const EVICTION_GRACE_MS = 1_000;
 
 function parsePositiveIntEnv(
   env: NodeJS.ProcessEnv,
@@ -64,6 +57,8 @@ export class PiProcessPool {
   readonly idleMs: number;
 
   #live = new Map<string, LiveSession>();
+  /** Acquisitions that found every slot busy, first come first served. */
+  #waiting: Waiter[] = [];
   #tail: Promise<unknown> = Promise.resolve();
   #closed?: Promise<void>;
 
@@ -88,28 +83,49 @@ export class PiProcessPool {
     this.sessions = new PiSessionIndex(options);
   }
 
-  /** Acquire the ready Pi for this ID; cwd is the session's project directory. */
-  acquire(sessionId: string, cwd: string): Promise<PiRpc> {
-    return this.#serialize(() => this.#acquire(sessionId, resolve(cwd)));
+  /**
+   * Acquire the ready Pi for this ID; cwd is the session's project directory. When every slot is
+   * busy it waits in line for one; `signal` or closing the pool ends the wait with an error.
+   */
+  async acquire(sessionId: string, cwd: string, signal?: AbortSignal): Promise<PiRpc> {
+    const waiter: Waiter = { wake: () => {} };
+    try {
+      while (true) {
+        signal?.throwIfAborted();
+        const woken = new Promise<void>((wake) => { waiter.wake = wake; });
+        const rpc = await this.#serialize(() => this.#acquire(sessionId, resolve(cwd), waiter));
+        if (rpc) return rpc;
+        await (signal ? Promise.race([woken, aborted(signal)]) : woken);
+      }
+    } finally {
+      const at = this.#waiting.indexOf(waiter);
+      if (at >= 0) this.#waiting.splice(at, 1);
+      if (at === 0) this.#wakeNext();
+    }
   }
 
   /** Stop granting acquisitions and close all live children, including busy sessions. */
   close(): Promise<void> {
-    return this.#closed ??= this.#serialize(async () => {
+    const closed = this.#closed ??= this.#serialize(async () => {
       await Promise.all([...this.#live].map(([id, entry]) => this.#retire(id, entry)));
     });
+    for (const waiter of this.#waiting) waiter.wake();
+    return closed;
   }
 
-  async #acquire(sessionId: string, cwd: string): Promise<PiRpc> {
+  /** The ready Pi, or `undefined` when the waiter must wait for a slot. */
+  async #acquire(sessionId: string, cwd: string, waiter: Waiter): Promise<PiRpc | undefined> {
     if (this.#closed) throw new PiPoolClosedError();
     const existing = this.#live.get(sessionId);
     if (existing?.rpc.acceptingRequests) {
       this.#armIdleTimer(sessionId, existing);
       return existing.rpc;
     }
+    // Queue first, so a slot freed while this looks for room wakes it instead of nobody.
+    if (!this.#waiting.includes(waiter)) this.#waiting.push(waiter);
     if (existing) await this.#retire(sessionId, existing);
     const path = await this.sessions.find(sessionId, cwd);
-    await this.#makeRoom();
+    if (this.#waiting[0] !== waiter || !await this.#makeRoom()) return undefined;
 
     const rpc: PiRpc = PiRpc.spawn({
       ...this.options, cwd,
@@ -123,20 +139,42 @@ export class PiProcessPool {
     const entry: LiveSession = { rpc, lastUsed: performance.now() };
     this.#live.set(sessionId, entry);
     void rpc.exited.then(() => this.#remove(sessionId, entry));
-    rpc.onIdle(() => this.#armIdleTimer(sessionId, entry));
+    rpc.onIdle(() => {
+      this.#armIdleTimer(sessionId, entry);
+      this.#wakeNext();
+    });
     await rpc.ready;
     return rpc;
   }
 
-  async #makeRoom(): Promise<void> {
-    if (this.#live.size < this.maxProcesses) return;
+  /**
+   * Free a slot if one is idle; false when every slot is busy. A slot acquired or settled within
+   * EVICTION_GRACE_MS is kept: its caller may not have sent its first command yet.
+   */
+  async #makeRoom(): Promise<boolean> {
+    if (this.#live.size < this.maxProcesses) return true;
+    const now = performance.now();
     let candidate: [string, LiveSession] | undefined;
+    let graceEnds = Infinity;
     for (const [id, entry] of this.#live) {
-      if (!entry.rpc.acceptingRequests) return this.#retire(id, entry);
-      if (!entry.rpc.busy && (!candidate || entry.lastUsed < candidate[1].lastUsed)) candidate = [id, entry];
+      if (!entry.rpc.acceptingRequests) {
+        await this.#retire(id, entry);
+        return true;
+      }
+      if (entry.rpc.busy) continue;
+      if (now - entry.lastUsed < EVICTION_GRACE_MS) graceEnds = Math.min(graceEnds, entry.lastUsed + EVICTION_GRACE_MS);
+      else if (!candidate || entry.lastUsed < candidate[1].lastUsed) candidate = [id, entry];
     }
-    if (!candidate) throw new PiPoolCapacityError(this.maxProcesses);
-    await this.#retire(...candidate);
+    if (candidate) {
+      await this.#retire(...candidate);
+      return true;
+    }
+    if (graceEnds !== Infinity) setTimeout(() => this.#wakeNext(), graceEnds - now).unref();
+    return false;
+  }
+
+  #wakeNext(): void {
+    this.#waiting[0]?.wake();
   }
 
   #armIdleTimer(id: string, entry: LiveSession): void {
@@ -159,6 +197,7 @@ export class PiProcessPool {
   #remove(id: string, entry: LiveSession): void {
     clearTimeout(entry.timer);
     if (this.#live.get(id) === entry) this.#live.delete(id);
+    this.#wakeNext();
   }
 
   #serialize<T>(operation: () => Promise<T>): Promise<T> {
@@ -166,4 +205,9 @@ export class PiProcessPool {
     this.#tail = result.catch(() => {});
     return result;
   }
+}
+
+function aborted(signal: AbortSignal): Promise<never> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
 }
