@@ -367,10 +367,7 @@ fn list(s: &App, p: &Pal) -> El {
             crate::settings::Organize::List | crate::settings::Organize::Projects if crate::tabs::sections::on(s) => sections::list(s, p, None),
             // Pi Rune: each tab's subsessions under it (`subsessions`).
             crate::settings::Organize::List | crate::settings::Organize::Projects => {
-                let all: Vec<usize> = (0..s.tabs.len()).collect();
-                let here = crate::servers::runtime::active(s);
-                let breaks = subsessions::breaks(s, p, s.tabs.iter().map(|t| (!t.is_draft() && t.server == *here).then_some(t.id.as_str())));
-                super::tab_strip::tab_strip_filtered(s, p, "tabs", TabOrientation::Vertical, None, None, &all, super::tab_strip::Sections { breaks, bare: vec![] })
+                subsessions::side_tabs(s, p)
             }
         },
         _ => tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None),

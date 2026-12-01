@@ -4,7 +4,7 @@
 //! `reconnect-fix` worktree, and a done, unseen one; "Sidebar shows stale session titles" runs
 //! in that worktree itself; "Migrate config loader" has two children, one working, which
 //! `subsessions-folded` folds along with the first parent's; `subsessions-recent` shows them in
-//! the Recent list.
+//! the Recent list; `subsessions-tabs` and `subsessions-top` open two of them as tabs of their own.
 
 use opencode_kit::model::parse_session;
 use serde_json::json;
@@ -62,8 +62,26 @@ fn recent(s: &mut App) {
     s.settings.sidebar_organize = crate::settings::Organize::Recent;
 }
 
+/// Two children opened as tabs of their own (as `Tabs:Open` with `focus = false` opens them), one
+/// of them showing: in the side tabs they stay under their parent.
+fn tabs(s: &mut App) {
+    scene(s);
+    s.open_in_background(WORKING);
+    s.open_in_background("ses_fxsub02aaaaaaaaaaaaaaaaa");
+    *s.route = crate::Route::here(WORKING.to_owned());
+}
+
+/// [`tabs`] in top tabs, where each child's tab shows.
+fn top(s: &mut App) {
+    tabs(s);
+    s.settings.tab_layout = crate::layout_state::TabLayout::Horizontal;
+    *s.layout = crate::layout_state::Shell::at_rest(s.settings.tab_layout);
+}
+
 rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("subsessions", scene),
     ("subsessions-folded", folded),
     ("subsessions-recent", recent),
+    ("subsessions-tabs", tabs),
+    ("subsessions-top", top),
 ]);

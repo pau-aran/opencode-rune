@@ -204,7 +204,8 @@ fn item<'a>(
     let switching = s.switching_layout();
     let spring = s.switch_spring();
     // The routed session's, Settings open over it or not: Interface layout switches there.
-    let active = !draft && matches!(&*s.route, Route::Session { id: r, server } if *server == t.server && s.root_of(r) == t.id);
+    // Pi Rune: `current_tab`, which prefers a subsession's own tab to its root's.
+    let active = !draft && matches!(&*s.route, Route::Session { .. }) && s.current_tab().as_deref() == Some(id.as_str());
     let bell = muted.then(|| super::sidebar::pins::muted_mark(p));
     item.decorate(move |slot, _| {
         let slot = if let Some(bell_el) = bell { super::sidebar::pins::marked_slot(slot, bell_el, mark) } else { slot };

@@ -7,11 +7,11 @@
 //! Official has no equivalent: a child session opens in its root's tab (`route-sync.ts`) and no
 //! list shows it. Pressing a child row does the same here (`App::open`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use opencode_kernel::Slot;
 use opencode_kit::model::Pending;
-use rune_kit::shell::TabBreak;
+use rune_kit::shell::{TabBreak, TabOrientation};
 
 use super::*;
 use crate::session_menu::{Spot, Target};
@@ -72,6 +72,20 @@ pub fn step(folds: &mut Folds, event: FoldEvent) -> FoldEffect {
 }
 
 pub static FOLDS: Slot<Folds> = Slot::new();
+
+/// The side tabs with each tab's subsessions under it. A subsession's own tab leaves the strip
+/// while one of its ancestors has a tab there: it shows under that one.
+pub(crate) fn side_tabs(s: &App, p: &Pal) -> El {
+    let here = crate::servers::runtime::active(s);
+    fn id_of<'a>(t: &'a crate::tabs::Tab, here: &opencode_kit::servers::ServerKey) -> Option<&'a str> {
+        (!t.is_draft() && t.server == *here).then_some(t.id.as_str())
+    }
+    let tabbed: HashSet<&str> = s.tabs.iter().filter_map(|t| id_of(t, here)).collect();
+    let nested = |t: &crate::tabs::Tab| id_of(t, here).is_some_and(|id| s.ancestors(id).skip(1).any(|a| tabbed.contains(a)));
+    let shown: Vec<usize> = (0..s.tabs.len()).filter(|&i| !nested(&s.tabs[i])).collect();
+    let breaks = breaks(s, p, shown.iter().map(|&i| id_of(&s.tabs[i], here)));
+    crate::view::tab_strip::tab_strip_filtered(s, p, "tabs", TabOrientation::Vertical, None, None, &shown, crate::view::tab_strip::Sections { breaks, bare: vec![] })
+}
 
 /// The breaks a side strip shows subsessions in: one after each row whose session has children.
 /// `ids` are the strip's rows in order, a session on the active server or `None` (a draft, or
