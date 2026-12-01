@@ -54,9 +54,9 @@ impl Scheme {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TabLayout {
     /// "Top tabs": a strip in the titlebar. Desktop's default.
-    #[default]
     Horizontal,
-    /// "Side tabs": a list in the sidebar.
+    /// "Side tabs": a list in the sidebar. Pi Rune's default (Desktop's is top tabs).
+    #[default]
     Vertical,
     /// "Inbox": the sidebar sorts sessions by what needs you.
     Inbox,
