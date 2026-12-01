@@ -2,7 +2,7 @@ import type { SessionEntry, SessionMessageEntry } from "@earendil-works/pi-codin
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import type { components } from "../opencode-api";
 import type { PiSessionSummary } from "../pi/index";
-import { openCodeEditMetadata } from "./session-edit";
+import { openCodeEditMetadata } from "./edit-metadata";
 
 type Schemas = components["schemas"];
 type Message = Schemas["Session.Message.Info"];

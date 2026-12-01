@@ -2,7 +2,7 @@ import type { JsonAgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, ToolCall } from "@earendil-works/pi-ai";
 import type { EventData } from "../events";
 import type { components } from "../opencode-api";
-import { openCodeEditMetadata } from "./session-edit";
+import { openCodeEditMetadata } from "./edit-metadata";
 import {
   openCodeAssistant, openCodeFinish, openCodeStepError, openCodeToolOutput, openCodeUsage,
 } from "./session-history";
