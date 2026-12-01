@@ -13,7 +13,7 @@ State on 2026-12-01. Read with `PLAN.md` (architecture: sections 2, 7, 10) and `
 
 In `bridge/`, `bun run typecheck` and `bun test` (46 tests, including the contract replay) pass. Paths in the bridge's docs are relative to `bridge/` unless they start with `../`.
 
-**Upstream sync:** `pi` includes upstream `dev` up to `940a1a8b`. Upstream targets OpenCode `e9eccb881c`; the vendored contract is synced to it. The recordings in `contract/capture/` were made at `d39473afce`. Runbook: `docs/parity.md`.
+**Upstream sync:** `pi` includes upstream `dev` up to `940a1a8b`. Upstream targets OpenCode `c31dca429a`; the vendored contract is synced to it (`contract/OPENCODE_REV`). The recordings in `contract/capture/` were made at `d39473afce`. Runbook: `docs/parity.md`.
 
 ## What works
 
