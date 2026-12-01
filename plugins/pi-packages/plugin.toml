@@ -1,0 +1,7 @@
+#:schema ../plugin.schema.json
+id = "pi-packages"
+name = "Pi packages"
+version = "0.1.0"
+contract = "1.6"
+description = "Settings > Pi packages: list, install, remove, and browse Pi packages (extensions, providers, skills, and themes)"
+entry = "init.luau"
