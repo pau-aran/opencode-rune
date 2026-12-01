@@ -77,3 +77,89 @@ test("real Pi pool protects an active run through agent_settled, then closes it 
     await rm(cwd, { recursive: true, force: true });
   }
 }, 20_000);
+
+test("PiProcessPool reads PI_RUNE_MAX_PROCESSES and PI_RUNE_IDLE_MS with strict validation and option overrides", () => {
+  const defaults = new PiProcessPool({ env: {} });
+  expect(defaults.maxProcesses).toBe(4);
+  expect(defaults.idleMs).toBe(5 * 60_000);
+
+  const fromEnv = new PiProcessPool({ env: { PI_RUNE_MAX_PROCESSES: " 2 ", PI_RUNE_IDLE_MS: " 2147483647 " } });
+  expect(fromEnv.maxProcesses).toBe(2);
+  expect(fromEnv.idleMs).toBe(2_147_483_647);
+
+  const overridden = new PiProcessPool({
+    maxProcesses: 6,
+    idleMs: 1234,
+    env: { PI_RUNE_MAX_PROCESSES: "invalid", PI_RUNE_IDLE_MS: "invalid" },
+  });
+  expect(overridden.maxProcesses).toBe(6);
+  expect(overridden.idleMs).toBe(1234);
+
+  for (const bad of ["", "   ", "0", "-1", "1.5", "2e1", "abc", "9007199254740992"]) {
+    expect(() => new PiProcessPool({ env: { PI_RUNE_MAX_PROCESSES: bad } })).toThrow(/Invalid PI_RUNE_MAX_PROCESSES=/);
+  }
+  for (const bad of ["", "   ", "0", "-5", "1.5", "500ms", "abc", "2147483648"]) {
+    expect(() => new PiProcessPool({ env: { PI_RUNE_IDLE_MS: bad } })).toThrow(/Invalid PI_RUNE_IDLE_MS=/);
+  }
+});
+
+test("bridge startup fails immediately with a clear error when pool env vars are invalid", async () => {
+  const bridgeRoot = join(import.meta.dir, "..", "..");
+  for (const [name, value] of [["PI_RUNE_MAX_PROCESSES", "0"], ["PI_RUNE_IDLE_MS", "not-a-number"]] as const) {
+    const proc = Bun.spawn([process.execPath, "run", "src/index.ts", "serve", "--port", "0"], {
+      cwd: bridgeRoot,
+      env: { ...process.env, [name]: value },
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    expect(code).not.toBe(0);
+    expect(stderr).toContain(`Invalid ${name}=`);
+  }
+}, 15_000);
+
+test("real Pi pool evicts LRU idle slot at PI_RUNE_MAX_PROCESSES and expires idle slots at PI_RUNE_IDLE_MS", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "pi-rune-pool-"));
+  const pool = new PiProcessPool({
+    env: {
+      ...process.env,
+      PI_CODING_AGENT_DIR: join(cwd, "agent"),
+      PI_RUNE_MAX_PROCESSES: "2",
+      PI_RUNE_IDLE_MS: "60000",
+    },
+    sessionDir: cwd,
+    args: ["--offline", "--no-extensions"],
+  });
+  try {
+    expect(pool.maxProcesses).toBe(2);
+    expect(pool.idleMs).toBe(60_000);
+    const first = await pool.acquire("ses_first", cwd);
+    const second = await pool.acquire("ses_second", cwd);
+    // Touch first so second becomes least-recently-used.
+    expect(await pool.acquire("ses_first", cwd)).toBe(first);
+    const third = await pool.acquire("ses_third", cwd);
+    expect(await second.exited).toBeUndefined();
+    expect(first.acceptingRequests).toBe(true);
+    expect(third.acceptingRequests).toBe(true);
+  } finally {
+    await pool.close();
+  }
+
+  const idlePool = new PiProcessPool({
+    env: {
+      ...process.env,
+      PI_CODING_AGENT_DIR: join(cwd, "agent"),
+      PI_RUNE_MAX_PROCESSES: "2",
+      PI_RUNE_IDLE_MS: "150",
+    },
+    sessionDir: cwd,
+    args: ["--offline", "--no-extensions"],
+  });
+  try {
+    const idle = await idlePool.acquire("ses_idle_env", cwd);
+    expect(await idle.exited).toBeUndefined();
+  } finally {
+    await idlePool.close();
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 25_000);
