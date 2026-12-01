@@ -89,7 +89,10 @@ fn strip(s: &App, p: &Pal, key: &str, orientation: TabOrientation, viewport: Opt
             let target = target(s, t);
             let menus = s.kernel.slots.get(&crate::session_menu::MENUS);
             let keep = menus.on.as_ref() == Some(&target) || menus.renames(&target) || s.previewed_tab() == Some(uid.as_str());
-            TabSlot { id: uid.as_str().into(), pinned: false, two_line: false, keep }
+            // Pi Rune: a tab in a worktree names it on a second line (`sidebar::subsessions::place`).
+            let f = face(s, t);
+            let two_line = super::sidebar::subsessions::place(s, f.project, f.dir).is_some();
+            TabSlot { id: uid.as_str().into(), pinned: false, two_line, keep }
         })
         .collect();
     let (built_tabs, built_uids) = (tabs.clone(), uids.clone());
@@ -181,6 +184,10 @@ fn item<'a>(
     let mark = status(s, t);
     let muted = !draft && s.project_navigation() && crate::session_menu::preferences::muted(&t.server, &t.id) && mark != Some(TabItemStatus::Busy);
     let mut item = TabItem::new(uid, face.title).status(if muted { None } else { mark }).marked(marked);
+    // Pi Rune: where it runs, when that is a worktree and not its project's root.
+    if let Some(place) = super::sidebar::subsessions::place(s, face.project, face.dir) {
+        item = item.subtitle(place);
+    }
     let active_tab = s.current_tab().as_deref() == Some(id.as_str()) && !s.settings_open();
     item = match (draft, hide_avatar) {
         (true, _) => match shortcut {
