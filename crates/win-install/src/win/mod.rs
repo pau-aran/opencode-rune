@@ -69,7 +69,8 @@ pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<
 }
 
 /// After an update put a new version in `root`: its version and size in Apps & features, its
-/// notification identity, and `opencode://` handed back if an earlier build took it. Does nothing
+/// notification identity, `opencode://` handed back if an earlier build took it, and the shell's
+/// icons refreshed. Does nothing
 /// when `root` isn't `p`'s registered install (a portable copy, a development build).
 pub fn refresh(p: &Product, root: &Path) -> Result<Vec<String>, String> {
     if !registry::entry_root(p).is_some_and(|r| same_path(&r, root)) {
@@ -78,9 +79,9 @@ pub fn refresh(p: &Product, root: &Path) -> Result<Vec<String>, String> {
     registry::write_entry(p, root, size_kb(root))?;
     registry::write_identity(p, root)?;
     let done: Vec<String> = registry::hand_back_opencode().into_iter().collect();
-    if !done.is_empty() {
-        folders::associations_changed();
-    }
+    // The new version's exe sits at the old one's path: Explorer's icon cache, keyed by that
+    // path, keeps the old icon for the Start menu shortcut and a pin until it's told to drop it.
+    folders::associations_changed();
     Ok(done)
 }
 
