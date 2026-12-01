@@ -426,7 +426,9 @@ fn strip(
                 s.prefetch_session(id);
             }
         })
-        .select_on_drag_start(!session_view::style::touch_controls());
+        .select_on_drag_start(!session_view::style::touch_controls())
+        // Pi Rune: each session's subsessions under it.
+        .breaks(super::subsessions::breaks(s, p, sessions.iter().map(|i| Some(i.id.as_str()))));
     if let Some(visible) = pins {
         let server = here.as_str().to_owned();
         strip = strip
