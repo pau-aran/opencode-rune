@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PiPoolCapacityError, PiProcessPool } from "./index";
+import { PiPoolClosedError, PiProcessPool } from "./index";
 
 function isolatedPoolOptions(cwd: string) {
   return {
@@ -68,10 +68,30 @@ test("real Pi pool protects an active run through agent_settled, then closes it 
     expect(seen).toContain("agent_start");
     expect(seen).toContain("agent_end");
     await Bun.sleep(200);
-    await expect(pool.acquire("ses_other", cwd)).rejects.toBeInstanceOf(PiPoolCapacityError);
+    // Every slot is busy: acquisitions wait in line instead of failing, and an aborted one leaves the line.
+    let waited = false;
+    const other = pool.acquire("ses_other", cwd).finally(() => { waited = true; });
+    const cancel = new AbortController();
+    const cancelled = pool.acquire("ses_cancelled", cwd, cancel.signal);
+    await Bun.sleep(300);
+    expect(waited).toBe(false);
+    cancel.abort();
+    await expect(cancelled).rejects.toThrow();
     await session.sendExtensionUIResponse({ type: "extension_ui_response", id, confirmed: true });
     expect(await session.exited).toBeUndefined();
     expect(seen).toContain("agent_settled");
+    const otherSession = await other;
+    expect((await otherSession.ready).sessionId).toBe("ses_other");
+
+    // Closing the pool ends a wait with PiPoolClosedError.
+    const otherSettle = Promise.withResolvers<void>();
+    otherSession.onEvent((event) => { if (event.type === "extension_ui_request") otherSettle.resolve(); });
+    await otherSession.request({ type: "prompt", message: "abort before any provider call" });
+    await otherSettle.promise;
+    const closing = pool.acquire("ses_closing", cwd);
+    await Bun.sleep(100);
+    await pool.close();
+    await expect(closing).rejects.toBeInstanceOf(PiPoolClosedError);
   } finally {
     await pool.close();
     await rm(cwd, { recursive: true, force: true });

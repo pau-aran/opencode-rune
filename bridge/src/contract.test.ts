@@ -535,6 +535,72 @@ describe("contract capture replay", () => {
     }
   });
 
+  test("applies the model from Rune's create request before the first prompt", async () => {
+    const directory = join(rootDir, "create-model");
+    const sessionDir = join(directory, "pi-sessions");
+    mkdirSync(sessionDir, { recursive: true });
+    process.env.PI_CODING_AGENT_SESSION_DIR = sessionDir;
+    const server = startBridgeServer({ hostname: "127.0.0.1", port: 0, version: "local" });
+    const sse = await openSseCollector(server.url.origin);
+    const sessions = `${server.url.origin}/api/session`;
+    try {
+      // opencode-kit client.rs `start_as`: `{id, location, agent, model:{id, providerID, variant}}`, then the prompt with no switches.
+      const model = { id: "deepseek-v4.1-flash-free", providerID: "opencode", variant: "high" };
+      const id = "ses_0123456789abcCreateModel";
+      const created = await fetch(sessions, { method: "POST", body: JSON.stringify({ id, location: { directory }, agent: "pi", model }) });
+      expect((await created.json() as { data: SessionInfo }).data.model).toEqual(model);
+      expect((await fetch(`${sessions}/${id}/prompt`, { method: "POST", body: JSON.stringify({ text: "hello" }) })).status).toBe(200);
+      await sse.waitFor(event => event.type === "session.execution.succeeded");
+      const { data: messages } = await (await fetch(`${sessions}/${id}/message`)).json() as { data: Array<{ type: string; model?: unknown }> };
+      expect(messages.find(message => message.type === "assistant")?.model).toEqual(model);
+
+      const badVariant = await fetch(sessions, { method: "POST", body: JSON.stringify({ location: { directory }, model: { ...model, variant: "turbo" } }) });
+      expect(badVariant.status).toBe(400);
+    } finally {
+      await sse.close();
+      await server.close();
+    }
+  });
+
+  test("queues a prompt while every Pi process is busy, shows it busy, and ends the wait on interrupt", async () => {
+    const directory = join(rootDir, "queued");
+    const sessionDir = join(directory, "pi-sessions");
+    mkdirSync(sessionDir, { recursive: true });
+    process.env.PI_CODING_AGENT_SESSION_DIR = sessionDir;
+    process.env.PI_RUNE_MAX_PROCESSES = "1";
+    const server = startBridgeServer({ hostname: "127.0.0.1", port: 0, version: "local" });
+    delete process.env.PI_RUNE_MAX_PROCESSES;
+    const sse = await openSseCollector(server.url.origin);
+    const sessions = `${server.url.origin}/api/session`;
+    const create = async (id: string) => fetch(sessions, { method: "POST", body: JSON.stringify({ id, location: { directory } }) });
+    const prompt = (id: string, text: string) => fetch(`${sessions}/${id}/prompt`, { method: "POST", body: JSON.stringify({ text }) });
+    const settled = (id: string) => (event: Record<string, unknown>) =>
+      typeof event.type === "string" && event.type.startsWith("session.execution.") && event.type !== "session.execution.started"
+      && (event.data as { sessionID?: string } | undefined)?.sessionID === id;
+    try {
+      for (const id of ["ses_runs", "ses_waits", "ses_gives"]) await create(id);
+      expect((await prompt("ses_runs", "slow")).status).toBe(200);
+      await sse.waitFor(event => event.type === "session.text.delta");
+      expect((await prompt("ses_waits", "hello")).status).toBe(200);
+      expect((await prompt("ses_gives", "hello")).status).toBe(200);
+      await Bun.sleep(200);
+      const { data: active } = await (await fetch(`${sessions}/active`)).json() as { data: Record<string, unknown> };
+      expect(Object.keys(active).sort()).toEqual(["ses_gives", "ses_runs", "ses_waits"]);
+
+      // Interrupting a queued prompt ends its wait; it never got a Pi process.
+      expect((await fetch(`${sessions}/ses_gives/interrupt`, { method: "POST" })).status).toBe(200);
+      expect((await sse.waitFor(settled("ses_gives"))).type).toBe("session.execution.interrupted");
+      expect(sse.events.some(settled("ses_waits"))).toBe(false);
+
+      // The queued prompt runs once the slot frees.
+      expect((await fetch(`${sessions}/ses_runs/interrupt`, { method: "POST" })).status).toBe(200);
+      expect((await sse.waitFor(settled("ses_waits"), 10_000)).type).toBe("session.execution.succeeded");
+    } finally {
+      await sse.close();
+      await server.close();
+    }
+  });
+
   test("replays all captured requests and verifies response status and shape against recordings", async () => {
     const files = readdirSync(CAPTURE_DIR).filter((f) => f.endsWith(".jsonl")).sort();
     expect(files.length).toBeGreaterThanOrEqual(7);
