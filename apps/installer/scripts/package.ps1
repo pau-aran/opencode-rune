@@ -1,6 +1,6 @@
 # Builds Pi Rune's Windows artifacts into -Out:
 #
-#   Pi-Rune-<version>-windows-<arch>.tar.zst    the install folder (pi-rune.exe, pi-rune.dll,
+#   Pi-Rune-<version>-windows-<arch>.tar.zst    the install folder (pi-rune.exe, pi-rune.dll, pi-rune-bridge.exe,
 #                                               the toasts' icon, the licences), the updater's windows-<arch>-zst target
 #   Pi-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
 #   Pi-Rune-<version>-windows-<arch>-setup.exe  the setup (pi-rune-setup.exe), with the .tar.zst payload embedded
@@ -108,10 +108,14 @@ if ($Payload) {
         $reported = (& $exe --version | Out-String).Trim()
         if ($reported -ne "opencode-rune $version ($channel)") { throw "pi-rune.exe --version reported '$reported', expected 'opencode-rune $version ($channel)'" }
     }
-    if ($env:OPENCODE_RUNE_BUNDLE_CLI -ne '0') {
-        $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled opencode-cli.' }
-        & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
-        if ($LASTEXITCODE -ne 0) { throw 'fetching bundled opencode-cli failed' }
+    # Pi Rune's server is the Pi bridge, never OpenCode's CLI: the install carries the bridge
+    # compiled to one exe (bridge/scripts/compile.ts), once that script is in the checkout.
+    if (Test-Path (Join-Path $root 'bridge/scripts/compile.ts')) {
+        if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { throw 'Need bun on PATH to compile the Pi bridge.' }
+        & bun install --cwd (Join-Path $root 'bridge') --frozen-lockfile
+        if ($LASTEXITCODE -ne 0) { throw 'installing the Pi bridge dependencies failed' }
+        & bun run --cwd (Join-Path $root 'bridge') compile -- --target "bun-windows-$Arch" --outfile (Join-Path $stage 'pi-rune-bridge.exe')
+        if ($LASTEXITCODE -ne 0) { throw 'compiling the Pi bridge failed' }
     }
     Copy-Item (Join-Path $root 'apps/desktop/assets/icon/art-512.png') (Join-Path $stage 'notification-icon.png')
     Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE')
