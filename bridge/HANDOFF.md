@@ -35,6 +35,10 @@ Merged into `pi`: `pool-limits` (`PI_RUNE_MAX_PROCESSES`, `PI_RUNE_IDLE_MS`; def
 
 Merged: `brand-strings` (OpenCode renamed to Pi Rune / Pi at build time in `crates/opencode-i18n/brand*.rs` and plugin catalogs; locale files untouched), `logo` (native pi mark in `crates/opencode-ui/src/pi_mark.rs`, icons from `apps/desktop/assets/icon/pi_art.py`, dark tile chosen), `prune` (Automations, egg, MCPs as optional Cargo features, off in our build; survey in `docs/prune.md`), `prune-plugins` (`plugins/pi-rune-skip.txt`), `bridge-robust` (WAL projects db, git capped at 8 with 30 s timeout, sessions created under Rune's ID, create-request model applied, prompts queue for a free Pi). Decision: keep the browser pane.
 
+## Wave 6 (2026-12-01)
+
+Merged: `providers` (Connect dialog and Settings › Providers list Pi's providers; API keys saved and removed through `pi auth login --api-key` / `logout`; catalog refreshes live; Settings › Models switches control the picker; account/OAuth sign-in answers `501`, so use `pi auth login <provider>` in a terminal), `win-identity` (install files `pi-rune.exe`/`pi-rune.dll`/`pi-rune-setup.exe`, no OpenCode CLI, publisher pau-aran, icon cache refreshed; stale-logo steps under Windows notes), `bridge-bin` (`bun run --cwd bridge compile` builds `pi-rune-bridge`; Rune starts it from beside its exe with no env var), `side-tabs-default` (fresh profiles open with side tabs). Not run on Windows yet: see `tasks/win-identity.md` and the unit's checklist.
+
 ## Known gaps
 
 1. **Clippy**: ~300 pre-existing upstream diagnostics; fixes on branch `upstream-clippy`, not merged (merge cost). Decide: merge, offer upstream, or ignore.
