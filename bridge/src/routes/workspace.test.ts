@@ -15,7 +15,7 @@ afterEach(async () => {
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), prefix)));
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  cleanups.push(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 
@@ -53,12 +53,19 @@ describe("workspace HTTP and WebSocket endpoints", () => {
     const repo = await makeScratchRepo();
     const outside = await makeTempDir("pi-rune-ws-outside-");
     await writeFile(join(outside, "secret.txt"), "do not leak");
-    await symlink(join(outside, "secret.txt"), join(repo, "leak-link.txt"));
+    let leakPath = "leak-link.txt";
+    try {
+      await symlink(join(outside, "secret.txt"), join(repo, leakPath));
+    } catch (error) {
+      if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      await symlink(outside, join(repo, "leak-dir"), "junction");
+      leakPath = "leak-dir/secret.txt";
+    }
 
     const password = "ws-test-password";
     const auth = { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` };
     const server = startBridgeServer({ hostname: "127.0.0.1", port: 0, version: "test", password });
-    cleanups.push(() => server.stop(true));
+    cleanups.push(() => server.close());
 
     const base = server.url.origin;
     const locQuery = `location%5Bdirectory%5D=${encodeURIComponent(repo)}`;
@@ -132,7 +139,7 @@ describe("workspace HTTP and WebSocket endpoints", () => {
     expect(await readRes.text()).toContain("def sub(a, b):");
 
     // Symlink escape attempt must be rejected (403)
-    const symlinkEscape = await fetch(`${base}/api/fs/read/leak-link.txt?${locQuery}`, { headers: auth });
+    const symlinkEscape = await fetch(`${base}/api/fs/read/${leakPath}?${locQuery}`, { headers: auth });
     expect(symlinkEscape.status).toBe(403);
 
     // Encoded traversal escape attempt must be rejected (400 or 403 — never 200)
@@ -314,5 +321,5 @@ describe("workspace HTTP and WebSocket endpoints", () => {
     expect(events.map((e) => e.type)).toContain("project.updated");
     expect(events.map((e) => e.type)).toContain("vcs.branch.updated");
     expect(events.map((e) => e.type)).toContain("persistent-pty.added");
-  });
+  }, 30_000);
 });

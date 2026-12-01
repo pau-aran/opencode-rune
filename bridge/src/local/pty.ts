@@ -60,6 +60,7 @@ interface TicketRecord {
 export class PersistentPtyManager {
   private ptys = new Map<string, ManagedPty>();
   private tickets = new Map<string, TicketRecord>();
+  private exiting = new Set<Promise<unknown>>();
   private counter = 0;
 
   constructor(private events: EventBus) {}
@@ -233,13 +234,16 @@ export class PersistentPtyManager {
     close: (ws) => this.handleClose(ws),
   };
 
-  /** Terminate every live PTY process and close its terminal (for clean shutdown). */
-  closeAll(): void {
+  /** Terminate every live PTY process and wait briefly for exit so handles (e.g. Windows cwd) release. */
+  async closeAll(): Promise<void> {
     for (const pty of this.ptys.values()) {
       this.terminate(pty, false);
     }
     this.ptys.clear();
     this.tickets.clear();
+    if (this.exiting.size > 0) {
+      await Promise.race([Promise.all([...this.exiting]), Bun.sleep(2000)]);
+    }
   }
 
   private handleOpen(ws: Bun.ServerWebSocket<PtySocketData>): void {
@@ -372,6 +376,10 @@ export class PersistentPtyManager {
   }
 
   private terminate(pty: ManagedPty, notifyClose: boolean): void {
+    const done = pty.proc.exited.catch(() => {}).finally(() => {
+      this.exiting.delete(done);
+    });
+    this.exiting.add(done);
     // Kill child before closing terminal so Windows ConPTY teardown does not block.
     if (pty.status === "running") {
       try {

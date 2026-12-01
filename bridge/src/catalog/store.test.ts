@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { resolvePiCommand } from "../pi/rpc";
 import { buildCatalogSnapshot } from "./map";
 import { CatalogStore } from "./store";
 
@@ -60,7 +61,8 @@ describe("CatalogStore", () => {
 
   test("real Pi catalog is non-empty and matches `pi --list-models` in count", async () => {
     const bin = process.env.PI_RUNE_PI_BIN ?? "pi";
-    const cli = Bun.spawn([bin, "--list-models"], {
+    const resolved = resolvePiCommand(bin, process.cwd(), process.env, ["--offline", "--list-models"]);
+    const cli = Bun.spawn([resolved.command, ...resolved.args], {
       cwd: process.cwd(),
       stdout: "pipe",
       stderr: "ignore",
@@ -68,7 +70,7 @@ describe("CatalogStore", () => {
     const [stdout, exitCode, snapshot] = await Promise.all([
       new Response(cli.stdout).text(),
       cli.exited,
-      new CatalogStore().get(process.cwd()),
+      new CatalogStore({ rpc: { args: ["--offline"] } }).get(process.cwd()),
     ]);
     expect(exitCode).toBe(0);
 
@@ -81,5 +83,5 @@ describe("CatalogStore", () => {
     expect(snapshot.models.length).toBe(cliModelCount);
     expect(snapshot.providers.length).toBeGreaterThan(0);
     expect(snapshot.agent.id).toBe("pi");
-  }, 20_000);
+  }, 30_000);
 });

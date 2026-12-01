@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { RpcCommand } from "@earendil-works/pi-coding-agent";
 import { buildCatalogSnapshot, type PiModel, type PiSlashCommand } from "../catalog/map";
 import { CatalogStore } from "../catalog/store";
@@ -92,7 +92,7 @@ describe("catalog routes", () => {
       },
     });
     const routes = createCatalogRoutes({ events: new EventBus(), catalog });
-    const dir = "/tmp/example-project";
+    const dir = resolve("/tmp/example-project");
     const q = `?location[directory]=${encodeURIComponent(dir)}`;
 
     const providerRes = await dispatch(routes, "GET", `/api/provider${q}`);
@@ -274,7 +274,7 @@ describe("catalog routes", () => {
       if (chosenVariant) expect(String(state.thinkingLevel)).toBe(chosenVariant);
     } finally {
       await pool.close();
-      await rm(sessionDir, { recursive: true, force: true });
+      await rm(sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
-  }, 30_000);
+  }, 60_000);
 });

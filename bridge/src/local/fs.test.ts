@@ -53,8 +53,22 @@ describe("local fs", () => {
     await writeFile(join(root, "hello.txt"), "hello world");
     await writeFile(join(root, "..dots.txt"), "leading dots allowed");
     await writeFile(join(outside, "secret.txt"), "top secret");
-    await symlink(join(outside, "secret.txt"), join(root, "escape-link.txt"));
-    await symlink(join(root, "hello.txt"), join(root, "inside-link.txt"));
+
+    let escapePath = "escape-link.txt";
+    let insidePath = "inside-link.txt";
+    try {
+      await symlink(join(outside, "secret.txt"), join(root, escapePath));
+      await symlink(join(root, "hello.txt"), join(root, insidePath));
+    } catch (error) {
+      if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      // Unprivileged Windows accounts cannot create file symlinks without Developer Mode, but junctions work.
+      await mkdir(join(root, "sub"));
+      await writeFile(join(root, "sub", "hello.txt"), "hello world");
+      await symlink(outside, join(root, "escape-dir"), "junction");
+      await symlink(join(root, "sub"), join(root, "inside-dir"), "junction");
+      escapePath = "escape-dir/secret.txt";
+      insidePath = "inside-dir/hello.txt";
+    }
 
     const ok = await readFileBytes(root, "hello.txt");
     expect(ok.ok).toBe(true);
@@ -63,7 +77,7 @@ describe("local fs", () => {
     const dots = await readFileBytes(root, "..dots.txt");
     expect(dots.ok).toBe(true);
 
-    const insideLink = await readFileBytes(root, "inside-link.txt");
+    const insideLink = await readFileBytes(root, insidePath);
     expect(insideLink.ok).toBe(true);
 
     const traversal = await readFileBytes(root, "../secret.txt");
@@ -72,7 +86,7 @@ describe("local fs", () => {
     const encodedTraversal = await readFileBytes(root, "..%2Fsecret.txt");
     expect(encodedTraversal).toEqual({ ok: false, reason: "bad-path" });
 
-    const symlinkEscape = await readFileBytes(root, "escape-link.txt");
+    const symlinkEscape = await readFileBytes(root, escapePath);
     expect(symlinkEscape).toEqual({ ok: false, reason: "outside" });
 
     const missing = await readFileBytes(root, "does-not-exist.txt");

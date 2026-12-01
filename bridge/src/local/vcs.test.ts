@@ -122,7 +122,7 @@ describe("local vcs and shell", () => {
     const branch = await getVcsDiff(repo, { mode: "branch", untracked: "folders" });
     expect(branch.map((d) => d.file)).toContain("keep.txt");
     expect(branch.map((d) => d.file)).toContain("calc.py");
-  });
+  }, 15_000);
 
   test("detects at least one available shell and a default shell command", async () => {
     const shells = await detectAvailableShells();

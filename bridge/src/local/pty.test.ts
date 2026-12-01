@@ -28,7 +28,7 @@ function encodeFrame(cols: number, rows: number, input?: string): Uint8Array {
 describe("PersistentPtyManager", () => {
   test("creates a PTY, streams framed WebSocket input/output, resizes, renames, and deletes", async () => {
     const cwd = await realpath(await mkdtemp(join(tmpdir(), "pi-rune-pty-")));
-    cleanups.push(() => rm(cwd, { recursive: true, force: true }));
+    cleanups.push(() => rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
     const bus = new EventBus();
     const manager = new PersistentPtyManager(bus);
@@ -135,5 +135,5 @@ describe("PersistentPtyManager", () => {
     expect(manager.remove(info.id)).toBe(true);
     expect(manager.get(info.id)).toBeUndefined();
     expect(manager.listForSession("ses_test1")).toEqual([]);
-  });
+  }, 15_000);
 });

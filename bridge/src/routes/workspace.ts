@@ -432,9 +432,9 @@ export function createWorkspace(events: EventBus) {
     return upgraded ? undefined : jsonError(400, "WebSocket upgrade required");
   }
 
-  function close(): void {
+  async function close(): Promise<void> {
     watcher.closeAll();
-    ptys.closeAll();
+    await ptys.closeAll();
   }
 
   return { routes, websocket: ptys.websocket, isTicketSocket, handleTicketSocket, close, resolveLocation: (directory: string) => projects.resolveLocation(directory) };
