@@ -115,14 +115,24 @@ describe("catalog mapping", () => {
     const snapshot = buildCatalogSnapshot({
       state: { model: models[0], thinkingLevel: "high" },
       models,
+      providers: [
+        { id: "anthropic", name: "Anthropic", key: true, oauth: true, connection: { type: "stored", method: "key" } },
+        { id: "openai", name: "OpenAI", key: true, oauth: true, connection: { type: "environment", name: "OPENAI_API_KEY" } },
+        { id: "openai-codex", name: "Codex", key: false, oauth: true, connection: { type: "unmanaged" } },
+      ],
       thinkingLevels: ["low", "medium", "high", "max"],
       commands,
     });
 
     expect(snapshot.providers).toEqual([
-      { id: "anthropic", name: "Anthropic", activation: "enabled", package: "pi" },
-      { id: "openai", name: "OpenAI", activation: "enabled", package: "pi" },
+      { id: "anthropic", name: "Anthropic", integrationID: "anthropic", activation: "enabled", package: "pi" },
+      { id: "openai", name: "OpenAI", integrationID: "openai", activation: "enabled", package: "pi" },
       { id: "antigravity-acp", name: "antigravity-acp", activation: "enabled", package: "pi" },
+    ]);
+    expect(snapshot.integrations).toMatchObject([
+      { id: "anthropic", methods: [{ type: "key" }, { type: "oauth" }], connections: [{ type: "credential", id: "anthropic", method: "key" }] },
+      { id: "openai", connections: [{ type: "env", name: "OPENAI_API_KEY" }] },
+      { id: "openai-codex", methods: [{ type: "oauth" }], connections: [] },
     ]);
 
     expect(snapshot.defaultModel?.id).toBe("claude-opus-5-5");

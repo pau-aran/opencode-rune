@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { resolvePiCommand } from "../pi/rpc";
 import { buildCatalogSnapshot } from "./map";
 import { CatalogStore } from "./store";
@@ -59,29 +62,33 @@ describe("CatalogStore", () => {
     expect(attempt).toBe(2);
   });
 
-  test("real Pi catalog is non-empty and matches `pi --list-models` in count", async () => {
-    const bin = process.env.PI_RUNE_PI_BIN ?? "pi";
-    const resolved = resolvePiCommand(bin, process.cwd(), process.env, ["--offline", "--list-models"]);
-    const cli = Bun.spawn([resolved.command, ...resolved.args], {
-      cwd: process.cwd(),
-      stdout: "pipe",
-      stderr: "ignore",
-    });
-    const [stdout, exitCode, snapshot] = await Promise.all([
-      new Response(cli.stdout).text(),
-      cli.exited,
-      new CatalogStore({ rpc: { args: ["--offline"] } }).get(process.cwd()),
-    ]);
-    expect(exitCode).toBe(0);
-
-    const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const headerIndex = lines.findIndex((line) => /^provider\s+model\b/i.test(line));
-    expect(headerIndex).toBeGreaterThanOrEqual(0);
-    const cliModelCount = lines.slice(headerIndex + 1).length;
-
-    expect(snapshot.models.length).toBeGreaterThan(0);
-    expect(snapshot.models.length).toBe(cliModelCount);
-    expect(snapshot.providers.length).toBeGreaterThan(0);
-    expect(snapshot.agent.id).toBe("pi");
+  test("discovers custom Pi providers before login and matches `pi --list-models`", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "pi-rune-models-"));
+    const env = { ...process.env, PI_CODING_AGENT_DIR: cwd };
+    const provider = { api: "openai-completions", baseUrl: "http://127.0.0.1:1/v1" };
+    try {
+      await writeFile(join(cwd, "models.json"), JSON.stringify({ providers: {
+        "rune-ready": { ...provider, apiKey: "fixture-key", models: [{ id: "ready-model" }] },
+        "rune-missing": { ...provider, models: [{ id: "missing-model" }] },
+      } }));
+      const resolved = resolvePiCommand(process.env.PI_RUNE_PI_BIN ?? "pi", cwd, env, ["--offline", "--list-models"]);
+      const cli = Bun.spawn([resolved.command, ...resolved.args], { cwd, env, stdout: "pipe", stderr: "ignore" });
+      const [stdout, exitCode, snapshot] = await Promise.all([
+        new Response(cli.stdout).text(),
+        cli.exited,
+        new CatalogStore({ rpc: { env, args: ["--offline"] } }).get(cwd),
+      ]);
+      expect(exitCode).toBe(0);
+      const lines = stdout.split(/\r?\n/).filter(line => line.trim());
+      const headerIndex = lines.findIndex(line => /^provider\s+model\b/i.test(line));
+      expect(headerIndex).toBeGreaterThanOrEqual(0);
+      const models = lines.slice(headerIndex + 1).map(line => line.trim().split(/\s{2,}/).slice(0, 2).join("/"));
+      expect(models).toContain("rune-ready/ready-model");
+      expect(snapshot.models.map(model => `${model.providerID}/${model.id}`).sort()).toEqual(models.sort());
+      expect(snapshot.integrations.find(row => row.id === "rune-missing")).toMatchObject({ connections: [] });
+      expect(snapshot.integrations.find(row => row.id === "anthropic")?.methods).toContainEqual({ type: "key" });
+    } finally {
+      await rm(cwd, { force: true, recursive: true });
+    }
   }, 30_000);
 });

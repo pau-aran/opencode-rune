@@ -96,17 +96,6 @@ export const declinedRoutes: DeclinedRoute[] = [
   },
   {
     method: "GET",
-    pattern: new URLPattern({ pathname: "/api/integration" }),
-    handle: (request) => {
-      const body = {
-        location: locationOf(request),
-        data: [],
-      } satisfies Get200<"/api/integration">;
-      return Response.json(body);
-    },
-  },
-  {
-    method: "GET",
     pattern: new URLPattern({ pathname: "/api/plugin" }),
     handle: (request) => {
       const body = {

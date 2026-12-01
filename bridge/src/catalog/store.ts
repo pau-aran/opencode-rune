@@ -1,7 +1,10 @@
-import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { PiRpc, type PiRpcOptions } from "../pi/index";
 import { buildCatalogSnapshot, type CatalogSnapshot } from "./map";
+import { parsePiProviderCatalog, type PiProvider } from "./pi-provider-catalog";
+import providerProbeSource from "./pi-provider-probe.ts" with { type: "text" };
 
 const DEFAULT_TTL_MS = 60_000;
 
@@ -23,12 +26,25 @@ export async function probePiCatalog(
   rpcOptions?: Omit<PiRpcOptions, "cwd" | "onEvent">,
 ): Promise<CatalogSnapshot> {
   const cwd = await existingDirectory(directory);
-  const rpc = PiRpc.spawn({
-    ...rpcOptions,
-    cwd,
-    args: [...(rpcOptions?.args ?? []), "--no-session"],
-  });
+  // Materialize the extension for Pi even when the bridge is a compiled Bun executable.
+  const scratch = await mkdtemp(join(tmpdir(), "pi-rune-catalog-"));
+  const extension = join(scratch, "pi-provider-probe.ts");
+  let rpc: PiRpc | undefined;
+  let providers: PiProvider[] | undefined;
   try {
+    // SAFETY: Bun's text import returns source, but TypeScript checks the module's normal export.
+    await writeFile(extension, providerProbeSource as unknown as string);
+    rpc = PiRpc.spawn({
+      ...rpcOptions,
+      cwd,
+      args: [...(rpcOptions?.args ?? []), "--no-session", "--extension", extension],
+      onEvent: (event) => {
+        if (event.type === "extension_ui_request" && event.method === "setWidget"
+          && event.widgetKey === "pi-rune-provider-catalog") {
+          providers = parsePiProviderCatalog(event.widgetLines?.[0]);
+        }
+      },
+    });
     const state = await rpc.ready;
     const [modelsRes, levelsRes, commandsRes] = await Promise.all([
       rpc.request({ type: "get_available_models" }),
@@ -38,11 +54,13 @@ export async function probePiCatalog(
     return buildCatalogSnapshot({
       state,
       models: modelsRes.data.models,
+      providers,
       thinkingLevels: levelsRes.data.levels,
       commands: commandsRes.data.commands,
     });
   } finally {
-    await rpc.close();
+    await rpc?.close();
+    await rm(scratch, { recursive: true, force: true });
   }
 }
 
