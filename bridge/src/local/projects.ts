@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import { Database, SQLiteError } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -14,6 +14,8 @@ export type LocationInfo = Schemas["Location.PublicInfo"];
 export type WorktreeDirectory = Schemas["Worktree.Directory"];
 export type WorktreeCreateInput = Schemas["Worktree.CreateInput"];
 export type WorktreeRemoveInput = Schemas["Worktree.RemoveInput"];
+
+const REQUEST_BUSY_TIMEOUT_MS = 250;
 
 export interface ProjectPatch {
   canonical?: string;
@@ -36,8 +38,15 @@ export class ProjectRegistry {
     // packages/core/src/project/sql.ts stores projects by ID in SQLite. Use a bridge-owned
     // file, not OpenCode's opencode.db (packages/cli/src/database-path.ts).
     this.database = new Database(stateDirectory ? join(stateDirectory, "projects.sqlite") : ":memory:", { strict: true });
-    this.database.run("PRAGMA busy_timeout = 1000");
+    // Every bridge on the machine shares this file. packages/core/src/database/database.ts: WAL,
+    // synchronous NORMAL and busy_timeout 5000, so readers never wait for a writer. bun:sqlite waits
+    // synchronously and blocks the event loop (requests, SSE, child reaping), so only startup waits
+    // that long; requests wait at most REQUEST_BUSY_TIMEOUT_MS.
+    this.database.run("PRAGMA busy_timeout = 5000");
+    this.database.run("PRAGMA journal_mode = WAL");
+    this.database.run("PRAGMA synchronous = NORMAL");
     this.database.run("CREATE TABLE IF NOT EXISTS project (id TEXT PRIMARY KEY NOT NULL, info TEXT NOT NULL)");
+    this.database.run(`PRAGMA busy_timeout = ${REQUEST_BUSY_TIMEOUT_MS}`);
   }
 
   /** Release the bridge's project database at shutdown. */
@@ -66,11 +75,22 @@ export class ProjectRegistry {
     const id = isGit ? await gitProjectId(canonical) : sha1(canonical);
     const sandboxes = worktrees.filter((dir) => dir !== canonical);
     const now = Date.now();
-    const existing = this.readProject(id);
-    const project: ProjectInfo = existing
+    const touch = (existing: ProjectInfo | undefined): ProjectInfo => existing
       ? { ...existing, canonical, ...(isGit ? { vcs: "git" } : {}), sandboxes, time: { ...existing.time, active: now } }
       : { id, canonical, ...(isGit ? { vcs: "git" } : {}), time: { created: now, updated: now, active: now }, sandboxes };
-    this.saveProject(project);
+    let project: ProjectInfo;
+    try {
+      project = this.database.transaction(() => {
+        const next = touch(this.readProject(id));
+        this.saveProject(next);
+        return next;
+      }).immediate();
+    } catch (error) {
+      // Rune resolves locations at boot: another bridge's write must not fail it, only skip saving activity.
+      if (!(error instanceof SQLiteError && error.code?.startsWith("SQLITE_BUSY"))) throw error;
+      console.error(`Pi Rune projects database is busy; activity for project ${id} not saved`);
+      project = touch(this.readProject(id));
+    }
 
     if (!this.seenLocations.has(directory)) {
       this.seenLocations.add(directory);

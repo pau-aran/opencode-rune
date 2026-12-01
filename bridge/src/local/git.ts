@@ -8,14 +8,37 @@ export interface GitResult {
   stderr: string;
 }
 
+// packages/core/src/git.ts runs its git fan-outs with `concurrency: 8`. Listing sessions resolves every
+// session's directory (about five git runs each), so without a cap a slow repo or a loaded machine
+// piles up hundreds of git processes.
+const GIT_CONCURRENCY = 8;
+const GIT_TIMEOUT_MS = 30_000;
+let gitRunning = 0;
+const gitWaiting: Array<() => void> = [];
+
 /** Run the `git` CLI with an argument array and non-interactive prompts disabled. */
 export async function runGit(cwd: string, args: string[]): Promise<GitResult> {
+  if (gitRunning < GIT_CONCURRENCY) gitRunning++;
+  else await new Promise<void>((resolve) => gitWaiting.push(resolve));
+  try {
+    return await spawnGit(cwd, args);
+  } finally {
+    // Hand the slot straight to the next waiter, or free it.
+    const next = gitWaiting.shift();
+    if (next) next();
+    else gitRunning--;
+  }
+}
+
+async function spawnGit(cwd: string, args: string[]): Promise<GitResult> {
   try {
     const proc = Bun.spawn(["git", ...args], {
       cwd,
       stdout: "pipe",
       stderr: "pipe",
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" },
+      timeout: GIT_TIMEOUT_MS,
+      killSignal: "SIGKILL",
     });
     const [stdout, stderr, code] = await Promise.all([
       new Response(proc.stdout).text(),

@@ -507,6 +507,34 @@ describe("contract capture replay", () => {
     }
   });
 
+  test("creates a session under Rune's ID so the prompt that follows at once finds it", async () => {
+    const directory = join(rootDir, "rune-id");
+    const sessionDir = join(directory, "pi-sessions");
+    mkdirSync(sessionDir, { recursive: true });
+    process.env.PI_CODING_AGENT_SESSION_DIR = sessionDir;
+    const server = startBridgeServer({ hostname: "127.0.0.1", port: 0, version: "local" });
+    const sse = await openSseCollector(server.url.origin);
+    const sessions = `${server.url.origin}/api/session`;
+    const create = (id: unknown) => fetch(sessions, { method: "POST", body: JSON.stringify({ id, location: { directory } }) });
+    try {
+      // opencode-kit client.rs `start_as`: POST /api/session with the app's ID, then POST its /prompt.
+      const id = "ses_0123456789abcDEFghiJKLmn";
+      expect((await (await create(id)).json() as { data: SessionInfo }).data.id).toBe(id);
+      expect((await fetch(`${sessions}/${id}/prompt`, { method: "POST", body: JSON.stringify({ text: "hello" }) })).status).toBe(200);
+      await sse.waitFor(event => event.type === "session.execution.succeeded" || event.type === "session.execution.failed");
+      expect(sse.events.some(event => event.type === "session.execution.succeeded")).toBe(true);
+
+      // A retried create returns the same session, now saved by Pi.
+      expect((await (await create(id)).json() as { data: SessionInfo }).data.id).toBe(id);
+      expect((await fetch(`${sessions}/${id}`)).status).toBe(200);
+      expect((await create("ses_cli_x")).status).toBe(400);
+      expect((await create("ses_../x")).status).toBe(400);
+    } finally {
+      await sse.close();
+      await server.close();
+    }
+  });
+
   test("replays all captured requests and verifies response status and shape against recordings", async () => {
     const files = readdirSync(CAPTURE_DIR).filter((f) => f.endsWith(".jsonl")).sort();
     expect(files.length).toBeGreaterThanOrEqual(7);

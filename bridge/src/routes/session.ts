@@ -54,8 +54,10 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       if (raw.parentID != null) return unsupportedSessionRequest("Pi does not create child sessions");
       const directory = isObject(raw.location) ? raw.location.directory : requestDirectory(new URL(request.url));
       if (typeof directory !== "string" || !isAbsolute(directory)) return invalidSessionRequest("Session directory must be absolute");
+      // Rune's IDs (opencode-kit client/ids.rs) are `ses_` and base62; `ses_cli_` stays reserved for Pi CLI sessions.
+      if (raw.id != null && (typeof raw.id !== "string" || !/^ses_[A-Za-z0-9]+$/.test(raw.id))) return invalidSessionRequest("Invalid session ID");
       const title = typeof raw.title === "string" ? raw.title.trim() || undefined : undefined;
-      return Response.json({ data: await runtime.createSession(directory, title) } satisfies Json200<"/api/session", "post">);
+      return Response.json({ data: await runtime.createSession(directory, title, raw.id ?? undefined) } satisfies Json200<"/api/session", "post">);
     } },
     sessionRoute("GET", "", async session => Response.json({ data: await runtime.sessionDetails(session) } satisfies Json200<"/api/session/{sessionID}", "get">)),
     sessionRoute("GET", "/message", async (session, _, url) => {

@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -131,5 +132,30 @@ describe("ProjectRegistry", () => {
     expect(removed).toEqual({ ok: true });
     expect(await registry.listWorktrees(project.id)).toEqual([{ directory: repo }]);
     expect(registry.listProjects()[0]?.sandboxes).toEqual([]);
+  });
+
+  test("resolves locations while another bridge holds the shared projects database", async () => {
+    const state = await makeTempDir("pi-rune-proj-state-");
+    const dir = await makeTempDir("pi-rune-proj-busy-");
+    const first = new ProjectRegistry(new EventBus(), { stateDirectory: state });
+    const { project } = await first.resolveLocation(dir);
+    first.updateProject(project.id, { name: "kept" });
+
+    const other = new Database(join(state, "projects.sqlite"));
+    other.run("BEGIN IMMEDIATE");
+    other.run("UPDATE project SET info = info");
+    const second = new ProjectRegistry(new EventBus(), { stateDirectory: state });
+    try {
+      const started = performance.now();
+      const location = await second.resolveLocation(dir);
+      expect(location.project.id).toBe(project.id);
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(second.listProjects()[0]?.name).toBe("kept");
+    } finally {
+      other.run("ROLLBACK");
+      other.close();
+      first.close();
+      second.close();
+    }
   });
 });
