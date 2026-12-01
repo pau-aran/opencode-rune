@@ -5,6 +5,7 @@ import { CatalogStore } from "./catalog/store";
 import { EventBus } from "./events";
 import type { components } from "./opencode-api";
 import { PiProcessPool, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
+import { createExtensionUI } from "./translate/extension-ui";
 import {
   activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
@@ -35,7 +36,8 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   const runs = new Map<string, Run>();
   const children = new Map<string, PiRpc>();
   const known = new Map<string, PiSessionSummary>();
-  const pool = new PiProcessPool({ onEvent: (id, event) => onPiEvent(openCodeSessionId(id), event) });
+  const extensionUI = createExtensionUI(events);
+  const pool = new PiProcessPool({ onEvent: (id, event, rpc) => onPiEvent(openCodeSessionId(id), event, rpc) });
 
   async function acquire(sessionID: string, directory: string) {
     const child = await pool.acquire(piSessionId(sessionID), directory);
@@ -159,9 +161,16 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     }
   }
 
-  function onPiEvent(sessionID: string, event: PiRpcEvent) {
+  function onPiEvent(sessionID: string, event: PiRpcEvent, rpc: PiRpc) {
     const run = runs.get(sessionID);
-    if (!run || run.phase.type === "finishing" || event.type === "extension_ui_request") return;
+    if (event.type === "extension_ui_request") {
+      const cwd = known.get(sessionID)?.cwd;
+      const location = run?.session.info.location ?? drafts.get(sessionID)?.location ?? (cwd ? { directory: cwd } : undefined);
+      extensionUI.onExtensionUIRequest(sessionID, rpc, event, location);
+      if (run && (isStopping(run) || run.phase.type === "finishing")) extensionUI.cancelSessionForms(sessionID);
+      return;
+    }
+    if (!run || run.phase.type === "finishing") return;
     if (event.type === "thinking_level_changed") catalog.invalidate(run.session.info.location.directory);
     if (event.type === "session_info_changed" && event.name) {
       events.publish("session.renamed", { sessionID, title: event.name }, sessionID, run.session.info.location);
@@ -207,6 +216,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     if (run.phase.type === "finishing") return;
     const path = "path" in run.phase ? run.phase.path : undefined;
     run.phase = { type: "finishing", path };
+    extensionUI.cancelSessionForms(run.item.sessionID);
     if (path) {
       try {
         if (await saveMessageAliases(path, run.messageIDs)) drafts.delete(run.item.sessionID);
@@ -223,12 +233,15 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     if (!run) return false;
     if (run.phase.type === "starting") {
       run.phase = { type: "stopping-start" };
+      extensionUI.cancelSessionForms(sessionID);
       return true;
     }
     if (run.phase.type !== "running") return false;
     const { rpc } = run.phase;
     run.phase = { ...run.phase, type: "stopping" };
-    await rpc.request({ type: "abort" });
+    const abort = rpc.request({ type: "abort" });
+    extensionUI.cancelSessionForms(sessionID);
+    await abort;
     return true;
   }
 
@@ -252,7 +265,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   }
 
   return {
-    events, pool, catalog, catalogPool: { acquire, sessions: pool.sessions },
+    events, pool, catalog, extensionUI, catalogPool: { acquire, sessions: pool.sessions },
     resolveSessionCwd: async (id: string) => (await findSession(id))?.info.location.directory,
     createSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
     sessionIsActive: (id: string) => runs.has(id),

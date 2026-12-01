@@ -45,6 +45,43 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `session_info_changed` | In a run, `session.renamed` when Pi has a name; a rename requested through the HTTP route also emits it. |
 | `thinking_level_changed` | Invalidates the directory's catalogue during a run. The HTTP model route emits `session.model.selected` and invalidates the same catalogue. |
 | `queue_update`, `entry_appended` | No live projection. Only one admitted prompt runs per session at a time; attached/queued prompts and extension context cards are not supported. |
-| `bash_execution_update`, `extension_error`, `extension_ui_request` | Not projected. The bridge does not drive the direct RPC `bash` command, and extension UI is not part of this unit. |
+| `bash_execution_update`, `extension_error` | Not projected. The bridge does not drive the direct RPC `bash` command. |
+| `extension_ui_request` (`select`, `confirm`, `input`, `editor`) | `form.created`: a single string choice, yes/no, or free-text field. The form stays in `GET /api/session/{id}/form` until answered or cancelled. Rune's question dock ignores input placeholders and editor prefill, though the bridge includes both in the form. |
+| `extension_ui_request` (`notify`) | `tui.toast.show`, using Pi's `info`, `warning` or `error` severity. This Rune version needs a Luau event listener to display it (see below). |
+| `extension_ui_request` (`setStatus`) | Dropped. Rune has no slot for Pi's keyed footer status. |
+| `extension_ui_request` (`setWidget`, `setTitle`, `set_editor_text`) | Forwarding hook for the separate extension seam. |
 
 The `src/translate/fixtures/` turns were recorded from the unmodified Pi RPC subprocess during the Rune demo. RPC responses, system instructions, provider response IDs and diagnostics were removed. The tool turn preserves the documented step order, with three Pi tools rather than the oracle's one Code Mode `execute` call. The interrupted turn ended during reasoning, which Pi persisted as a partial block.
+
+## Extension dialogs and notifications
+
+A form reply returns the selected string, typed text, or Boolean to the originating Pi process. Dismissal, interruption, or a Pi timeout removes the form and sends a cancellation. A process exit also removes the form, but delivery to a dead process is impossible. Settled forms are not retained; late replies see `FormNotFoundError`. Pi does not report an extension's private `AbortSignal` to the bridge, so a signal can close Pi's wait before Rune's form disappears at run settlement.
+
+Rune doesn't handle `tui.toast.show` natively. To render Pi notifications without modifying Rune, place these files in a `pi-toast` subfolder and start Rune with `--plugin-dir` pointing to its parent. Rune's toast API has no warning variant, so warning and info both use the default style.
+
+`plugin.toml`:
+
+```toml
+id = "pi-toast"
+name = "Pi toast"
+version = "0.1.0"
+contract = "1.14"
+```
+
+`init.luau`:
+
+```luau
+--!strict
+local plugin = require("@opencode/plugin")
+
+return plugin.defineWindow(function(ctx)
+    local Server = ctx:GetService("Server")
+    local Toast = ctx:GetService("Toast")
+    Server:OnEvent("tui.toast.show"):Connect(function(event)
+        local data = event.data
+        if type(data) ~= "table" or type(data.message) ~= "string" then return end
+        local variant = if data.variant == "error" then "error" else "default"
+        Toast:Show({ title = data.message, variant = variant })
+    end)
+end)
+```

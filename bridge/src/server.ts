@@ -3,6 +3,7 @@ import { hostname, tmpdir } from "node:os";
 import { EventBus } from "./events";
 import { CatalogStore } from "./catalog/store";
 import { createBridgeRuntime } from "./runtime";
+import { createFormRoutes } from "./routes/form";
 import { createSessionRoutes } from "./routes/session";
 import type { PtySocketData } from "./local/pty";
 import type { components } from "./opencode-api";
@@ -30,6 +31,7 @@ export function startBridgeServer(options: {
     ...workspace.routes,
     ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd }),
     ...createSessionRoutes(runtime),
+    ...createFormRoutes(runtime.extensionUI),
     ...declinedRoutes,
     ...Object.entries(bootResponses).map(([pathname, response]) => ({
       method: "GET",
