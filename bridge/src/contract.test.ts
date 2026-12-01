@@ -3,7 +3,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { components } from "./opencode-api";
 import { startBridgeServer } from "./server";
+
+type SessionInfo = components["schemas"]["Session.Info"];
 
 type CapturedHttp = {
   kind: "http";
@@ -118,12 +121,6 @@ const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     kind: "missing-key",
     path: "$.data.permissions",
     reason: "Pi has no session permission rules; optional permissions field is omitted (PLAN.md §2).",
-  },
-  {
-    endpoint: "GET /api/session/{sesID}",
-    kind: "missing-key",
-    path: "$.data.time.busy",
-    reason: "Bridge sets time.busy while running and time.idle once settled, rather than retaining time.busy on idle sessions (src/runtime.ts).",
   },
   {
     endpoint: "GET /api/session/{sesID}/message",
@@ -478,6 +475,36 @@ describe("contract capture replay", () => {
     if (prevSessionDir === undefined) delete process.env.PI_CODING_AGENT_SESSION_DIR;
     else process.env.PI_CODING_AGENT_SESSION_DIR = prevSessionDir;
     rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  test("retains the busy timestamp in session detail and list after interrupting a live run", async () => {
+    const directory = join(rootDir, "execution-times");
+    const sessionDir = join(directory, "pi-sessions");
+    mkdirSync(sessionDir, { recursive: true });
+    process.env.PI_CODING_AGENT_SESSION_DIR = sessionDir;
+    const server = startBridgeServer({ hostname: "127.0.0.1", port: 0, version: "local" });
+    const sse = await openSseCollector(server.url.origin);
+    const sessions = `${server.url.origin}/api/session`;
+    try {
+      const created = await fetch(sessions, { method: "POST", body: JSON.stringify({ location: { directory } }) });
+      const { data: { id } } = await created.json() as { data: SessionInfo };
+      const session = `${sessions}/${id}`;
+      expect((await fetch(`${session}/prompt`, { method: "POST", body: JSON.stringify({ text: "slow" }) })).status).toBe(200);
+      await sse.waitFor(event => event.type === "session.execution.started");
+      await sse.waitFor(event => event.type === "session.text.delta");
+      const { data: active } = await (await fetch(session)).json() as { data: SessionInfo };
+      expect(active.time.busy).toEqual(expect.any(Number));
+      expect((await fetch(`${session}/interrupt`, { method: "POST" })).status).toBe(200);
+      await sse.waitFor(event => event.type === "session.execution.interrupted" || event.type === "session.execution.failed" || event.type === "session.execution.succeeded");
+      const { data: settled } = await (await fetch(session)).json() as { data: SessionInfo };
+      expect(settled.time.busy).toBe(active.time.busy);
+      expect(settled.time.idle).toBeGreaterThanOrEqual(active.time.busy!);
+      const { data: listed } = await (await fetch(sessions)).json() as { data: SessionInfo[] };
+      expect(listed).toContainEqual(expect.objectContaining({ id, time: settled.time }));
+    } finally {
+      await sse.close();
+      await server.close();
+    }
   });
 
   test("replays all captured requests and verifies response status and shape against recordings", async () => {

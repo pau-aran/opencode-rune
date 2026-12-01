@@ -40,10 +40,13 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       const directory = query.get("location[directory]") ?? undefined;
       const parentID = query.get("parentID");
       const projectID = query.get("projectID");
-      const sessions = (await runtime.listSessions(directory)).filter(info => (parentID === null || parentID === info.parentID) && (projectID === null || projectID === info.projectID));
-      sessions.sort((a, b) => a.time.updated - b.time.updated || a.id.localeCompare(b.id));
-      const page = sessionPage(sessions, query, 100);
-      return page ? Response.json(page satisfies Json200<"/api/session", "get">) : invalidSessionCursor();
+      const sessions = (await runtime.listSessions(directory)).filter(({ info }) => (parentID === null || parentID === info.parentID) && (projectID === null || projectID === info.projectID));
+      sessions.sort(({ info: a }, { info: b }) => a.time.updated - b.time.updated || a.id.localeCompare(b.id));
+      const page = sessionPage(sessions, query, 100, session => session.info.id);
+      if (!page) return invalidSessionCursor();
+      // Only open transcript files for the sessions in this page.
+      const data = await Promise.all(page.data.map(runtime.sessionDetails));
+      return Response.json({ data, cursor: page.cursor } satisfies Json200<"/api/session", "get">);
     } },
     { method: "POST", pattern: root, async handle(request) {
       const raw: unknown = await request.json().catch(() => undefined);
@@ -56,7 +59,7 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     } },
     sessionRoute("GET", "", async session => Response.json({ data: await runtime.sessionDetails(session) } satisfies Json200<"/api/session/{sessionID}", "get">)),
     sessionRoute("GET", "/message", async (session, _, url) => {
-      const page = sessionPage(await runtime.sessionMessages(session), url.searchParams, 50);
+      const page = sessionPage(await runtime.sessionMessages(session), url.searchParams, 50, message => message.id);
       return page ? Response.json(page satisfies Json200<"/api/session/{sessionID}/message", "get">) : invalidSessionCursor();
     }),
     sessionRoute("GET", "/message/:messageID", async (session, _, _url, messageID) => {
@@ -98,7 +101,7 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
 }
 
 // packages/server/src/handlers/message.ts: Rune follows a cursor without resending the order.
-function sessionPage<T extends { id: string }>(items: T[], query: URLSearchParams, defaultLimit: number) {
+function sessionPage<T>(items: T[], query: URLSearchParams, defaultLimit: number, itemID: (item: T) => string) {
   const raw = query.get("cursor");
   const cursor = raw === null ? undefined : parseSessionCursor(raw);
   if (raw !== null && (!cursor || query.has("order"))) return;
@@ -107,13 +110,13 @@ function sessionPage<T extends { id: string }>(items: T[], query: URLSearchParam
   if (order === "desc") items.reverse();
   const requested = Number(query.get("limit"));
   const limit = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 200) : defaultLimit;
-  const at = cursor ? items.findIndex(item => item.id === cursor.id) : -1;
+  const at = cursor ? items.findIndex(item => itemID(item) === cursor.id) : -1;
   if (cursor && at < 0) return { data: [], cursor: { previous: null, next: null } };
   const end = cursor?.direction === "previous" ? at : at + 1 + limit;
   const start = cursor?.direction === "previous" ? Math.max(0, at - limit) : at + 1;
   const data = items.slice(start, end);
   const encode = (item: T | undefined, direction: "previous" | "next") =>
-    item ? Buffer.from(JSON.stringify({ id: item.id, order, direction })).toString("base64url") : null;
+    item ? Buffer.from(JSON.stringify({ id: itemID(item), order, direction })).toString("base64url") : null;
   return { data, cursor: { previous: encode(data[0], "previous"), next: encode(data.at(-1), "next") } };
 }
 

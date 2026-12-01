@@ -18,9 +18,10 @@ export function startBridgeServer(options: {
   port: number;
   version: string;
   password?: string;
+  stateDirectory?: string;
 }) {
   const events = new EventBus();
-  const workspace = createWorkspace(events);
+  const workspace = createWorkspace(events, options.stateDirectory);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore());
   const credentials = options.password === undefined
     ? undefined

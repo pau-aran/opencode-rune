@@ -2,6 +2,7 @@ import type { SessionEntry, SessionMessageEntry } from "@earendil-works/pi-codin
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import type { components } from "../opencode-api";
 import type { PiSessionSummary } from "../pi/index";
+import { openCodeEditMetadata } from "./session-edit";
 
 type Schemas = components["schemas"];
 type Message = Schemas["Session.Message.Info"];
@@ -45,6 +46,19 @@ export function transcriptUsage(messages: readonly Message[]) {
     total.tokens.cache.write += cache.write;
   }
   return total;
+}
+
+/** Estimate saved execution times from the first assistant step and the final idle marker. */
+export function transcriptExecutionTimes(messages: readonly Message[]): Pick<Schemas["Session.Info"]["time"], "busy" | "idle"> {
+  const lastStep = messages.findLastIndex(message => message.type === "assistant");
+  let busy: number | undefined;
+  for (let i = lastStep; i >= 0; i--) {
+    const message = messages[i]!;
+    if (message.type === "idle") break;
+    if (message.type === "assistant") busy = message.time.created;
+  }
+  const idle = messages.findLast(message => message.type === "idle")?.time.created;
+  return { busy, idle };
 }
 
 /** Use a Pi session name when set; otherwise use the first prompt as a local title. */
@@ -164,7 +178,7 @@ function completedAssistant(id: string, message: AssistantMessage, completed: nu
           time: { created: message.timestamp, completed: result?.timestamp },
           state: !result || result.isError
             ? { status: "error", input, error: { type: "tool", message: text }, content: output }
-            : { status: "completed", input, content: output },
+            : { status: "completed", input, content: output, metadata: openCodeEditMetadata(block.name, input.path, result) },
         };
       }
     }

@@ -1,4 +1,6 @@
+import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -23,12 +25,35 @@ export interface ProjectPatch {
 
 /** Tracks opened project locations and their git worktrees, emitting SSE updates on changes. */
 export class ProjectRegistry {
-  private projects = new Map<string, ProjectInfo>();
+  private database: Database;
   private seenLocations = new Set<string>();
   private worktreeBase: string;
 
-  constructor(private events: EventBus, worktreeBase = join(tmpdir(), "pi-rune-worktrees")) {
-    this.worktreeBase = worktreeBase;
+  constructor(private events: EventBus, options: { worktreeBase?: string; stateDirectory?: string } = {}) {
+    this.worktreeBase = options.worktreeBase ?? join(tmpdir(), "pi-rune-worktrees");
+    const { stateDirectory } = options;
+    if (stateDirectory) mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+    // packages/core/src/project/sql.ts stores projects by ID in SQLite. Use a bridge-owned
+    // file, not OpenCode's opencode.db (packages/cli/src/database-path.ts).
+    this.database = new Database(stateDirectory ? join(stateDirectory, "projects.sqlite") : ":memory:", { strict: true });
+    this.database.run("PRAGMA busy_timeout = 1000");
+    this.database.run("CREATE TABLE IF NOT EXISTS project (id TEXT PRIMARY KEY NOT NULL, info TEXT NOT NULL)");
+  }
+
+  /** Release the bridge's project database at shutdown. */
+  close(): void {
+    this.database.close();
+  }
+
+  private readProject(id: string): ProjectInfo | undefined {
+    const row = this.database.query<{ info: string }, [string]>("SELECT info FROM project WHERE id = ?").get(id);
+    return row ? JSON.parse(row.info) as ProjectInfo : undefined;
+  }
+
+  private saveProject(project: ProjectInfo): void {
+    this.database.run("INSERT INTO project (id, info) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET info = excluded.info", [
+      project.id, JSON.stringify(project),
+    ]);
   }
 
   /** Resolve a directory to its project, registering it and publishing events on first sight. */
@@ -41,11 +66,11 @@ export class ProjectRegistry {
     const id = isGit ? await gitProjectId(canonical) : sha1(canonical);
     const sandboxes = worktrees.filter((dir) => dir !== canonical);
     const now = Date.now();
-    const existing = this.projects.get(id);
+    const existing = this.readProject(id);
     const project: ProjectInfo = existing
       ? { ...existing, canonical, ...(isGit ? { vcs: "git" } : {}), sandboxes, time: { ...existing.time, active: now } }
       : { id, canonical, ...(isGit ? { vcs: "git" } : {}), time: { created: now, updated: now, active: now }, sandboxes };
-    this.projects.set(id, project);
+    this.saveProject(project);
 
     if (!this.seenLocations.has(directory)) {
       this.seenLocations.add(directory);
@@ -62,14 +87,15 @@ export class ProjectRegistry {
 
   /** List registered projects sorted by most recently active. */
   listProjects(archived = false): ProjectInfo[] {
-    return [...this.projects.values()]
+    return this.database.query<{ info: string }, []>("SELECT info FROM project").all()
+      .map(row => JSON.parse(row.info) as ProjectInfo)
       .filter((project) => (archived ? project.time.archived !== undefined : project.time.archived === undefined))
       .sort((a, b) => b.time.active - a.time.active);
   }
 
   /** Update mutable metadata on a registered project. */
   updateProject(projectID: string, patch: ProjectPatch): ProjectInfo | undefined {
-    const existing = this.projects.get(projectID);
+    const existing = this.readProject(projectID);
     if (!existing) return undefined;
     const now = Date.now();
     const next: ProjectInfo = {
@@ -84,14 +110,14 @@ export class ProjectRegistry {
         ...(patch.time?.archived !== undefined ? { archived: patch.time.archived } : {}),
       },
     };
-    this.projects.set(projectID, next);
+    this.saveProject(next);
     this.events.publish("project.updated", next, undefined, { directory: next.canonical });
     return next;
   }
 
   /** List git worktrees belonging to `projectID`, or `[]` for non-git / unknown projects. */
   async listWorktrees(projectID: string): Promise<WorktreeDirectory[]> {
-    const project = this.projects.get(projectID);
+    const project = this.readProject(projectID);
     if (!project || project.vcs !== "git") return [];
     const dirs = await gitWorktreeDirs(project.canonical);
     return dirs.map((directory) => ({ directory }));
@@ -99,7 +125,7 @@ export class ProjectRegistry {
 
   /** Create a linked git worktree for `input.projectID`. */
   async createWorktree(input: WorktreeCreateInput): Promise<{ ok: true; directory: string } | { ok: false; status: number; message: string }> {
-    const project = this.projects.get(input.projectID);
+    const project = this.readProject(input.projectID);
     if (!project) return { ok: false, status: 404, message: "Project not found" };
     if (project.vcs !== "git") return { ok: false, status: 400, message: "Project is not a git repository" };
 
@@ -119,7 +145,7 @@ export class ProjectRegistry {
 
   /** Remove a linked git worktree from `input.projectID`. */
   async removeWorktree(input: WorktreeRemoveInput): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
-    const project = this.projects.get(input.projectID);
+    const project = this.readProject(input.projectID);
     if (!project) return { ok: false, status: 404, message: "Project not found" };
     if (project.vcs !== "git") return { ok: false, status: 400, message: "Project is not a git repository" };
 
@@ -134,7 +160,7 @@ export class ProjectRegistry {
 
   /** Prune stale worktree entries and re-sync a project's worktree list. */
   async refreshWorktrees(projectID: string): Promise<boolean> {
-    const project = this.projects.get(projectID);
+    const project = this.readProject(projectID);
     if (!project || project.vcs !== "git") return false;
     await runGit(project.canonical, ["worktree", "prune"]);
     await this.syncWorktrees(project);
@@ -148,7 +174,7 @@ export class ProjectRegistry {
       sandboxes: dirs.filter((dir) => dir !== project.canonical),
       time: { ...project.time, updated: Date.now() },
     };
-    this.projects.set(project.id, updated);
+    this.saveProject(updated);
     this.events.publish("worktree.updated", { projectID: project.id }, undefined, { directory: project.canonical });
     this.events.publish("project.updated", updated, undefined, { directory: project.canonical });
   }
