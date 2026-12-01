@@ -5,7 +5,12 @@ import { CatalogStore } from "./catalog/store";
 import { EventBus } from "./events";
 import type { components } from "./opencode-api";
 import { applyModelSwitch, type ModelSwitch } from "./routes/catalog";
-import { PiProcessPool, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
+import { PiProcessPool, type PiPoolOptions, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
+import { SessionMetadataStore } from "./session-meta";
+import {
+  DEFAULT_SETTLED_STATUSES, initialSessionLifecycle, projectSessionStatus, stepSessionLifecycle,
+  type SessionLifecycleEvent, type SessionLifecycleState, type SessionRunOutcome, type SessionStatusName, type SessionStatusSnapshot,
+} from "./session-status";
 import { createExtensionEvents } from "./translate/extension-events";
 import { createExtensionUI } from "./translate/extension-ui";
 import {
@@ -28,13 +33,25 @@ type Run = {
   messageIDs: Map<string, string>; user: Extract<Message, { type: "user" }>;
 };
 
+/** Optional persistence and Pi spawn customization for the bridge runtime. */
+export type BridgeRuntimeOptions = {
+  stateDirectory?: string;
+  spawnOptions?: PiPoolOptions["spawnOptions"];
+};
+
 /** A time-ordered message ID like Rune's client-generated `msg_` IDs. */
 export function newBridgeMessageId(now: number): string {
   return openCodeMessageId(now, randomBytes(7).toString("hex"));
 }
 
 /** The one event bus, Pi pool and catalog shared by all session and model routes. */
-export function createBridgeRuntime(version: string, resolveLocation: (directory: string) => Promise<Schemas["Location.PublicInfo"]>, events: EventBus, catalog: CatalogStore) {
+export function createBridgeRuntime(
+  version: string,
+  resolveLocation: (directory: string) => Promise<Schemas["Location.PublicInfo"]>,
+  events: EventBus,
+  catalog: CatalogStore,
+  options: BridgeRuntimeOptions = {},
+) {
   const drafts = new Map<string, SessionInfo>();
   const executionTimes = new Map<string, Pick<SessionInfo["time"], "busy" | "idle">>();
   const runs = new Map<string, Run>();
@@ -42,9 +59,27 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   const known = new Map<string, PiSessionSummary>();
   // Models picked when Rune created a draft, applied when the session's Pi is first acquired.
   const createdModels = new Map<string, ModelSwitch>();
+  const meta = new SessionMetadataStore(options.stateDirectory);
+  const lifecycles = new Map<string, SessionLifecycleState>();
+  const lifecycleListeners = new Set<(sessionID: string, state: SessionLifecycleState) => void>();
+
+  function stepLifecycle(sessionID: string, event: SessionLifecycleEvent): SessionLifecycleState {
+    const prev = lifecycles.get(sessionID) ?? { type: "idle" };
+    const next = stepSessionLifecycle(prev, event);
+    if (next === prev && lifecycles.has(sessionID)) return next;
+    lifecycles.set(sessionID, next);
+    for (const listener of lifecycleListeners) listener(sessionID, next);
+    return next;
+  }
+
   const extensionEvents = createExtensionEvents(events);
-  const extensionUI = createExtensionUI(events, extensionEvents.forward);
-  const pool = new PiProcessPool({ onEvent: (id, event, rpc) => onPiEvent(openCodeSessionId(id), event, rpc) });
+  const extensionUI = createExtensionUI(events, extensionEvents.forward, (sessionID, delta) => {
+    stepLifecycle(sessionID, { type: delta === "opened" ? "form-opened" : "form-closed" });
+  });
+  const pool = new PiProcessPool({
+    spawnOptions: options.spawnOptions,
+    onEvent: (id, event, rpc) => onPiEvent(openCodeSessionId(id), event, rpc),
+  });
 
   async function acquire(sessionID: string, directory: string, signal?: AbortSignal) {
     const child = await pool.acquire(piSessionId(sessionID), directory, signal);
@@ -64,8 +99,9 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   }
 
   async function savedSession(summary: PiSessionSummary, parentID?: string): Promise<RuntimeSession> {
+    const id = openCodeSessionId(summary.id);
     const location = await resolveLocation(summary.cwd);
-    const info = openCodeSessionInfo(summary, location.project.id, parentID);
+    const info = openCodeSessionInfo(summary, location.project.id, meta.getParent(id) ?? parentID);
     return { type: "saved", info, path: summary.path };
   }
 
@@ -79,7 +115,8 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       if (!runs.has(id)) drafts.delete(id);
       const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd);
       projects.set(summary.cwd, project);
-      const info = openCodeSessionInfo(summary, (await project).project.id, summary.parentSession && idsByPath.get(summary.parentSession));
+      const parentID = meta.getParent(id) ?? (summary.parentSession ? idsByPath.get(summary.parentSession) : undefined);
+      const info = openCodeSessionInfo(summary, (await project).project.id, parentID);
       return { type: "saved", info, path: summary.path } as const;
     }));
     const savedIds = new Set(sessions.map(session => session.info.id));
@@ -101,20 +138,32 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   }
 
   /** packages/core/src/session.ts: Rune picks the ID and prompts it next; an existing ID is returned unchanged. */
-  async function createSession(directory: string, title?: string, requestedID?: string, model?: ModelSwitch): Promise<SessionInfo> {
+  async function createSession(
+    directory: string,
+    title?: string,
+    requestedID?: string,
+    model?: ModelSwitch,
+    parentID?: string,
+  ): Promise<SessionInfo> {
     const existing = requestedID && await findSession(requestedID, directory);
     if (existing) return existing.info;
     const location = await resolveLocation(directory);
     const id = requestedID || `ses_${randomBytes(16).toString("hex")}`;
     const now = Date.now();
-    const info = {
+    if (parentID) meta.setParent(id, parentID);
+    const info: SessionInfo = {
       id, title, projectID: location.project.id, location: { directory: location.directory },
-      time: { created: now, updated: now }, ...(model ? { model } : {}), ...openCodeUsage(),
+      time: { created: now, updated: now },
+      ...(parentID ? { parentID } : {}),
+      ...(model ? { model } : {}),
+      ...openCodeUsage(),
     };
     drafts.set(id, info);
     if (model) createdModels.set(id, model);
     events.publish("session.created", {
-      sessionID: id, projectID: info.projectID, location: info.location, slug: id, version, title, subpath: "", ...(model ? { model } : {}),
+      sessionID: id, projectID: info.projectID, location: info.location, slug: id, version, title, subpath: "",
+      ...(parentID ? { parentID } : {}),
+      ...(model ? { model } : {}),
     }, id, info.location);
     return info;
   }
@@ -136,8 +185,12 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const messages = await sessionMessages(session);
     const tail = messages.at(-1);
     const run = runs.get(session.info.id);
+    const viewed = meta.getViewedAt(session.info.id);
+    const withTimes = withExecutionTimes(session.info, messages);
     return {
-      ...withExecutionTimes(session.info, messages), ...transcriptUsage(messages),
+      ...withTimes,
+      time: { ...withTimes.time, ...(viewed !== undefined ? { viewed } : {}) },
+      ...transcriptUsage(messages),
       ...(tail?.type === "idle" && !run ? { outcome: tail.outcome } : {}),
     };
   }
@@ -155,6 +208,7 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
       user: { type: "user", id: item.id, time: item.time, text: item.payload.text },
     };
     runs.set(item.sessionID, run);
+    stepLifecycle(item.sessionID, { type: "run-started", now: Date.now() });
     setTimeout(() => void startPrompt(run), 0);
     return { type: "accepted", item } as const;
   }
@@ -233,21 +287,30 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     transition(run, input);
   }
 
-  function transition(run: Run, input: SessionStreamInput) {
+  function transition(run: Run, input: SessionStreamInput): SessionRunOutcome | undefined {
     const id = run.item.sessionID;
     const result = stepSessionStream(run.stream, id, input);
     run.stream = result.state;
+    let outcome: SessionRunOutcome | undefined;
     for (const { type, data } of result.events) {
       const transient = type.endsWith(".delta") || type === "session.tool.progress" || type === "session.usage.updated";
       const location = type.startsWith("session.execution.") || type === "session.usage.updated" ? undefined : run.session.info.location;
       // packages/core/src/session/projector.ts: start and settlement update separate clocks.
       if (type === "session.execution.started") {
         executionTimes.set(id, { ...executionTimes.get(id), busy: Date.now() });
-      } else if (type === "session.execution.succeeded" || type === "session.execution.interrupted" || type === "session.execution.failed") {
+      } else if (type === "session.execution.succeeded") {
         executionTimes.set(id, { ...executionTimes.get(id), idle: Date.now() });
+        outcome = "succeeded";
+      } else if (type === "session.execution.interrupted") {
+        executionTimes.set(id, { ...executionTimes.get(id), idle: Date.now() });
+        outcome = "interrupted";
+      } else if (type === "session.execution.failed") {
+        executionTimes.set(id, { ...executionTimes.get(id), idle: Date.now() });
+        outcome = "failed";
       }
       events.publish(type, data, transient ? undefined : id, location);
     }
+    return outcome;
   }
 
   async function finishPrompt(run: Run, input: SessionStreamInput) {
@@ -262,8 +325,9 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
         console.error(`Pi message IDs could not be saved for ${run.item.sessionID}`);
       }
     }
-    transition(run, input);
+    const outcome = transition(run, input) ?? (input.type === "aborted" ? "interrupted" : input.type === "unavailable" ? "failed" : "succeeded");
     runs.delete(run.item.sessionID);
+    stepLifecycle(run.item.sessionID, { type: "run-finished", outcome, now: Date.now() });
   }
 
   async function interruptSession(sessionID: string): Promise<boolean> {
@@ -301,15 +365,96 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     drafts.delete(id);
     createdModels.delete(id);
     known.delete(id);
+    meta.delete(id);
+    lifecycles.delete(id);
     extensionEvents.drop(id);
     executionTimes.delete(id);
     events.publish("session.deleted", { sessionID: id }, id, location);
+  }
+
+  function markSessionViewed(session: RuntimeSession, idle: number): number {
+    const viewed = meta.markViewed(session.info.id, idle);
+    stepLifecycle(session.info.id, { type: "viewed", at: viewed });
+    events.publish("session.viewed", { sessionID: session.info.id, idle: viewed }, session.info.id, session.info.location);
+    return viewed;
+  }
+
+  async function sessionStatus(session: RuntimeSession): Promise<SessionStatusSnapshot> {
+    const tracked = lifecycles.get(session.info.id);
+    if (tracked) return projectSessionStatus(tracked);
+    const details = await sessionDetails(session);
+    const derived = initialSessionLifecycle(details);
+    lifecycles.set(session.info.id, derived);
+    return projectSessionStatus(derived);
+  }
+
+  async function waitForSessionStatus(
+    session: RuntimeSession,
+    waitOptions: { until?: ReadonlySet<SessionStatusName>; timeoutMs?: number; signal?: AbortSignal } = {},
+  ): Promise<{ type: "matched" | "timeout" | "aborted"; snapshot: SessionStatusSnapshot }> {
+    const targets = waitOptions.until ?? DEFAULT_SETTLED_STATUSES;
+    const initial = await sessionStatus(session);
+    if (targets.has(initial.status)) return { type: "matched", snapshot: initial };
+    if (waitOptions.signal?.aborted) return { type: "aborted", snapshot: initial };
+
+    return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let done = false;
+      const finish = (type: "matched" | "timeout" | "aborted", snapshot: SessionStatusSnapshot) => {
+        if (done) return;
+        done = true;
+        lifecycleListeners.delete(onChange);
+        clearTimeout(timer);
+        waitOptions.signal?.removeEventListener("abort", onAbort);
+        resolve({ type, snapshot });
+      };
+      const onChange = (id: string, state: SessionLifecycleState) => {
+        if (id !== session.info.id) return;
+        const snapshot = projectSessionStatus(state);
+        if (targets.has(snapshot.status)) finish("matched", snapshot);
+      };
+      const onAbort = () => {
+        const current = lifecycles.get(session.info.id);
+        finish("aborted", current ? projectSessionStatus(current) : initial);
+      };
+      lifecycleListeners.add(onChange);
+      waitOptions.signal?.addEventListener("abort", onAbort, { once: true });
+      if (waitOptions.timeoutMs !== undefined) {
+        timer = setTimeout(() => {
+          const current = lifecycles.get(session.info.id);
+          finish("timeout", current ? projectSessionStatus(current) : initial);
+        }, waitOptions.timeoutMs);
+        timer.unref();
+      }
+      // Re-check after subscribing in case the state changed before the listener attached.
+      const latest = lifecycles.get(session.info.id);
+      if (latest) {
+        const snapshot = projectSessionStatus(latest);
+        if (targets.has(snapshot.status)) finish("matched", snapshot);
+      }
+    });
+  }
+
+  function openSessionTab(session: RuntimeSession, focus = false): void {
+    if (focus) markSessionViewed(session, Date.now());
+    events.publishExtension("pi.session.open", {
+      sessionID: session.info.id,
+      parentID: session.info.parentID ?? null,
+      directory: session.info.location.directory,
+      focus,
+    });
+  }
+
+  async function close(): Promise<void> {
+    await pool.close();
+    meta.close();
   }
 
   return {
     events, pool, catalog, extensionUI, catalogPool: { acquire, sessions: pool.sessions },
     resolveSessionCwd: async (id: string) => (await findSession(id))?.info.location.directory,
     createSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
+    markSessionViewed, sessionStatus, waitForSessionStatus, openSessionTab, close,
     sessionIsActive: (id: string) => runs.has(id),
     activeSessions: () => Object.fromEntries([...runs.keys()].map(id => [id, { type: "running" }] satisfies [string, Schemas["SessionActive"]])),
   };
