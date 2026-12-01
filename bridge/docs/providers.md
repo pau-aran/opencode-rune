@@ -4,7 +4,7 @@ Open **Settings → Providers**. Select **Connect** for a popular provider, or *
 
 - **API key:** Select **API key** and save it. Rune uses the same Pi credentials as the terminal. To disconnect, remove the stored key from the provider's account menu. If the provider also gets credentials from the environment or `models.json`, those still work after removal.
 - **Account sign-in:** Run `pi auth login <provider>` in a terminal, or add `--no-browser` for an alternative method where Pi offers one. Pi's prompts and callbacks do not have a structured CLI handoff to Rune, so the bridge returns `501` for OAuth attempts. Use the terminal also for key methods that ask for more than a single key. Reopen Connect or Settings → Providers after the catalog cache expires (up to 60 seconds) to see changes made in the terminal.
-- **Models:** Settings → Models shows the available Pi model catalog. Its switches save Rune's picker visibility, not Pi's settings. Pi's `enabledModels` limits CLI cycling, not `pi --list-models`; Rune does not apply or edit that setting.
+- **Models:** Settings → Models shows the available Pi model catalog. Its switches save Rune's picker visibility, not Pi's settings. Pi's scoped models (`enabledModels`) are the models the picker shows by default; the others stay in search and in Settings → Models. A switch you set in Rune wins over Pi's scope; Rune never edits `enabledModels`. See `pi-config.md`.
 - **Custom providers:** Define them in Pi's `models.json` as usual. An extension-only provider can appear in the catalog even if `pi auth login` does not load the extension; use Pi's interactive `/login` for those providers.
 
 ## Bridge wiring
