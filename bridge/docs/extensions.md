@@ -50,6 +50,10 @@ Sent on the `message_end` that Pi emits for each custom message it adds to the s
 | `display` | `boolean` | Whether Pi's TUI shows the message. |
 | `details` | `unknown` | The extension's own data, or `null` when it gave none. |
 
+## Example plugin
+
+`../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot.
+
 ## Not forwarded here
 
 `notify`, `setStatus`, `set_editor_text` and the dialog methods (`select`, `confirm`, `input`, `editor`) belong to Rune's own toasts, status and forms (the `extension-ui` unit), not to `pi.*` events.
