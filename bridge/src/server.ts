@@ -85,8 +85,7 @@ export function startBridgeServer(options: {
   });
 
   return Object.assign(server, { async close() {
-    workspace.close();
-    await Promise.all([server.stop(true), runtime.pool.close()]);
+    await Promise.all([workspace.close(), server.stop(true), runtime.pool.close()]);
   } });
 }
 

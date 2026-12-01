@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { resolvePiCommand } from "../pi/rpc";
 import { buildCatalogSnapshot } from "./map";
 import { CatalogStore } from "./store";
 
@@ -60,7 +61,8 @@ describe("CatalogStore", () => {
 
   test("real Pi catalog is non-empty and matches `pi --list-models` in count", async () => {
     const bin = process.env.PI_RUNE_PI_BIN ?? "pi";
-    const cli = Bun.spawn([bin, "--list-models"], {
+    const resolved = resolvePiCommand(bin, process.cwd(), process.env, ["--list-models"]);
+    const cli = Bun.spawn([resolved.command, ...resolved.args], {
       cwd: process.cwd(),
       stdout: "pipe",
       stderr: "ignore",

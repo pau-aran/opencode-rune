@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import type {
   JsonAgentSessionEvent, RpcCommand, RpcExtensionUIRequest, RpcExtensionUIResponse, RpcResponse, RpcSessionState,
 } from "@earendil-works/pi-coding-agent";
@@ -54,6 +55,45 @@ function parsePiRecord(line: string): RpcResponse | PiRpcEvent | undefined {
   return record as RpcResponse | PiRpcEvent;
 }
 
+function unwrapNpmCmdShim(cmdPath: string): { command: string; script: string } | undefined {
+  let text: string;
+  try { text = readFileSync(cmdPath, "utf8"); } catch { return; }
+  const match = text.match(/"(?:%dp0%|%~dp0)[\\/]?([^"]+\.[cm]?js)"/i);
+  if (!match?.[1]) return;
+  const dir = dirname(cmdPath);
+  const script = resolve(dir, match[1]);
+  if (!existsSync(script)) return;
+  const bundledNode = join(dir, "node.exe");
+  return { command: existsSync(bundledNode) ? bundledNode : "node", script };
+}
+
+/** Resolve a Pi CLI command for spawning, unwrapping Windows npm `.cmd` shims to invoke `node` directly. */
+export function resolvePiCommand(
+  bin: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  args: readonly string[],
+): { command: string; args: string[] } {
+  if (process.platform !== "win32") return { command: bin, args: [...args] };
+  if (/\.[cm]?js$/i.test(bin)) {
+    return { command: "node", args: [resolve(cwd, bin), ...args] };
+  }
+  const hasPathSep = bin.includes("\\") || bin.includes("/");
+  let resolved = hasPathSep && /\.(?:cmd|bat|exe|com)$/i.test(bin)
+    ? resolve(cwd, bin)
+    : Bun.which(bin, { PATH: env.PATH ?? env.Path, cwd }) ?? undefined;
+  if (!resolved && bin === "pi" && env.APPDATA) {
+    const npmShim = join(env.APPDATA, "npm", "pi.cmd");
+    if (existsSync(npmShim)) resolved = npmShim;
+  }
+  if (resolved && /\.(?:cmd|bat)$/i.test(resolved)) {
+    const unwrapped = unwrapNpmCmdShim(resolved);
+    if (unwrapped) return { command: unwrapped.command, args: [unwrapped.script, ...args] };
+    return { command: env.ComSpec ?? env.COMSPEC ?? "cmd.exe", args: ["/d", "/s", "/c", resolved, ...args] };
+  }
+  return { command: resolved ?? bin, args: [...args] };
+}
+
 /** One Pi subprocess with concurrent, ID-correlated JSONL requests. */
 export class PiRpc {
   #child: ChildProcessWithoutNullStreams;
@@ -88,10 +128,8 @@ export class PiRpc {
   private constructor(private readonly options: PiRpcOptions) {
     const env = options.env ?? process.env;
     const bin = options.bin ?? env.PI_RUNE_PI_BIN ?? "pi";
-    // Windows npm installs a batch shim. Accept the actual CLI path without passing paths through cmd.exe.
-    const cliScript = process.platform === "win32" && /\.js$/i.test(bin);
-    const args = [...(cliScript ? [resolve(options.cwd, bin)] : []), "--mode", "rpc", ...(options.args ?? [])];
-    this.#child = spawn(cliScript ? "node" : bin, args, {
+    const resolved = resolvePiCommand(bin, options.cwd, env, ["--mode", "rpc", ...(options.args ?? [])]);
+    this.#child = spawn(resolved.command, resolved.args, {
       cwd: options.cwd, env, stdio: "pipe", windowsHide: true,
     });
     if (options.onEvent) this.onEvent(options.onEvent);

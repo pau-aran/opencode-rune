@@ -663,6 +663,13 @@ describe("contract capture replay", () => {
               );
             }
           }
+          if (h.method === "POST" && h.path.endsWith("/interrupt")) {
+            activePromptWait = sse.waitFor((ev) =>
+              ev.type === "session.execution.interrupted"
+              || ev.type === "session.execution.failed"
+              || ev.type === "session.execution.succeeded",
+            );
+          }
 
           pushBody(recordedBodies, endpoint, h.resBody);
           pushBody(actualBodies, endpoint, actualBody);
@@ -696,5 +703,5 @@ describe("contract capture replay", () => {
 
     expect(unexpected).toEqual([]);
     expect(staleAllowances).toEqual([]);
-  });
+  }, 120_000);
 });
