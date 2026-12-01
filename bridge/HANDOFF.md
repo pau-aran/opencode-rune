@@ -31,17 +31,22 @@ Checked live in Rune against the bridge:
 
 Merged into `pi`: `pool-limits` (`PI_RUNE_MAX_PROCESSES`, `PI_RUNE_IDLE_MS`; default 4 processes, 5 min idle; measurements in `docs/pi-layer.md`), `events-replay` (`pi.widget`/`pi.title` state replayed after `server.connected`), `session-gaps` (`time.busy` kept, projects persisted in `<state>/pi-rune/projects.sqlite`, edit rows show file names), `sidecar-quoting` (double quotes group arguments, backslashes literal), `rebrand` (Pi Rune, app ID `dev.pauaran.pi-rune`, data dir `pi-rune`, updater disabled, README), the bridge half of `windows` (Pi `.cmd` shim unwrapping, ConPTY teardown, 30 s Pi startup; 46/46 bridge tests pass on Windows Bun 1.4.5), and upstream `dev` with the contract synced to OpenCode `e2ffc9ea76` (blob endpoints only; no event changes).
 
+## Wave 5 (2026-12-01)
+
+Merged: `brand-strings` (OpenCode renamed to Pi Rune / Pi at build time in `crates/opencode-i18n/brand*.rs` and plugin catalogs; locale files untouched), `logo` (native pi mark in `crates/opencode-ui/src/pi_mark.rs`, icons from `apps/desktop/assets/icon/pi_art.py`, dark tile chosen), `prune` (Automations, egg, MCPs as optional Cargo features, off in our build; survey in `docs/prune.md`), `prune-plugins` (`plugins/pi-rune-skip.txt`), `bridge-robust` (WAL projects db, git capped at 8 with 30 s timeout, sessions created under Rune's ID, create-request model applied, prompts queue for a free Pi). Decision: keep the browser pane.
+
 ## Known gaps
 
-1. **Clippy** (`scripts/clippy.sh`): ~300 pre-existing upstream diagnostics; upstream CI does not run clippy. Fixes exist on branch `upstream-clippy` (118 upstream files) but are not merged: each line would be a merge conflict. Decide: merge, offer upstream, or ignore.
-2. **Rune on Windows**: not built yet (needs MSVC Build Tools + Windows SDK). The `windows` agent and worktree wait for them; its checkout is `C:\Users\PauAranMiguel\dev\pi-rune-win`.
-3. Reasoning duration after reload stays estimated: Pi stores no per-block timestamps (`docs/translation.md`).
-4. Real-Pi tests (`catalog`, contract replay) are slow or flaky under load with the user's own Pi extensions; they pass with an isolated `PI_CODING_AGENT_DIR`.
-5. The menu's screen-reader label and Help links still say OpenCode (locale key `desktop.menu.ariaLabel`, `app_menu.rs`).
+1. **Clippy**: ~300 pre-existing upstream diagnostics; fixes on branch `upstream-clippy`, not merged (merge cost). Decide: merge, offer upstream, or ignore.
+2. Reasoning duration after reload stays estimated (`docs/translation.md`).
+3. Real-Pi tests are slow with the user's own Pi extensions; run them with an isolated `PI_CODING_AGENT_DIR`.
+4. About page still shows OpenCode's wordmark and credits; the web build (`apps/web`) still reads unrenamed locale files.
+5. Deleting a session whose prompt is queued returns 409; interrupt first.
+6. Embedded-plugins (packaged) build with the skip list is not checked yet.
 
 ## Next
 
-1. Finish `windows` once MSVC is installed: build, sidecar and direct runs, terminal, docs.
+1. Browser pane: serve `experimental.browser/*` so Pi can drive it (optional).
 2. Decide on the clippy branch.
 
 ## Things to know
@@ -49,6 +54,7 @@ Merged into `pi`: `pool-limits` (`PI_RUNE_MAX_PROCESSES`, `PI_RUNE_IDLE_MS`; def
 - **Rune binary.** `../target/dev-fast/opencode-desktop`, built from the repository root: `export PATH="$HOME/.cargo/bin:$PATH"`, then `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs`.
 - **WSL build.** Ubuntu here lacks the `libxkbcommon` dev symlink: `export LIBRARY_PATH=$HOME/dev/pi-rune-bin/lib` (symlinks to the runtime `.so.0`), or `sudo apt install libxkbcommon-dev`. Agents use `GIT_CONFIG_GLOBAL=~/.config/pi-rune/gitconfig` (pau-aran via `gh`), never the global work config.
 - **Windows build and run.**
+  - This machine: checkout `C:\Users\PauAranMiguel\dev\pi-rune-win` (branch `pi`, fetch only), target `C:\Users\PauAranMiguel\dev\pi-rune-win-target`, launcher `pi-rune.ps1` there, Start menu "Pi Rune". WSL: `~/dev/pi-rune-bin/pi-rune` via `pi-rune-app.sh`, Start menu "Pi Rune (WSL)".
   - Prerequisites: Visual Studio C++ Build Tools + Windows SDK, `rustup` (installs the pinned `rust-toolchain.toml` MSVC toolchain), Bun `>= 1.4.5` (for `Bun.Terminal`/ConPTY), and `npm install -g @earendil-works/pi-coding-agent` (`$env:APPDATA\npm` and `$env:USERPROFILE\.bun\bin` on `PATH`). Run Windows commands from a Windows working directory, never `\\wsl.localhost`.
   - Build: from a native Windows checkout with its own `$env:CARGO_TARGET_DIR`, run `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs` (produces `<target>\dev-fast\opencode-desktop.exe`) and `(cd bridge; bun install; bun run typecheck; bun test)`.
   - Run as managed sidecar (ephemeral port, recommended): set `$env:XDG_STATE_HOME = "$env:LOCALAPPDATA\pi-rune\state"` (keeps `service.json` and `projects.sqlite` apart from official OpenCode) and `$env:OPENCODE_DESKTOP_SIDECAR_COMMAND = '"<path>\bun.exe" run "<checkout>\bridge\src\index.ts"'` (double quotes group arguments; backslashes stay literal), then launch `opencode-desktop.exe --live`. For isolated mode (fixed port `3084`), also set `$env:OPENCODE_DESKTOP_ISOLATED_SERVER = "1"` and `$env:RUNE_DIRS_ROOT = "$env:TEMP\pi-rune-windows"` (note that WSL shares `localhost` port `3084`).
