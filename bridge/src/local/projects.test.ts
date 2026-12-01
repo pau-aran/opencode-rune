@@ -175,10 +175,12 @@ describe("ProjectRegistry", () => {
       expect(listed.map(project => project.canonical)).toEqual([newer, older]);
       expect(listed.map(project => project.time.active)).toEqual([2_000, 1_500]);
 
-      // Opening a folder in Rune makes it the most recent; older Pi activity does not move it back.
+      // Reading a location keeps the order; newer session activity moves the folder up, older does not.
       await registry.resolveLocation(older);
+      expect(registry.listProjects()[0]?.canonical).toBe(newer);
+      await registry.resolveLocation(older, 3_000);
       await registry.resolveLocation(older, 1_000);
-      expect(registry.listProjects()[0]?.canonical).toBe(older);
+      expect(registry.listProjects().map(project => project.time.active)).toEqual([3_000, 2_000]);
     } finally {
       registry.close();
     }

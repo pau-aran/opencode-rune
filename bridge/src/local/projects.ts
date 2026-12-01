@@ -71,9 +71,12 @@ export class ProjectRegistry {
 
   /**
    * Resolve a directory to its project, registering it and publishing events on first sight.
-   * `activeAt` is when the folder was last used: now for Rune, a session's last activity for Pi's history.
+   * `activeAt` is a Pi session's last activity in the folder. Pi Rune: a plain location read does
+   * not move an existing project to the top: Rune reads every listed project's location when it
+   * adds them, so the order follows session activity instead (packages/core/src/location-lifecycle.ts
+   * also activates on session events).
    */
-  async resolveLocation(requestedDir: string, activeAt = Date.now()): Promise<LocationInfo> {
+  async resolveLocation(requestedDir: string, activeAt?: number): Promise<LocationInfo> {
     const directory = await resolveRealDirectory(requestedDir);
     const worktreeRoot = await gitTopLevel(directory);
     const isGit = worktreeRoot !== undefined;
@@ -83,8 +86,8 @@ export class ProjectRegistry {
     const sandboxes = worktrees.filter((dir) => dir !== canonical);
     const now = Date.now();
     const touch = (existing: ProjectInfo | undefined): ProjectInfo => existing
-      ? { ...existing, canonical, ...(isGit ? { vcs: "git" } : {}), sandboxes, time: { ...existing.time, active: Math.max(existing.time.active, activeAt) } }
-      : { id, canonical, ...(isGit ? { vcs: "git" } : {}), time: { created: now, updated: now, active: activeAt }, sandboxes };
+      ? { ...existing, canonical, ...(isGit ? { vcs: "git" } : {}), sandboxes, time: { ...existing.time, active: Math.max(existing.time.active, activeAt ?? 0) } }
+      : { id, canonical, ...(isGit ? { vcs: "git" } : {}), time: { created: now, updated: now, active: activeAt ?? now }, sandboxes };
     let project: ProjectInfo;
     try {
       project = this.database.transaction(() => {
