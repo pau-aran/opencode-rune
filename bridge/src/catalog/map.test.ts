@@ -184,4 +184,22 @@ describe("catalog mapping", () => {
     expect(isThinkingLevel("off")).toBe(true);
     expect(isThinkingLevel("turbo")).toBe(false);
   });
+
+  test("dates models outside Pi's scope so Rune hides them by default, keeping the active model listed", () => {
+    const scoped = makeModel({ provider: "openai", id: "gpt-6.2-sol", name: "GPT 6.2" });
+    const active = makeModel({ provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5" });
+    const other = makeModel({ provider: "anthropic", id: "claude-haiku-5-5", name: "Claude Haiku 5.5" });
+    const raw = { state: { model: active, thinkingLevel: "medium" as const }, models: [scoped, active, other], commands: [] };
+    const released = (scopedModels?: string[]) =>
+      buildCatalogSnapshot({ ...raw, scopedModels }).models.map(model => [`${model.providerID}/${model.id}`, model.time.released]);
+
+    expect(released(["openai/gpt-6.2-sol"])).toEqual([
+      ["openai/gpt-6.2-sol", 0],
+      ["anthropic/claude-opus-5-5", 0],
+      ["anthropic/claude-haiku-5-5", 1],
+    ]);
+    // Without a scope, Pi offers every model, and so does Rune.
+    expect(released([]).map(([, date]) => date)).toEqual([0, 0, 0]);
+    expect(released().map(([, date]) => date)).toEqual([0, 0, 0]);
+  });
 });

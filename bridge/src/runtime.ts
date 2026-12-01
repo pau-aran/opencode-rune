@@ -47,7 +47,7 @@ export function newBridgeMessageId(now: number): string {
 /** The one event bus, Pi pool and catalog shared by all session and model routes. */
 export function createBridgeRuntime(
   version: string,
-  resolveLocation: (directory: string) => Promise<Schemas["Location.PublicInfo"]>,
+  resolveLocation: (directory: string, activeAt?: number) => Promise<Schemas["Location.PublicInfo"]>,
   events: EventBus,
   catalog: CatalogStore,
   options: BridgeRuntimeOptions = {},
@@ -100,7 +100,7 @@ export function createBridgeRuntime(
 
   async function savedSession(summary: PiSessionSummary, parentID?: string): Promise<RuntimeSession> {
     const id = openCodeSessionId(summary.id);
-    const location = await resolveLocation(summary.cwd);
+    const location = await resolveLocation(summary.cwd, summary.lastActivityAt);
     const info = openCodeSessionInfo(summary, location.project.id, meta.getParent(id) ?? parentID);
     return { type: "saved", info, path: summary.path };
   }
@@ -113,7 +113,8 @@ export function createBridgeRuntime(
       const id = openCodeSessionId(summary.id);
       known.set(id, summary);
       if (!runs.has(id)) drafts.delete(id);
-      const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd);
+      // Newest first: a project's first session carries its last Pi activity.
+      const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd, summary.lastActivityAt);
       projects.set(summary.cwd, project);
       const parentID = meta.getParent(id) ?? (summary.parentSession ? idsByPath.get(summary.parentSession) : undefined);
       const info = openCodeSessionInfo(summary, (await project).project.id, parentID);
