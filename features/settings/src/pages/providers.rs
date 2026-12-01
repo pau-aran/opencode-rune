@@ -21,10 +21,6 @@ use crate::jobs::{SettingsJob, SettingsRequest};
 /// `dialog-title`: 15 on 20 at 530, -0.13 tracking.
 const DIALOG_TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
 
-/// Desktop's popular providers, in its order (`catalog/order.ts`).
-// `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
-const POPULAR: [&str; 10] = ["opencode-go", "opencode", "google-ai-plan", "openai", "anthropic", "claude-agent", "github-copilot", "google", "openrouter", "vercel"];
-
 /// The Connected rows' account rename/removal state. At most one row's rename field or removal
 /// confirmation is open.
 #[derive(Default)]
@@ -97,18 +93,9 @@ impl Accounts {
     }
 }
 
-fn note(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "opencode-go" => t!("dialog.provider.opencodeGo.tagline"),
-        "anthropic" => t!("dialog.provider.anthropic.note"),
-        "claude-agent" => t!("dialog.provider.claudeAgent.note"),
-        "openai" => t!("dialog.provider.openai.note"),
-        "google" => t!("dialog.provider.google.note"),
-        "openrouter" => t!("dialog.provider.openrouter.note"),
-        "vercel" => t!("dialog.provider.vercel.note"),
-        _ if id.starts_with("github-copilot") => t!("dialog.provider.copilot.note"),
-        _ => return None,
-    })
+// Pi Rune: link from Settings › Providers to the Pi packages plugin settings page.
+fn open_pi_packages(s: &mut dyn SettingsHost, tx: &mut Tx) {
+    super::open_page(s, super::Page::Plugin("pi-packages.packages".into()), tx);
 }
 
 /// Steps the Connected rows' account state machine and executes resulting server effects.
@@ -244,34 +231,19 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     } else {
         catalog(p, "connected-providers", rows)
     };
-    let ids: Vec<&str> = connected.iter().map(|pi| pi.id.as_str()).collect();
-    let mut popular: Vec<(String, String)> = integrations
-        .iter()
-        .filter(|i| POPULAR.contains(&i.id.as_str()))
-        // OpenCode Go connects through OpenCode, so it is listed only for someone who has saved a Go
-        // key (`providers.tsx` `popular`, opencode#65740).
-        .filter(|i| i.id != "opencode-go" || i.connections.iter().any(|c| c.credential))
-        .filter(|i| {
-            if i.id == "opencode" {
-                i.connections.iter().find(|c| c.credential).is_none_or(|c| c.method != "oauth")
-            } else {
-                !ids.contains(&i.id.as_str())
-            }
-        })
-        .map(|i| (i.id.clone(), i.name.clone()))
-        .collect();
-    popular.sort_by_key(|(id, _)| POPULAR.iter().position(|p| p == id));
     let more_words = t!("dialog.provider.viewAll");
     let more = text(more_words)
         .key("settings-providers-view-all")
         .font(NAME)
         .color(p.accent)
         // Inside `.settings-section` (`gap: 16px`) plus `.settings-providers-view-all { margin-top: 20px }` (`settings.css`).
-        .mt(36.0)
+        .mt(20.0)
         .link(Link::new(0..more_words.len(), "more").role("button").label(more_words).hover(LinkPaint::new().color(p.accent_hover)))
         // `.settings-providers-view-all`: the arrow on Desktop (`packages/desktop/src/renderer/styles.css:15`).
         .cursor(rune::Cursor::Default)
         .on_link(|s: &mut H, _: &str, tx: &mut Tx| open_connect_from_settings(s, None, tx));
+    // Pi Rune: replace upstream's hard-coded Popular providers (which featured OpenCode Zen/Go)
+    // with a link to Pi packages, plus the Connect dialog trigger for built-in providers.
     let body = col()
         .key("settings-providers")
         .w_full()
@@ -283,9 +255,9 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                 .w_full()
                 .child(section(
                     p,
-                    "popular-providers-section",
-                    Some(t!("settings.providers.section.popular")),
-                    catalog(p, "popular-providers", popular.iter().map(|(id, name)| popular_row::<H>(p, id, name)).collect()),
+                    "more-providers-section",
+                    Some("Get more providers"),
+                    catalog(p, "more-providers", vec![pi_packages_row::<H>(p)]),
                 ))
                 .child(more),
         );
@@ -483,34 +455,27 @@ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &Pro
         .child(trailing)
 }
 
-fn popular_row<H: SettingsHost + 'static>(p: &Pal, id: &str, name: &str) -> El {
-    let mut main = row().gap(8.0).center_y().child(text(name.to_owned()).font(NAME).color(p.text));
-    if id == "opencode" || id == "opencode-go" {
-        main = main.child(badge(p, t!("dialog.provider.tag.recommended")));
-    }
-    let copy = col().grow(1.0).shrink().min_w(0.0).gap(6.0).child(main).children(note(id).map(|n| text(n).font(BODY).color(p.muted).wrap()));
-    let open = id.to_owned();
+// Pi Rune: row under Settings › Providers pointing users to Pi packages for extension providers.
+fn pi_packages_row<H: SettingsHost + 'static>(p: &Pal) -> El {
+    let copy = col()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .gap(4.0)
+        .child(text("Pi packages").font(NAME).color(p.text))
+        .child(text("Install Pi packages that add model providers, extensions, and skills.").font(BODY).color(p.muted).wrap());
     row()
-        .key(format!("settings-popular-{id}"))
+        .key("settings-providers-pi-packages")
         .w_full()
         .py(16.0)
         .gap(16.0)
         .center_y()
+        .child(row().grow(1.0).shrink().min_w(0.0).gap(10.0).center_y().child(icon(&ic::CUBE, 16.0).color(p.icon_muted)).child(copy))
         .child(
-            row()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .gap(8.0)
-                .child(widgets::provider_mark(id, if id == "opencode" { if p.dark { Color::WHITE } else { Color::BLACK } } else { p.icon }))
-                .child(copy),
-        )
-        .child(
-            button(t!("common.connect"), ButtonVariant::Neutral)
-                .icon(&ic::PLUS)
-                .on_press_tx(move |s: &mut H, tx: &mut Tx| open_connect_from_settings(s, Some(&open), tx))
+            button("Open Pi packages", ButtonVariant::Neutral)
+                .on_press_tx(|s: &mut H, tx: &mut Tx| open_pi_packages(s, tx))
                 .build(kit(p))
-                .key(format!("settings-connect-{id}")),
+                .key("settings-providers-open-packages"),
         )
 }
 
