@@ -65,7 +65,7 @@ Sent on the `message_end` that Pi emits for each custom message it adds to the s
 
 ## Example plugin
 
-`../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot.
+`../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot. On each `server.connected` it forgets every widget, so the replay that follows rebuilds exactly the bridge's state, without a widget cleared while Rune was disconnected.
 
 ## Not forwarded here
 

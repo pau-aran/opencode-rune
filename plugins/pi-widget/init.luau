@@ -32,6 +32,13 @@ return plugin.defineWindow(function(ctx)
         changed:Fire()
     end)
 
+    -- Each new connection replays every widget still set (`bridge/docs/extensions.md`), so drop
+    -- what an earlier connection left: a widget cleared meanwhile is not in the replay.
+    Server:OnEvent("server.connected"):Connect(function()
+        table.clear(widgets)
+        changed:Fire()
+    end)
+
     ctx:AddSlot({
         id = "widgets",
         at = "window.bottom",
