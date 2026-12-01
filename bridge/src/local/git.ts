@@ -80,10 +80,11 @@ export async function gitWorktreeDirs(dir: string): Promise<string[]> {
   const result = await runGit(dir, ["worktree", "list", "--porcelain"]);
   if (!result.ok) return [];
   const dirs: string[] = [];
-  for (const line of result.stdout.split(/\r?\n/)) {
-    if (!line.startsWith("worktree ")) continue;
-    const raw = line.slice("worktree ".length).trim();
-    if (raw) dirs.push(await resolveRealDirectory(raw));
+  // A bare repository (the `.bare` worktree layout) is listed first but has no working folder.
+  for (const block of result.stdout.split(/\r?\n\r?\n/)) {
+    const lines = block.split(/\r?\n/);
+    const raw = lines.find(line => line.startsWith("worktree "))?.slice("worktree ".length).trim();
+    if (raw && !lines.includes("bare")) dirs.push(await resolveRealDirectory(raw));
   }
   return dirs;
 }
