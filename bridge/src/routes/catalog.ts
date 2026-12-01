@@ -11,6 +11,7 @@ import {
 } from "../pi/index";
 import { isThinkingLevel, type ModelRef, type PiThinkingLevel } from "../catalog/map";
 import { CatalogStore } from "../catalog/store";
+import { createIntegrationRoutes } from "./integration";
 
 type Schemas = components["schemas"];
 
@@ -28,7 +29,7 @@ export type CatalogRouteOptions = {
 };
 
 export type CatalogRoute = {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "DELETE";
   pattern: URLPattern;
   handle: (request: Request) => Response | Promise<Response>;
 };
@@ -64,6 +65,7 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
   }
 
   return [
+    ...createIntegrationRoutes(catalog, options.events),
     readRoute("/api/provider", (directory, s) => ({ location: { directory }, data: s.providers })),
     readRoute("/api/model", (directory, s) => ({ location: { directory }, data: s.models })),
     readRoute("/api/model/default", (directory, s) => ({ location: { directory }, data: s.defaultModel })),

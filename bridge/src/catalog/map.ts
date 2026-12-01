@@ -1,5 +1,6 @@
 import type { RpcResponse, RpcSessionState } from "@earendil-works/pi-coding-agent";
 import type { components } from "../opencode-api";
+import { mapPiIntegration, type PiIntegration, type PiProvider } from "./pi-provider-catalog";
 
 type Schemas = components["schemas"];
 
@@ -17,12 +18,14 @@ export type SkillInfo = Schemas["Skill.Info"];
 export type PiCatalogRaw = {
   state: Pick<RpcSessionState, "model" | "thinkingLevel">;
   models: readonly PiModel[];
+  providers?: readonly PiProvider[];
   thinkingLevels?: readonly PiThinkingLevel[];
   commands: readonly PiSlashCommand[];
 };
 
 export type CatalogSnapshot = {
   providers: ProviderInfo[];
+  integrations: PiIntegration[];
   models: ModelInfo[];
   defaultModel: ModelInfo | null;
   agent: AgentInfo;
@@ -123,21 +126,20 @@ export function mapPiModel(model: PiModel, liveLevels?: readonly PiThinkingLevel
   };
 }
 
-/** Derive OpenCode `Provider.Info` entries in first-seen order from Pi's available models. */
-export function mapPiProviders(models: readonly PiModel[]): ProviderInfo[] {
-  const seen = new Set<string>();
-  const providers: ProviderInfo[] = [];
-  for (const model of models) {
-    if (seen.has(model.provider)) continue;
-    seen.add(model.provider);
-    providers.push({
-      id: model.provider,
-      name: PROVIDER_NAMES[model.provider] ?? model.provider,
-      activation: "enabled",
-      package: "pi",
-    });
+/** Map connected providers only: Rune treats every `/api/provider` row as connected. */
+export function mapPiProviders(models: readonly PiModel[], integrations: readonly PiIntegration[]): ProviderInfo[] {
+  const connected = new Set(models.map(model => model.provider));
+  const names = new Map(integrations.map(integration => [integration.id, integration.name]));
+  for (const integration of integrations) {
+    if (integration.connections.length) connected.add(integration.id);
   }
-  return providers;
+  return [...connected].map(id => ({
+    id,
+    name: names.get(id) ?? PROVIDER_NAMES[id] ?? id,
+    ...(names.has(id) ? { integrationID: id } : {}),
+    activation: "enabled",
+    package: "pi",
+  }));
 }
 
 /** Build the single `pi` agent entry, carrying Pi's active model and thinking level when available. */
@@ -207,8 +209,10 @@ export function buildCatalogSnapshot(raw: PiCatalogRaw): CatalogSnapshot {
       ?? mapPiModel(active, raw.thinkingLevels);
   }
 
+  const integrations = (raw.providers ?? []).map(mapPiIntegration);
   return {
-    providers: mapPiProviders(raw.models),
+    providers: mapPiProviders(raw.models, integrations),
+    integrations,
     models,
     defaultModel,
     agent: mapPiAgent(defaultModel, raw.state.thinkingLevel),
