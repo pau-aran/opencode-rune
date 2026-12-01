@@ -162,3 +162,7 @@ The gates in the two `mod.rs` files can also be offered upstream as plain option
 3. **Decide the browser.** Either keep it as a local browser, or drop it the same way. Dropping it is the only item that would move build time noticeably (≈50 s of unit time, ≈58k Rust lines + 10k Luau), but it has the most churn and call sites, so the stub would need regular fixes.
 4. **Leave the rest.** That covers the partly used features (`history`, `inbox`, `subagents`, `connect`, `workspace-tools`, `timeline-extras`): hiding their dead parts means edits inside high-churn upstream files. Where Pi can support the feature, serve it from the bridge instead (fork and rewind from Pi's session tree). The updater is already inert, and it holds the build identity.
 5. **Never delete** `apps/web`, `apps/browser-engine`, `apps/office-engine`, `crates/office-preview` or the Windows packaging. Our build doesn't compile them, so they cost nothing.
+
+## Decision (2026-12-01)
+
+The user keeps the browser pane: it may be useful later (for example if the bridge serves the `experimental.browser/*` RPCs so Pi can drive it). Recommendations 1 and 2 are approved.
