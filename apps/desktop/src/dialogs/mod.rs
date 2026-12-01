@@ -1,4 +1,8 @@
 pub mod connect;
+#[cfg(feature = "mcp")]
+pub mod mcp;
+#[cfg(not(feature = "mcp"))]
+#[path = "../pruned/mcp.rs"]
 pub mod mcp;
 pub mod model_picker;
 pub mod model_prefs;

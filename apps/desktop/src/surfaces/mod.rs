@@ -1,6 +1,14 @@
+#[cfg(feature = "automations")]
+pub mod automations;
+#[cfg(not(feature = "automations"))]
+#[path = "../pruned/automations.rs"]
 pub mod automations;
 pub mod browser;
 pub mod code_view;
+#[cfg(feature = "egg")]
+pub mod egg;
+#[cfg(not(feature = "egg"))]
+#[path = "../pruned/egg.rs"]
 pub mod egg;
 pub mod files;
 pub mod glitch;

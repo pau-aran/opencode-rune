@@ -17,10 +17,15 @@ path = "src/main.rs"
 test = false
 
 [features]
-default = ["knobs", "office", "stories"]
+default = ["knobs", "office", "stories", "automations", "egg", "mcp"]
 # Word, Excel and PowerPoint previews (`office`): lazy-downloaded standalone `opencode-office-engine`
 # sidecar and WGPU bitmap compositor. A build without it shows Office files as binary.
 office = ["dep:opencode-feature-office"]
+# Pi Rune drops these (`bridge/docs/prune.md`): the Automations screen, the new-session Easter egg
+# and the MCPs dialog. Off, each is a stub in `src/pruned/`.
+automations = []
+egg = ["dep:opencode-feature-egg"]
+mcp = ["dep:opencode-feature-mcp"]
 # Standalone storybook modules under `stories/{composer,shell,timeline}/`.
 stories = []
 # The embedded browser's engine. Enabled on macOS, Windows and Linux below.
@@ -45,12 +50,12 @@ opencode-code-view = { path = "../../crates/opencode-code-view" }
 opencode-feature-annotations = { path = "../../features/annotations" }
 opencode-feature-composer-input = { path = "../../features/composer-input" }
 opencode-feature-connect = { path = "../../features/connect" }
-opencode-feature-egg = { path = "../../features/egg" }
+opencode-feature-egg = { path = "../../features/egg", optional = true }
 opencode-feature-files = { path = "../../features/files" }
 opencode-feature-find = { path = "../../features/find" }
 opencode-feature-history = { path = "../../features/history" }
 opencode-feature-inbox = { path = "../../features/inbox" }
-opencode-feature-mcp = { path = "../../features/mcp" }
+opencode-feature-mcp = { path = "../../features/mcp", optional = true }
 opencode-feature-mentions = { path = "../../features/mentions" }
 opencode-feature-narrow = { path = "../../features/narrow" }
 opencode-feature-office = { path = "../../features/office", optional = true }

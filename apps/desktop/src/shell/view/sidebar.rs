@@ -329,17 +329,17 @@ fn actions(s: &App, p: &Pal, home: bool, new: impl Fn() -> El) -> Vec<El> {
     if s.settings.navigation_prototype() {
         out.push(new());
         out.push(home_row());
-        out.push(automations());
+        out.extend(cfg!(feature = "automations").then(automations));
         out.push(settings());
     } else if s.project_navigation() {
         out.push(new());
         out.push(search());
-        out.push(automations());
+        out.extend(cfg!(feature = "automations").then(automations));
         out.push(settings());
     } else {
         out.push(home_row());
         out.push(search());
-        out.push(automations());
+        out.extend(cfg!(feature = "automations").then(automations));
         out.push(new());
     }
     out
