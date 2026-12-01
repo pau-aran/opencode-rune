@@ -38,18 +38,19 @@ if [[ -z $scheme ]]; then
   esac
 fi
 scheme=${scheme,,}
-install -Dm755 "$bin" "$root/usr/bin/opencode-rune"
+# Pi Rune: the command is pi-rune (cargo builds opencode-desktop).
+install -Dm755 "$bin" "$root/usr/bin/pi-rune"
 # Strip opencode-rune, removing ~45 MB of .symtab/.strtab while keeping .eh_frame for panic
 # unwinding. RPM disables __strip globally so bundled opencode-cli's EOF Bun payload stays intact.
 if [ "${OPENCODE_RUNE_KEEP_SYMBOLS:-0}" != "1" ]; then
   if command -v strip >/dev/null 2>&1; then
-    strip --strip-unneeded "$root/usr/bin/opencode-rune"
-    "$root/usr/bin/opencode-rune" --unwind-check >/dev/null
+    strip --strip-unneeded "$root/usr/bin/pi-rune"
+    "$root/usr/bin/pi-rune" --unwind-check >/dev/null
   else
     echo "package-linux: strip not found; shipping unstripped opencode-rune" >&2
   fi
 fi
-office_out=$("$root/usr/bin/opencode-rune" --office-check 2>&1) || {
+office_out=$("$root/usr/bin/pi-rune" --office-check 2>&1) || {
   echo "package-linux: staged --office-check failed: $office_out" >&2
   exit 1
 }
@@ -94,7 +95,7 @@ cat > "$root/usr/$desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Pi Rune
-Exec=opencode-rune %u
+Exec=pi-rune %u
 Icon=opencode-rune
 StartupWMClass=dev.pauaran.pi-rune
 Categories=Development;
@@ -171,7 +172,7 @@ fetch_appimage_runtime "$work/runtime"
 echo "$runtime_sha  $work/runtime" | sha256sum --check --status
 mkdir "$work/AppDir"
 cp -al "$root/usr" "$work/AppDir/"
-ln -s usr/bin/opencode-rune "$work/AppDir/AppRun"
+ln -s usr/bin/pi-rune "$work/AppDir/AppRun"
 ln -s "usr/$icon" "$work/AppDir/opencode-rune.png"
 ln -s "usr/$icon" "$work/AppDir/.DirIcon"
 ln -s "usr/$desktop" "$work/AppDir/dev.pauaran.pi-rune.desktop"
@@ -202,7 +203,7 @@ mkdir -p "%{buildroot}"
 cp -a "$root/usr" "%{buildroot}/"
 
 %files
-/usr/bin/opencode-rune
+/usr/bin/pi-rune
 $icon_rpm_files
 /usr/$desktop
 /usr/$doc/LICENSE
@@ -252,7 +253,7 @@ EOF
 rpmbuild -bb --define "_topdir $work/rpm" --define 'debug_package %{nil}' --define '__strip /bin/true' --define '_binary_payload w19T0.zstdio' "$work/app.spec"
 cp "$work/rpm/RPMS/$machine/"*.rpm "$stem.rpm"
 [[ $(rpm -qp --qf '%{PAYLOADCOMPRESSOR}' "$stem.rpm") == zstd ]]
-rpm -qp --list "$stem.rpm" | grep -Fx /usr/bin/opencode-rune
+rpm -qp --list "$stem.rpm" | grep -Fx /usr/bin/pi-rune
 for size in 16 22 24 32 48 64 128 256 512; do
   rpm -qp --list "$stem.rpm" | grep -Fx "/usr/$icon_dir/${size}x${size}/apps/opencode-rune.png"
 done
@@ -316,11 +317,11 @@ EOF
 chmod 0755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
 dpkg-deb -Zzstd -z19 --root-owner-group --build "$root" "$stem.deb"
 dpkg-deb --extract "$stem.deb" "$work/installed"
-[[ $("$work/installed/usr/bin/opencode-rune" --version) == "$expected" ]]
+[[ $("$work/installed/usr/bin/pi-rune" --version) == "$expected" ]]
 # The installed desktop file takes a link, matches the window's app_id/WM_CLASS, and ships hicolor icons.
-grep -Fxq "Exec=opencode-rune %u" "$work/installed/usr/$desktop"
+grep -Fxq "Exec=pi-rune %u" "$work/installed/usr/$desktop"
 grep -Fxq "Icon=opencode-rune" "$work/installed/usr/$desktop"
-grep -Fxq "StartupWMClass=opencode-rune" "$work/installed/usr/$desktop"
+grep -Fxq "StartupWMClass=dev.pauaran.pi-rune" "$work/installed/usr/$desktop"
 grep -Fxq "MimeType=x-scheme-handler/$scheme;" "$work/installed/usr/$desktop"
 for size in 16 22 24 32 48 64 128 256 512; do
   [[ -f "$work/installed/usr/$icon_dir/${size}x${size}/apps/opencode-rune.png" ]]
