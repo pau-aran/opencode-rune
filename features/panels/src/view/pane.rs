@@ -3,7 +3,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use rune::{Color, El, col, el, text};
+use rune::{El, col, text};
 use opencode_ui::palette::Pal;
 
 use crate::host::PanelsHost;
@@ -210,18 +210,8 @@ fn render_selected_panel(
 /// A pane that shows nothing (`side-region.tsx`'s empty state): OpenCode's mark, 56 wide at 10%,
 /// over "Select a file to open" in `text-weak`, raised a little off centre.
 fn empty_pane_view(p: &Pal) -> El {
-    // `Mark` on its 16 by 20 grid at 3.5x: the O in `icon-strong-base`, its shadow in `icon-weak-base`.
-    let u = 3.5;
-    let bar = |x: f32, y: f32, w: f32, h: f32, c: Color| el().absolute(x * u, y * u).size(w * u, h * u).fill(c);
-    let mark = el()
-        .key("side-empty-mark")
-        .size(16.0 * u, 20.0 * u)
-        .opacity(0.1)
-        .child(bar(4.0, 8.0, 8.0, 8.0, p.v1_icon_weak))
-        .child(bar(0.0, 0.0, 16.0, 4.0, p.v1_icon_strong))
-        .child(bar(0.0, 16.0, 16.0, 4.0, p.v1_icon_strong))
-        .child(bar(0.0, 4.0, 4.0, 12.0, p.v1_icon_strong))
-        .child(bar(12.0, 4.0, 4.0, 12.0, p.v1_icon_strong));
+    // Pi Rune: the pi mark in `icon-strong-base` in place of OpenCode's `Mark`.
+    let mark = opencode_ui::pi_mark::pi_mark(56.0, [p.v1_icon_strong; 3]).key("side-empty-mark").opacity(0.1);
     col()
         .key("side-empty")
         .w_full()

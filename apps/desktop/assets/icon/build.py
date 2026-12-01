@@ -6,7 +6,7 @@ asks for, BMP below 256 px and PNG at 256: magick art-512.png -define icon:auto-
 
 linux/<size>.png (Linux hicolor icon theme sizes below 512; 512x512 uses art-512.png directly) is the full-bleed art
 downscaled with Lanczos."""
-import os, subprocess, tempfile
+import os, shutil, subprocess, tempfile
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
@@ -36,7 +36,10 @@ with tempfile.TemporaryDirectory() as t:
     os.mkdir(d)
     for name, s in slots.items():
         render(s).save(os.path.join(d, f"icon_{name}.png"))
-    subprocess.run(["iconutil", "-c", "icns", d, "-o", os.path.join(HERE, "..", "icon.icns")], check=True)
+    if shutil.which("iconutil"):
+        subprocess.run(["iconutil", "-c", "icns", d, "-o", os.path.join(HERE, "..", "icon.icns")], check=True)
+    else:  # Pi Rune: without iconutil (Linux, Windows) Pillow writes the .icns.
+        render(1024).save(os.path.join(HERE, "..", "icon.icns"), append_images=[render(s) for s in (512, 256, 128, 64, 32, 16)])
 render(1024).save(os.path.join(HERE, "icon-1024.png"))
 linux_dir = os.path.join(HERE, "linux")
 os.makedirs(linux_dir, exist_ok=True)
