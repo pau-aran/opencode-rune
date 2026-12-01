@@ -5,6 +5,11 @@ import { join } from "node:path";
 import { PiProcessError, PiRpc, PiRpcCommandError } from "./rpc";
 import type { RpcExtensionUIRequest } from "@earendil-works/pi-coding-agent";
 
+// Capture rejections directly; Bun 1.4.5 on Windows can hang `expect(p).rejects` on pending child-process pipe promises.
+function captureRejection(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(() => undefined, (error: unknown) => error);
+}
+
 test("real Pi correlates out-of-order responses and exchanges extension UI records using LF framing", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "pi-rune-rpc-"));
   const extension = join(cwd, "dialog.ts");
@@ -35,11 +40,8 @@ test("real Pi correlates out-of-order responses and exchanges extension UI recor
     await client.sendExtensionUIResponse({ type: "extension_ui_response", id, value: "Résumé\u2028日本語" });
     expect((await prompt).data.disposition).toBe("handled");
     expect((await client.request({ type: "get_state" })).data.sessionName).toBe("Résumé\u2028日本語");
-    // Capture the rejection directly; Bun 1.4.5 on Windows can hang `expect(p).rejects` on a pending child-process pipe promise.
-    const missingModelError = await client
-      .request({ type: "set_model", provider: "missing", modelId: "missing" })
-      .then(() => undefined, (error: unknown) => error);
-    expect(missingModelError).toBeInstanceOf(PiRpcCommandError);
+    expect(await captureRejection(client.request({ type: "set_model", provider: "missing", modelId: "missing" })))
+      .toBeInstanceOf(PiRpcCommandError);
     expect(await client.close()).toBeUndefined();
     expect(await readFile(join(cwd, "shutdown.txt"), "utf8")).toBe("disposed");
   } finally {
@@ -52,7 +54,7 @@ test("real Pi startup failure includes the CLI's stderr", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "pi-rune-rpc-"));
   const client = PiRpc.spawn({ cwd, args: ["--offline", "--agent-dir", join(cwd, "agent"), "--session-dir", cwd, "--session-id", "invalid/id"] });
   try {
-    await expect(client.ready).rejects.toBeInstanceOf(PiProcessError);
+    expect(await captureRejection(client.ready)).toBeInstanceOf(PiProcessError);
     expect(await client.exited).toMatchObject({ phase: "startup", code: 1, stderr: expect.stringContaining("Session id must") });
   } finally {
     await client.close();
@@ -72,10 +74,11 @@ test("unexpected exit of real Pi rejects outstanding requests with captured stde
   try {
     await client.ready;
     const pending = client.request({ type: "prompt", message: "/exit-now" });
-    await expect(pending).rejects.toBeInstanceOf(PiProcessError);
+    const rejection = await captureRejection(pending);
+    expect(rejection).toBeInstanceOf(PiProcessError);
     const exit = await client.exited;
     expect(exit).toMatchObject({ phase: "exit", code: 17, stderr: expect.stringContaining("unexpected exit test") });
-    await expect(pending).rejects.toBe(exit);
+    expect(rejection).toBe(exit);
   } finally {
     await client.close();
     await rm(cwd, { recursive: true, force: true });
