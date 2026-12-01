@@ -77,5 +77,7 @@ impl Feature<App> for EggFeature {
         // Its palette slot stays in `commands/order.rs`, unused here.
         let _ = crate::commands::order::EGG_PLAY;
         builder.register_slot(&EGG);
+        // Kept, empty: `appearance.poll` runs after it (`kernel.rs`).
+        builder.schedule(crate::tick::stage::INGEST_LOCAL, "egg.poll", |_, _, _| false);
     }
 }
