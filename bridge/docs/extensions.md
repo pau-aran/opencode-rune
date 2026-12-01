@@ -1,6 +1,6 @@
 # The `pi.*` event contract
 
-A Pi extension and a Rune Luau plugin form a pair: the extension writes through Pi's extension API, the bridge forwards what it wrote on `/api/event`, and the plugin draws it. The bridge passes the extension's data through unchanged and keeps no state. Code: `src/translate/extension-events.ts`; example plugin: `../plugins/pi-widget/`.
+A Pi extension and a Rune Luau plugin form a pair: the extension writes through Pi's extension API, the bridge forwards what it wrote on `/api/event`, and the plugin draws it. The bridge passes the extension's data through unchanged and keeps only the latest widgets and title per session, to replay them (below). Code: `src/translate/extension-events.ts`; example plugin: `../plugins/pi-widget/`.
 
 ## Frame
 
@@ -10,9 +10,22 @@ A Pi extension and a Rune Luau plugin form a pair: the extension writes through 
 data: {"id":"evt_…","created":1796104405017,"type":"pi.widget","data":{…}}
 ```
 
-- Events are live only. The bridge does not store or replay them, so a client that connects later misses earlier ones, and Pi does not repeat them when Rune reopens a session.
 - `sessionID` is the OpenCode session ID Rune uses (`ses_…`), not the raw Pi ID.
 - A plugin receives them with `Server:OnEvent("pi.")` (or a full type such as `"pi.widget"`); `event.data` is the object below. Luau reads JSON `null` as `nil`.
+
+## Replay
+
+Each new `GET /api/event` connection receives, right after `server.connected`, the current extension state in the same frames as the live events, with fresh `id` and `created`: for each session, one `pi.widget` per widget that is set (never a clear), then its latest `pi.title`. A client that connects late, reconnects or restarts thus draws what a connected client draws.
+
+- **Widgets** are kept by session and key, and removed when the extension clears them (`lines: null`).
+- **Titles** are kept per session; Pi has no clear for them.
+- **`pi.message` is not replayed.** It is a log, not state: each message is a one-time event with no "current" value, keeping all of them would grow without bound, and replaying would repeat one-time reactions on every reconnect. Pi keeps custom messages in the session file, which is where history belongs.
+
+Lifetime:
+
+- In RPC mode Pi keeps no widget state: `setWidget` and `setTitle` are written to stdout and forgotten. When a Pi process ends (idle eviction, crash, extension shutdown) and the session's next process starts, Pi reloads its extensions and fires `session_start`, where an extension sets its widgets again; Pi's TUI likewise resets all extension UI when it rebinds a session (`resetExtensionUI`).
+- So the bridge keeps a session's state while its process is gone: Rune still shows the widget of an evicted session after a reconnect. The first event from the session's next Pi process replaces the state: the bridge sends a clear for each old widget, then forwards what the new process sets.
+- Deleting the session drops its state. Nothing else ends a session for good; the state is in memory and ends with the bridge.
 
 ## Events
 
@@ -52,7 +65,7 @@ Sent on the `message_end` that Pi emits for each custom message it adds to the s
 
 ## Example plugin
 
-`../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot.
+`../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot. On each `server.connected` it forgets every widget, so the replay that follows rebuilds exactly the bridge's state, without a widget cleared while Rune was disconnected.
 
 ## Not forwarded here
 
