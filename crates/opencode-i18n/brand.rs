@@ -36,12 +36,14 @@ const RULES: &[(&str, &str, &str)] = &[
     ("server.row.incompatible", "OpenCode", "OpenCode"),
     ("session.error.incompatible.", "OpenCode", "OpenCode"),
     ("settings.about.trademark", "OpenCode", "OpenCode"),
-    // Built-in plugins that run, pair with or reach real OpenCode servers.
-    ("plugin.pairing.", "OpenCode", "OpenCode"),
+    // About's link to the website, which `about.rs` points at Pi Rune's repository.
+    ("settings.about.website", "www.opencode.ai", "github.com/pau-aran/pi-rune"),
+    // Built-in plugins that run or reach real OpenCode servers.
     ("plugin.ssh.", "OpenCode", "OpenCode"),
     ("plugin.wsl.", "OpenCode", "OpenCode"),
-    ("settings.about.website", "www.opencode.ai", "github.com/pau-aran/pi-rune"),
     // The agent and its server.
+    ("plugin.pairing.", "OpenCode app", "OpenCode app"),
+    ("plugin.pairing.", "OpenCode server", "Pi server"),
     ("dialog.mcp.signIn.", "OpenCode", "Pi"),
     ("dialog.provider.description", "OpenCode", "Pi"),
     ("error.chain.mcpFailed", "OpenCode", "Pi"),
