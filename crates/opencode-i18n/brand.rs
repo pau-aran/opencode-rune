@@ -38,6 +38,11 @@ const RULES: &[(&str, &str, &str)] = &[
     ("server.row.incompatible", "OpenCode", "OpenCode"),
     ("session.error.incompatible.", "OpenCode", "OpenCode"),
     ("settings.about.trademark", "OpenCode", "OpenCode"),
+    // Built-in plugins that run, pair with or reach real OpenCode servers.
+    ("plugin.pairing.", "OpenCode", "OpenCode"),
+    ("plugin.ssh.", "OpenCode", "OpenCode"),
+    ("plugin.wsl.", "OpenCode", "OpenCode"),
+    ("settings.about.website", "www.opencode.ai", "github.com/pau-aran/pi-rune"),
     // The agent and its server.
     ("dialog.mcp.signIn.", "OpenCode", "Pi"),
     ("dialog.provider.description", "OpenCode", "Pi"),
@@ -90,7 +95,7 @@ pub fn rename(src: &Path, out: &Path) -> io::Result<PathBuf> {
     Ok(dst)
 }
 
-fn rename_message(key: &str, text: &str) -> String {
+pub fn rename_message(key: &str, text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
