@@ -130,7 +130,8 @@ function updateBlock(step: Step, data: StepAddress, update: StreamUpdate, events
       break;
     }
     case "toolcall_start":
-      startTool(step, data, update.id, update.toolName, events);
+      step.tools.add(update.id);
+      startTool(data, update.id, update.toolName, events);
       step.blocks.set(index, { type: "tool", id: update.id, text: "" });
       break;
     case "text_delta": case "thinking_delta": case "toolcall_delta":
@@ -142,6 +143,7 @@ function updateBlock(step: Step, data: StepAddress, update: StreamUpdate, events
       break;
     case "toolcall_end":
       callTool(step, data, update.toolCall, block?.text, events);
+      step.tools.add(update.toolCall.id);
       step.blocks.delete(index);
       break;
   }
@@ -165,14 +167,13 @@ function closeStream(step: Step, run: { sessionID: string }, events: TranslatedS
   }
 }
 
-function startTool(step: Step, data: StepAddress, id: string, name: string, events: TranslatedSessionEvent[]) {
-  step.tools.add(id);
+function startTool(data: StepAddress, id: string, name: string, events: TranslatedSessionEvent[]) {
   events.push({ type: "session.tool.input.started", data: { ...data, id, name } });
 }
 
 function callTool(step: Step, data: StepAddress, call: Pick<ToolCall, "id" | "name" | "arguments">, text: string | undefined, events: TranslatedSessionEvent[]) {
   const { id, name, arguments: input } = call;
-  if (!step.tools.has(id)) startTool(step, data, id, name, events);
+  if (!step.tools.has(id)) startTool(data, id, name, events);
   events.push({ type: "session.tool.input.ended", data: { ...data, id, text: text || JSON.stringify(input) } });
   events.push({ type: "session.tool.called", data: { ...data, id, input, executed: true } });
 }
