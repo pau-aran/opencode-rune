@@ -242,36 +242,34 @@ describe("catalog routes", () => {
 
   test("switches model and thinking level on a real pooled Pi session", async () => {
     const sessionDir = await mkdtemp(join(tmpdir(), "pi-rune-catalog-test-"));
-    const pool = new PiProcessPool({ sessionDir });
+    const env = { ...process.env, PI_CODING_AGENT_DIR: sessionDir, ANTHROPIC_API_KEY: "fixture-key" };
+    const rpcOptions = { env, args: ["--offline"] };
+    const pool = new PiProcessPool({ sessionDir, ...rpcOptions });
     const events = new EventBus();
-    const catalog = new CatalogStore();
+    const catalog = new CatalogStore({ rpc: rpcOptions });
     try {
-      const snapshot = await catalog.get(process.cwd());
-      const target = snapshot.models.find((m) => m.variants.length >= 2) ?? snapshot.models[0];
-      expect(target).toBeDefined();
-      const chosenVariant = target!.variants.at(-1)?.id;
+      const snapshot = await catalog.get(sessionDir);
+      const target = snapshot.models.find(model => model.providerID === "anthropic" && model.variants.length >= 2);
+      const chosenVariant = target?.variants.at(-1)?.id;
+      if (!target || !chosenVariant) throw new Error("Expected a reasoning model from the isolated Anthropic catalog");
 
       const routes = createCatalogRoutes({
         events,
         catalog,
         pool,
-        resolveSessionCwd: () => process.cwd(),
+        resolveSessionCwd: () => sessionDir,
       });
 
       const res = await dispatch(routes, "POST", "/api/session/ses_real_switch/model", {
-        model: {
-          id: target!.id,
-          providerID: target!.providerID,
-          ...(chosenVariant ? { variant: chosenVariant } : {}),
-        },
+        model: { id: target.id, providerID: target.providerID, variant: chosenVariant },
       });
       expect(res.status).toBe(204);
 
-      const rpc = await pool.acquire("ses_real_switch", process.cwd());
+      const rpc = await pool.acquire("ses_real_switch", sessionDir);
       const { data: state } = await rpc.request({ type: "get_state" });
-      expect(state.model?.provider).toBe(target!.providerID);
-      expect(state.model?.id).toBe(target!.id);
-      if (chosenVariant) expect(String(state.thinkingLevel)).toBe(chosenVariant);
+      expect(state.model?.provider).toBe(target.providerID);
+      expect(state.model?.id).toBe(target.id);
+      expect(String(state.thinkingLevel)).toBe(chosenVariant);
     } finally {
       await pool.close();
       await rm(sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
