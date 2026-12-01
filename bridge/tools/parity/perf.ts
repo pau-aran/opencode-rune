@@ -4,7 +4,7 @@
 // 3. Memory per pooled Pi process: per-slot `pi` + extension subtree RSS/PSS via /proc for 1..8 slots (default & bare)
 // 4. SSE latency: Pi stdout event -> SSE frame on /api/event (5 runs x 100 paced events + 1 unpaced burst)
 //
-// Usage: bun tools/parity/perf.ts [--port 4314] [--root /tmp/pi-rune-parity/perf] [--runs 5] [--skip-llm]
+// Usage: bun tools/parity/perf.ts [--port 4314] [--root /tmp/pi-rune-parity/perf] [--runs 5] [--skip-llm] [--only-memory]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { cpus, loadavg, platform, release } from "node:os";
@@ -50,7 +50,7 @@ function tryCommand(cmd: string, args: string[]): string | undefined {
   }
 }
 
-type ProcMem = { pid: number; comm: string; rssKb: number; pssKb: number; privateDirtyKb: number };
+type ProcMem = { pid: number; comm: string; rssKb: number; pssKb: number; swapKb: number; privateDirtyKb: number };
 
 function readProcMem(pid: number): ProcMem | undefined {
   if (platform() !== "linux") return undefined;
@@ -58,7 +58,9 @@ function readProcMem(pid: number): ProcMem | undefined {
     const comm = readFileSync(`/proc/${pid}/comm`, "utf8").trim();
     const status = readFileSync(`/proc/${pid}/status`, "utf8");
     const rssMatch = status.match(/^VmRSS:\s+(\d+)\s+kB/m);
+    const swapMatch = status.match(/^VmSwap:\s+(\d+)\s+kB/m);
     const rssKb = rssMatch ? Number(rssMatch[1]) : 0;
+    const swapKb = swapMatch ? Number(swapMatch[1]) : 0;
     let pssKb = rssKb;
     let privateDirtyKb = 0;
     try {
@@ -70,7 +72,7 @@ function readProcMem(pid: number): ProcMem | undefined {
     } catch {
       // smaps_rollup may be unreadable on some kernels; fall back to VmRSS.
     }
-    return { pid, comm, rssKb, pssKb, privateDirtyKb };
+    return { pid, comm, rssKb, pssKb, swapKb, privateDirtyKb };
   } catch {
     return undefined;
   }
@@ -118,7 +120,15 @@ function descendantPids(rootPid: number): number[] {
   return out;
 }
 
-type SlotMem = { piPid: number; piRssMb: number; piPssMb: number; subtreeProcessCount: number; subtreeRssMb: number; subtreePssMb: number };
+type SlotMem = {
+  piPid: number;
+  piRssMb: number;
+  piPssMb: number;
+  subtreeProcessCount: number;
+  subtreeRssMb: number;
+  subtreePssMb: number;
+  subtreeSwapMb: number;
+};
 
 function readSlotMemories(rootPid: number): SlotMem[] {
   const slots: SlotMem[] = [];
@@ -135,6 +145,7 @@ function readSlotMemories(rootPid: number): SlotMem[] {
       subtreeProcessCount: all.length,
       subtreeRssMb: round2(all.reduce((s, m) => s + m.rssKb, 0) / 1024),
       subtreePssMb: round2(all.reduce((s, m) => s + m.pssKb, 0) / 1024),
+      subtreeSwapMb: round2(all.reduce((s, m) => s + m.swapKb, 0) / 1024),
     });
   }
   return slots;
@@ -383,6 +394,8 @@ async function measureTtftInterleaved(workDir: string, sessionDir: string, port:
 async function measurePoolMemoryMode(workDir: string, sessionDir: string, extraArgs: string[]) {
   const baseline = readProcMem(process.pid);
   const pool = new PiProcessPool({ maxProcesses: 8, sessionDir, args: extraArgs });
+  let closing = false;
+  let unexpectedExits = 0;
   const snapshots: Array<{
     poolSize: number;
     bridgeRssMb: number;
@@ -394,15 +407,19 @@ async function measurePoolMemoryMode(workDir: string, sessionDir: string, extraA
     slotSubtreePssMb: ReturnType<typeof stats>;
     totalPoolPssMb: number;
     totalPoolRssMb: number;
+    totalPoolSwapMb: number;
   }> = [];
 
   try {
-    const targets = [1, 2, 4, 8];
+    const targets = [1, 2, 3, 4, 8];
     let current = 0;
     for (const target of targets) {
       while (current < target) {
         current += 1;
-        await pool.acquire(`ses_mem_${extraArgs.length}_${current}_${Date.now()}`, workDir);
+        const rpc = await pool.acquire(`ses_mem_${extraArgs.length}_${current}_${Date.now()}`, workDir);
+        void rpc.exited.then(() => {
+          if (!closing) unexpectedExits += 1;
+        });
       }
       await Bun.sleep(250);
       const bridgeMem = readProcMem(process.pid);
@@ -418,16 +435,21 @@ async function measurePoolMemoryMode(workDir: string, sessionDir: string, extraA
         slotSubtreePssMb: stats(slots.map((x) => x.subtreePssMb)),
         totalPoolPssMb: round2(slots.reduce((s, x) => s + x.subtreePssMb, 0)),
         totalPoolRssMb: round2(slots.reduce((s, x) => s + x.subtreeRssMb, 0)),
+        totalPoolSwapMb: round2(slots.reduce((s, x) => s + x.subtreeSwapMb, 0)),
       });
     }
   } finally {
+    closing = true;
     await pool.close();
     await Bun.sleep(200);
   }
+  const leakedProcessesAfterClose = readSlotMemories(process.pid).reduce((s, x) => s + x.subtreeProcessCount, 0);
 
   return {
     baselineBridgeRssMb: round2((baseline?.rssKb ?? 0) / 1024),
     baselineBridgePssMb: round2((baseline?.pssKb ?? 0) / 1024),
+    unexpectedExits,
+    leakedProcessesAfterClose,
     snapshots,
   };
 }
@@ -537,7 +559,8 @@ async function main() {
   const port = Number(argValue("--port", "4314"));
   const root = argValue("--root", "/tmp/pi-rune-parity/perf");
   const runs = Number(argValue("--runs", "5"));
-  const skipLlm = process.argv.includes("--skip-llm");
+  const onlyMemory = process.argv.includes("--only-memory");
+  const skipLlm = onlyMemory || process.argv.includes("--skip-llm");
 
   rmSync(root, { recursive: true, force: true });
   const workDir = join(root, "repo");
@@ -564,11 +587,15 @@ async function main() {
     piVersion,
   };
 
-  console.error("1/4 Measuring SSE latency (Pi stdout -> /api/event)...");
-  const sseLatency = await measureSseLatency(workDir, sseSessions, port, runs);
+  let sseLatency: Awaited<ReturnType<typeof measureSseLatency>> | undefined;
+  let coldStartup: Awaited<ReturnType<typeof measureColdStartup>> | undefined;
+  if (!onlyMemory) {
+    console.error("1/4 Measuring SSE latency (Pi stdout -> /api/event)...");
+    sseLatency = await measureSseLatency(workDir, sseSessions, port, runs);
 
-  console.error("2/4 Measuring cold Pi startup latency (PATH vs direct vs --no-extensions)...");
-  const coldStartup = await measureColdStartup(workDir, runs, pathPi, directPi);
+    console.error("2/4 Measuring cold Pi startup latency (PATH vs direct vs --no-extensions)...");
+    coldStartup = await measureColdStartup(workDir, runs, pathPi, directPi);
+  }
 
   console.error("3/4 Measuring memory per pooled Pi slot (1..8, bare --no-extensions and default with extensions)...");
   const poolMemoryBare = await measurePoolMemoryMode(workDir, memBareSessions, ["--no-extensions"]);
@@ -582,8 +609,8 @@ async function main() {
 
   const report = {
     env: { ...envInfo, loadAvgAfter: loadavg().map(round2) },
-    sseLatency,
-    coldStartup,
+    ...(sseLatency ? { sseLatency } : {}),
+    ...(coldStartup ? { coldStartup } : {}),
     poolMemory: { bareNoExtensions: poolMemoryBare, defaultWithExtensions: poolMemoryDefault },
     ...(ttft ? { ttft } : {}),
   };
