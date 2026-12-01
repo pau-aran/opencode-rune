@@ -9,6 +9,7 @@ import {
   activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
 } from "./translate/session-history";
+import { piExtensionEvent } from "./translate/extension-events";
 import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
 
 type Schemas = components["schemas"];
@@ -160,6 +161,8 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
   }
 
   function onPiEvent(sessionID: string, event: PiRpcEvent) {
+    const extension = piExtensionEvent(sessionID, event);
+    if (extension) events.publishExtension(extension.type, extension.data);
     const run = runs.get(sessionID);
     if (!run || run.phase.type === "finishing" || event.type === "extension_ui_request") return;
     if (event.type === "thinking_level_changed") catalog.invalidate(run.session.info.location.directory);
