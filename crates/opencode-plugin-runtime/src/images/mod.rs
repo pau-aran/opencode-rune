@@ -222,7 +222,7 @@ impl Images {
         }
         let now = self.next_tick();
         let bytes: Arc<[u8]> = Arc::from(bytes);
-        let entry = self.map.get_mut(&id).expect("checked above");
+        let Some(entry) = self.map.get_mut(&id) else { return false };
         entry.last_used.set(now);
         match &mut entry.load {
             Load::Surface { pixels, size, .. } => {

@@ -195,8 +195,8 @@ impl ProcCancel {
         let mut guard = self.child.lock().unwrap_or_else(|e| e.into_inner());
         if self.cancelled.load(Ordering::Acquire) {
             let mut child = child;
-            let _ = child.kill();
-            let _ = child.wait();
+            child.kill().ok();
+            child.wait().ok();
             return false;
         }
         *guard = Some(child);
@@ -209,8 +209,8 @@ impl ProcCancel {
         loop {
             if self.is_cancelled() {
                 if let Some(mut child) = self.child.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    child.kill().ok();
+                    child.wait().ok();
                 }
                 return false;
             }
@@ -241,8 +241,8 @@ impl ProcCancel {
     pub(super) fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
         if let Some(mut child) = self.child.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            child.kill().ok();
+            child.wait().ok();
         }
         self.complete(false);
     }
@@ -284,7 +284,7 @@ fn spawn_with_stdin(mut cmd: std::process::Command, input: &str, cancel: &ProcCa
         return false;
     }
     if let Some(mut stdin) = stdin {
-        let _ = stdin.write_all(input.as_bytes());
+        stdin.write_all(input.as_bytes()).ok();
     }
     cancel.wait()
 }

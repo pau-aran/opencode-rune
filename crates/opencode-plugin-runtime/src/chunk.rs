@@ -12,8 +12,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use mlua::Lua;
 use mlua::chunk::{Chunk, ChunkMode, Compiler};
 
+type CompiledChunks = BTreeMap<(usize, usize), Arc<[u8]>>;
+
 /// Bytecode by the text's address and length: a `'static` text is the same text for the whole run.
-static COMPILED: Mutex<BTreeMap<(usize, usize), Arc<[u8]>>> = Mutex::new(BTreeMap::new());
+static COMPILED: Mutex<CompiledChunks> = Mutex::new(BTreeMap::new());
 
 /// `lua.load(source)` for a piece of host Luau that never changes: compiled the first time it is
 /// asked for, with the settings Rune compiles a script's modules with (`rune_luau`'s `compiler`),

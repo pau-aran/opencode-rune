@@ -235,6 +235,7 @@ impl Item {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant, reason = "Avoid a heap allocation for each common menu item")]
 pub(super) enum Entry {
     Item(Item),
     Separator,

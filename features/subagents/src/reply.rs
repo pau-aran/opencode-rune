@@ -112,7 +112,7 @@ fn build_status_line(host: &dyn SubagentsHost, p: &Pal, id: &str, back: El) -> O
     let words = |t: String| text(t).font(BAR).color(p.faint).single_line();
     let mut summary = row().key("summary").grow(1.0).shrink().min_w(0.0).gap(6.0).center_y();
     let mut count = 0usize;
-    let mut sep = |s: El, n: &mut usize| -> El {
+    let sep = |s: El, n: &mut usize| -> El {
         let out = if *n > 0 { s.child(words("\u{b7}".into()).key(format!("dot-{n}"))) } else { s };
         *n += 1;
         out

@@ -88,6 +88,7 @@ pub enum Phase {
 /// `back_lit`: Back holds the menu's highlight, focus having moved there, until the pointer
 /// leaves it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[allow(clippy::large_enum_variant, reason = "Keep the one active shell inline in the panel state")]
 pub enum Panel {
     #[default]
     Closed,

@@ -312,10 +312,10 @@ pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usi
     if let Some((v, _)) = observe(app, &p.half.id, &changed) {
         seen.insert(changed, v);
     }
-    if p.half.is_builtin("browser") && index == 0 {
-        if let Some((v, _)) = observe(app, &p.half.id, "Browser.AddressSelectionChanged") {
-            seen.insert("Browser.AddressSelectionChanged".into(), v);
-        }
+    if p.half.is_builtin("browser") && index == 0
+        && let Some((v, _)) = observe(app, &p.half.id, "Browser.AddressSelectionChanged")
+    {
+        seen.insert("Browser.AddressSelectionChanged".into(), v);
     }
 }
 

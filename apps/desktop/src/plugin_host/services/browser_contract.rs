@@ -115,7 +115,7 @@ mod native {
             None => (raw.trim().to_owned(), None),
         };
         let (id, server) = match v {
-            Value::String(s) => split(&s.to_str().ok()?.to_owned()),
+            Value::String(s) => split(&s.to_str().ok()?),
             Value::Table(t) => {
                 let named = t.get::<Option<String>>("server").ok().flatten();
                 match t.get::<Option<String>>("id").ok().flatten().or_else(|| t.get::<Option<String>>("sessionID").ok().flatten()) {

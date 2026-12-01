@@ -461,7 +461,8 @@ impl App {
             .starts
             .starts
             .iter()
-            .filter_map(|(id, s)| matches!(s, Start::Creating { .. }).then(|| id.clone()))
+            .filter(|(_, s)| matches!(s, Start::Creating { .. }))
+            .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
             let effects = self.queue.starts.step(&id, Event::Probe { force: true });
@@ -521,7 +522,7 @@ impl App {
         if self.session(&id).is_none() {
             self.sessions.insert(0, info);
         }
-        let _ = self.write_quiet(Write::Interrupt(id));
+        self.write_quiet(Write::Interrupt(id)).ok();
         true
     }
 

@@ -412,6 +412,7 @@ pub fn run_native() {
             .as_deref(),
     );
     // Where the browser and office engines live follows this app's data root (no I/O until opened).
+    #[cfg(any(target_os = "macos", windows, feature = "office"))]
     if let Some(engine) = dirs::engine() {
         #[cfg(any(target_os = "macos", windows))]
         browser_pane::installer::set_home(engine.clone());

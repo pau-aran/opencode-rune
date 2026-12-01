@@ -16,6 +16,8 @@ use browser_pane::cookies::icons::{AppIcon, application, application_icon};
 #[derive(Clone, Default)]
 struct Landed(Arc<AtomicBool>);
 
+type BrowserSourceListing = (rune::time::Instant, Vec<browser_pane::cookies::BrowserSource>);
+
 impl Landed {
     fn tell(&self, waker: &Option<rune::Waker>) {
         self.0.store(true, Ordering::Release);
@@ -90,7 +92,7 @@ impl AppIcons {
 /// page and the pane's sign-in offer draw again with it.
 #[derive(Default)]
 pub struct ImportSources {
-    listed: Arc<Mutex<Option<(rune::time::Instant, Vec<browser_pane::cookies::BrowserSource>)>>>,
+    listed: Arc<Mutex<Option<BrowserSourceListing>>>,
     listing: Arc<AtomicBool>,
     generation: Arc<AtomicUsize>,
     landed: Landed,

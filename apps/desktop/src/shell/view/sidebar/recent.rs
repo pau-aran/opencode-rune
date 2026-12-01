@@ -250,6 +250,7 @@ pub(crate) fn recent_consolidated(s: &App, p: &Pal) -> El {
     col().key("sidebar-recent").w_full().grow(1.0).shrink().min_h(0.0).child(scroll)
 }
 
+#[allow(clippy::too_many_arguments, reason = "Keep the row identity, visual state, and callbacks explicit at the render site")]
 fn group_header(
     s: &App,
     p: &Pal,

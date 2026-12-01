@@ -435,18 +435,18 @@ fn log_diagnostics(app: &App, records: Vec<PageDiagnostic>) {
     }
     let Some(logs_dir) = crate::dirs::logs() else { return };
     // Append off the UI thread so Export Logs captures crash diagnostics (`ours.md` §1.2).
-    let _ = std::thread::Builder::new().name("browser-page-log".into()).spawn(move || {
+    std::thread::Builder::new().name("browser-page-log".into()).spawn(move || {
         if std::fs::create_dir_all(&logs_dir).is_err() {
             return;
         }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
-            let _ = std::fs::set_permissions(&logs_dir, std::fs::Permissions::from_mode(0o700));
+            std::fs::set_permissions(&logs_dir, std::fs::Permissions::from_mode(0o700)).ok();
         }
         let path = logs_dir.join("browser-page.log");
         if std::fs::metadata(&path).is_ok_and(|m| m.len() >= MAX_DIAG_LOG_BYTES) {
-            let _ = std::fs::remove_file(&path);
+            std::fs::remove_file(&path).ok();
         }
         let mut opts = OpenOptions::new();
         opts.create(true).append(true);
@@ -457,10 +457,10 @@ fn log_diagnostics(app: &App, records: Vec<PageDiagnostic>) {
         }
         if let Ok(mut file) = opts.open(&path) {
             for line in lines {
-                let _ = writeln!(file, "{line}");
+                writeln!(file, "{line}").ok();
             }
         }
-    });
+    }).ok();
 }
 
 impl App {

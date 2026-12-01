@@ -579,6 +579,7 @@ impl Queue {
         self.enqueue(Operation::Reorder { kind: ReorderKind::Exact(ids), rows, moved: Vec::new() }, base_rows, now)
     }
 
+    #[allow(clippy::too_many_arguments, reason = "Keep the inbox transition's event and timeline inputs explicit")]
     fn first(&mut self, id: String, after: Vec<String>, reverted: bool, force: bool, rows: &[Row], base_rows: &[Row], now: f64) -> Effects<Effect> {
         if reverted {
             return Effects::one(Effect::Reverted);

@@ -182,7 +182,7 @@ pub fn sanitize(svg: &str) -> Result<SanitizedIcon, String> {
                     }
                     TagKind::Skip => {}
                     TagKind::Group | TagKind::Shape(_) | TagKind::Anim(_) => {
-                        let _ = write!(body, "</{name}>");
+                        write!(body, "</{name}>").ok();
                     }
                 }
             }
@@ -219,7 +219,7 @@ pub fn sanitize(svg: &str) -> Result<SanitizedIcon, String> {
                             if need_wrap {
                                 body.push_str("<g");
                                 if tx.abs() > 1e-4 || ty.abs() > 1e-4 {
-                                    let _ = write!(body, r#" transform="translate({tx} {ty})""#);
+                                    write!(body, r#" transform="translate({tx} {ty})""#).ok();
                                 }
                                 emit_attrs(&mut body, &root_pres);
                                 body.push('>');
@@ -256,7 +256,7 @@ pub fn sanitize(svg: &str) -> Result<SanitizedIcon, String> {
                             return Err(format!("SVG exceeds shape limit ({MAX_SHAPES})"));
                         }
                         let kept = validate_shape(sk, &attrs)?;
-                        let _ = write!(body, "<{name}");
+                        write!(body, "<{name}").ok();
                         emit_attrs(&mut body, &kept);
                         if self_closing {
                             body.push_str("/>");
@@ -274,7 +274,7 @@ pub fn sanitize(svg: &str) -> Result<SanitizedIcon, String> {
                             return Err(format!("SVG exceeds animation limit ({MAX_ANIMATIONS})"));
                         }
                         let kept = validate_anim(ak, &attrs)?;
-                        let _ = write!(body, "<{name}");
+                        write!(body, "<{name}").ok();
                         emit_attrs(&mut body, &kept);
                         if self_closing {
                             body.push_str("/>");
@@ -323,25 +323,24 @@ fn strip_comments_and_prolog(src: &str) -> Result<String, String> {
     while let Some(i) = rest.find('<') {
         out.push_str(&rest[..i]);
         let after = &rest[i..];
-        if after.starts_with("<!--") {
-            let Some(end) = after[4..].find("-->") else {
+        if let Some(comment) = after.strip_prefix("<!--") {
+            let Some((_, tail)) = comment.split_once("-->") else {
                 return Err("unterminated XML comment".into());
             };
-            rest = &after[4 + end + 3..];
+            rest = tail;
             continue;
         }
         if after.starts_with("<!") {
             return Err("XML DTD or CDATA is not allowed".into());
         }
-        if after.starts_with("<?") {
-            let Some(end) = after[2..].find("?>") else {
+        if let Some(instruction) = after.strip_prefix("<?") {
+            let Some((pi, tail)) = instruction.split_once("?>") else {
                 return Err("unterminated processing instruction".into());
             };
-            let pi = &after[2..2 + end];
             if !pi.starts_with("xml") || !out.trim().is_empty() {
                 return Err("XML processing instruction is not allowed".into());
             }
-            rest = &after[2 + end + 2..];
+            rest = tail;
             continue;
         }
         out.push('<');
@@ -495,6 +494,6 @@ fn decode_entities(raw: &str) -> Result<String, String> {
 
 fn emit_attrs(out: &mut String, attrs: &[(&str, String)]) {
     for (k, v) in attrs {
-        let _ = write!(out, r#" {k}="{v}""#);
+        write!(out, r#" {k}="{v}""#).ok();
     }
 }

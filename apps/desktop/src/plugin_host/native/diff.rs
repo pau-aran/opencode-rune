@@ -142,7 +142,7 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, t: &Table) -> mlua::Result<()> {
             let st = if sid.is_empty() { "ready" } else { status(sr) };
             let src = sr.map_or(ChangeMode::Git, |r| r.mode).name();
             Ok(map([
-                ("sessionId", (!sid.is_empty()).then(|| Data::String(sid.to_owned())).unwrap_or(Data::Nil)),
+                ("sessionId", if !sid.is_empty() { Data::String(sid.to_owned()) } else { Data::Nil }),
                 ("status", Data::String(st.into())),
                 ("source", Data::String(src.into())),
                 ("files", Data::Integer(count as i64)),

@@ -38,8 +38,9 @@ pub const TOOL_CODE: TextStyle = TextStyle::new(13.0, 440.0).mono().lh(20.0).tra
 /// per-frame callers (live tools, notices, event rows) avoid repeated fontique queries.
 fn cached_extents(s: TextStyle) -> (f32, f32) {
     type Key = (rune::Family, u32, bool);
+    type FontExtents = std::collections::HashMap<Key, (f32, f32)>;
     thread_local! {
-        static CACHE: std::cell::RefCell<(u64, std::collections::HashMap<Key, (f32, f32)>)> =
+        static CACHE: std::cell::RefCell<(u64, FontExtents)> =
             std::cell::RefCell::new((0, std::collections::HashMap::new()));
     }
     let epoch = rune::text::font_epoch();

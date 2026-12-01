@@ -677,6 +677,8 @@ fn percent_decode_utf8(raw: &str) -> Result<String, String> {
     String::from_utf8(out).map_err(|_| "data:text/html payload must be valid UTF-8.".to_owned())
 }
 
+type SurfaceEmbedIds = HashMap<(Rc<str>, String), Vec<u64>>;
+
 /// One plugin-owned embed entry.
 pub struct EmbedEntry {
     pub plugin_id: Rc<str>,
@@ -724,7 +726,7 @@ pub struct PluginEmbeds {
     pub message_listeners: RefCell<HashMap<(Rc<str>, u64), usize>>,
     /// Embed `tab_id`s rendered by each plugin surface (`"{plugin}:{surface}" -> tab_ids`),
     /// updated only when the render script executes (not on memo hits).
-    pub surface_embeds: RefCell<HashMap<(Rc<str>, String), Vec<u64>>>,
+    pub surface_embeds: RefCell<SurfaceEmbedIds>,
     /// Embed tab that most recently received a click in this window (for IME without clobbering
     /// `BrowserHost::focused_tab`).
     pub focused_embed_tab: Option<u64>,

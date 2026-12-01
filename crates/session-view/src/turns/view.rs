@@ -523,7 +523,7 @@ fn step_item<S: TimelineHost>(
             col().key(format!("skills-{}", calls[0].id)).w_full().child(crate::tools::cached(s, p, cx, &calls, || crate::tools::skill_group(s, p, cx, &calls)))
         }
         st if st.tool_ref().is_some() => {
-            let t = st.tool_ref().unwrap();
+            let Some(t) = st.tool_ref() else { unreachable!("tool matched above") };
             let c = crate::tools::Call { id: t.id, name: t.name, status: t.status, input: t.input, metadata: t.metadata };
             let after_changes = after_ids.contains(t.id);
             col().key(format!("step-{}", t.id)).w_full().child(crate::tools::view_with(s, p, cx, &c, after_changes))
@@ -556,7 +556,7 @@ fn thoughts_at<S: TimelineHost>(s: &S, p: &Pal, steps: &[Step], live: bool, thin
     let parts: Vec<ThoughtPart> = steps
         .iter()
         .filter_map(|st| match st {
-            Step::Thought { body, secs, .. } => Some(ThoughtPart { body: *body, streaming: live && secs.is_none() }),
+            Step::Thought { body, secs, .. } => Some(ThoughtPart { body, streaming: live && secs.is_none() }),
             _ => None,
         })
         .collect();

@@ -41,6 +41,7 @@ pub(crate) fn tab_strip(s: &App, p: &Pal, key: &str, orientation: TabOrientation
 
 /// [`tab_strip`] over a subset of tab indices (e.g. unpinned top tabs under Consolidated), keeping
 /// `strip_laid_out` tracking intact for tear-out positioning and cross-window drops.
+#[allow(clippy::too_many_arguments, reason = "Keep the tab strip's layout inputs and callbacks explicit")]
 pub(crate) fn tab_strip_filtered(
     s: &App,
     p: &Pal,
