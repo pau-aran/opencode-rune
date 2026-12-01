@@ -114,7 +114,7 @@ describe("ProjectRegistry", () => {
   test("creates, lists, and removes git worktrees and updates project sandboxes", async () => {
     const repo = await makeGitRepo();
     const wtBase = await makeTempDir("pi-rune-wt-base-");
-    const registry = new ProjectRegistry(new EventBus(), wtBase);
+    const registry = new ProjectRegistry(new EventBus(), { worktreeBase: wtBase });
     const { project } = await registry.resolveLocation(repo);
 
     expect(await registry.listWorktrees(project.id)).toEqual([{ directory: repo }]);

@@ -41,8 +41,8 @@ type Json200<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] exte
 const TICKET_SOCKET_PATTERN = new URLPattern({ pathname: "/api/experimental/persistent-pty/:ptyID/connect" });
 
 /** Create the bridge-local workspace services, HTTP routes, and terminal WebSocket handler. */
-export function createWorkspace(events: EventBus) {
-  const projects = new ProjectRegistry(events);
+export function createWorkspace(events: EventBus, stateDirectory?: string) {
+  const projects = new ProjectRegistry(events, { stateDirectory });
   const watcher = new FileWatcher(events);
   const ptys = new PersistentPtyManager(events);
 
@@ -435,6 +435,7 @@ export function createWorkspace(events: EventBus) {
   function close(): void {
     watcher.closeAll();
     ptys.closeAll();
+    projects.close();
   }
 
   return { routes, websocket: ptys.websocket, isTicketSocket, handleTicketSocket, close, resolveLocation: (directory: string) => projects.resolveLocation(directory) };

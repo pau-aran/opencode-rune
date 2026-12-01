@@ -49,6 +49,36 @@ async function json<T = any>(res: Response): Promise<T> {
 }
 
 describe("workspace HTTP and WebSocket endpoints", () => {
+  test("lists previously opened projects on restart before resolving any location", async () => {
+    const stateDirectory = await makeTempDir("pi-rune-project-state-");
+    const directory = await makeTempDir("pi-rune-project-");
+    const options = { hostname: "127.0.0.1", port: 0, version: "test", stateDirectory };
+    const first = startBridgeServer(options);
+    let project;
+    try {
+      const location = await fetch(`${first.url.origin}/api/location?${new URLSearchParams({ "location[directory]": directory })}`);
+      expect(location.status).toBe(200);
+      const { project: { id } } = await json(location);
+      const updated = await fetch(`${first.url.origin}/api/project/${id}`, {
+        method: "PATCH", body: JSON.stringify({ name: "Remember me" }),
+      });
+      expect(updated.status).toBe(200);
+      project = await json(updated);
+      expect(project).toMatchObject({ id, canonical: directory, name: "Remember me" });
+    } finally {
+      await first.close();
+    }
+
+    const restarted = startBridgeServer(options);
+    try {
+      const response = await fetch(`${restarted.url.origin}/api/project`);
+      expect(response.status).toBe(200);
+      expect(await json(response)).toEqual([project]);
+    } finally {
+      await restarted.close();
+    }
+  });
+
   test("serves location, project, fs, vcs, worktree, shell, and ticketed persistent-pty against a temp git repo", async () => {
     const repo = await makeScratchRepo();
     const outside = await makeTempDir("pi-rune-ws-outside-");

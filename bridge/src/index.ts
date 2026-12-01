@@ -13,7 +13,9 @@ async function serveBridge() {
   const { service, hostname, port } = values;
   const version = process.env.OPENCODE_VERSION || "local";
   const password = service ? randomBytes(32).toString("base64url") : undefined;
-  const server = startBridgeServer({ hostname, port, version, password });
+  const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  const stateDirectory = join(process.env.RUNE_DIRS_ROOT || state, "pi-rune");
+  const server = startBridgeServer({ hostname, port, version, password, stateDirectory });
   let unregister: (() => Promise<void>) | undefined;
   const stop = async () => {
     await server.close();
@@ -26,7 +28,6 @@ async function serveBridge() {
     return;
   }
 
-  const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
   const filename = process.env.OPENCODE_DESKTOP_SERVER_CHANNEL === "local" ? "service-local.json" : "service.json";
   const result = await registerBridgeService(join(state, "opencode", filename), {
     id: randomBytes(8).toString("hex"),
