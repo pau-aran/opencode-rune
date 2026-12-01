@@ -6,6 +6,7 @@ import type { components } from "./opencode-api";
 import { bootResponses } from "./routes/boot";
 import { createWorkspace } from "./routes/workspace";
 import { createCatalogRoutes } from "./routes/catalog";
+import { declinedRoutes } from "./routes/declined";
 
 /** Start the HTTP bridge without launching Pi. A password is required in managed service mode. */
 export function startBridgeServer(options: {
@@ -24,6 +25,7 @@ export function startBridgeServer(options: {
     { method: "GET", pattern: new URLPattern({ pathname: "/api/event" }), handle: eventStream },
     ...workspace.routes,
     ...createCatalogRoutes({ events }),
+    ...declinedRoutes,
     ...Object.entries(bootResponses).map(([pathname, response]) => ({
       method: "GET",
       pattern: new URLPattern({ pathname }),
