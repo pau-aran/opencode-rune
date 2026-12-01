@@ -184,7 +184,7 @@ function toolResultText(result: unknown): string {
 }
 
 function translateToolExecution(step: Step, run: { sessionID: string }, event: JsonAgentSessionEvent, events: TranslatedSessionEvent[]) {
-  if (!("toolCallId" in event)) return;
+  if (!("toolCallId" in event) || event.parentToolCallId) return;
   const data = { ...run, assistantMessageID: step.assistant.id, id: event.toolCallId };
   switch (event.type) {
     case "tool_execution_start":

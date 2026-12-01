@@ -86,7 +86,7 @@ export function openCodeStepError(message: AssistantMessage): Schemas["Session.S
 /** Assistant header shared by persisted and streaming transcript pages. */
 export function openCodeAssistant(id: string, message: AssistantMessage): Assistant {
   return {
-    type: "assistant", id, time: { created: message.timestamp }, agent: "build",
+    type: "assistant", id, time: { created: message.timestamp }, agent: "pi",
     model: { id: message.model, providerID: message.provider, variant: message.thinkingLevel }, content: [],
   };
 }
@@ -108,13 +108,19 @@ export function streamedMessageKey(message: Pick<SessionMessageEntry["message"],
   return `${message.role}:${message.timestamp}`;
 }
 
+/** Match Rune's sort order for `msg_` IDs: low 48 bits of milliseconds shifted by twelve. */
+export function openCodeMessageId(timestamp: number, suffix: string): string {
+  const time = BigInt(timestamp) * 4096n & 0xffffffffffffn;
+  return `msg_${time.toString(16).padStart(12, "0")}${suffix}`;
+}
+
 /** Rebuild the visible transcript, joining tool results to the assistant that invoked them. */
 export function toOpenCodeMessages(entries: readonly SessionEntry[], alias: (entry: SessionMessageEntry) => string | undefined): Message[] {
   const results = new Map<string, ToolResultMessage>();
   const messages: Message[] = [];
   for (const entry of [...entries].reverse()) {
-    const created = Date.parse(entry.timestamp);
-    const id = (entry.type === "message" ? alias(entry) : undefined) ?? `msg_${created.toString(16).padStart(12, "0")}${entry.id}`;
+    const created = Date.parse(entry.timestamp) || 0;
+    const id = (entry.type === "message" ? alias(entry) : undefined) ?? openCodeMessageId(created, entry.id);
     if (entry.type === "compaction") {
       messages.push({ type: "compaction", id, time: { created }, status: "completed", reason: "auto", summary: entry.summary });
     }

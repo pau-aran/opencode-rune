@@ -6,7 +6,7 @@ import { EventBus } from "./events";
 import type { components } from "./opencode-api";
 import { PiProcessPool, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
 import {
-  activePiBranch, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId,
+  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
 } from "./translate/session-history";
 import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
@@ -26,7 +26,7 @@ type Run = {
 
 /** A time-ordered message ID like Rune's client-generated `msg_` IDs. */
 export function newBridgeMessageId(now: number): string {
-  return `msg_${now.toString(16).padStart(12, "0")}${randomBytes(8).toString("hex")}`;
+  return openCodeMessageId(now, randomBytes(7).toString("hex"));
 }
 
 /** The one event bus, Pi pool and catalog shared by all session and model routes. */
@@ -61,12 +61,13 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     const sessions = await Promise.all(saved.map(async (summary) => {
       const id = openCodeSessionId(summary.id);
       known.set(id, summary);
-      drafts.delete(id);
+      if (!runs.has(id)) drafts.delete(id);
       const project = projects.get(summary.cwd) ?? resolveLocation(summary.cwd);
       projects.set(summary.cwd, project);
       return openCodeSessionInfo(summary, (await project).project.id, summary.parentSession && idsByPath.get(summary.parentSession));
     }));
-    return sessions.concat([...drafts.values()].filter(info => !directory || info.location.directory === directory));
+    const savedIds = new Set(sessions.map(session => session.id));
+    return sessions.concat([...drafts.values()].filter(info => !savedIds.has(info.id) && (!directory || info.location.directory === directory)));
   }
 
   async function findSession(sessionID: string, directory?: string): Promise<RuntimeSession | undefined> {

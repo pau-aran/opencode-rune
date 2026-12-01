@@ -16,14 +16,15 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
   const root = new URLPattern({ pathname: "/api/session" });
   const active = new URLPattern({ pathname: "/api/session/active" });
 
-  function sessionRoute(method: string, suffix: string, handle: (session: Session, request: Request, url: URL) => Response | Promise<Response>): Route {
+  function sessionRoute(method: string, suffix: string, handle: (session: Session, request: Request, url: URL, messageID?: string) => Response | Promise<Response>): Route {
     const pattern = new URLPattern({ pathname: `/api/session/:sessionID${suffix}` });
     return { method, pattern, async handle(request) {
       const url = new URL(request.url);
-      const id = pattern.exec(url)?.pathname.groups.sessionID ?? "";
+      const params = pattern.exec(url)?.pathname.groups;
+      const id = params?.sessionID ?? "";
       try {
         const session = await runtime.findSession(id, url.searchParams.get("location[directory]") ?? undefined);
-        if (session) return await handle(session, request, url);
+        if (session) return await handle(session, request, url, params?.messageID);
         return Response.json({ _tag: "SessionNotFoundError", sessionID: id, message: "Pi session not found" } satisfies Schemas["SessionNotFoundErrorEncoded"], { status: 404 });
       } catch (error) {
         console.error(`Pi session route failed: ${method} ${suffix || "/"}`, error instanceof Error ? error.name : "unknown error");
@@ -56,6 +57,11 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     sessionRoute("GET", "/message", async (session, _, url) => Response.json(
       sessionPage(await runtime.sessionMessages(session), url.searchParams, "asc") satisfies Json200<"/api/session/{sessionID}/message", "get">,
     )),
+    sessionRoute("GET", "/message/:messageID", async (session, _, _url, messageID) => {
+      const data = (await runtime.sessionMessages(session)).find(message => message.id === messageID);
+      if (data) return Response.json({ data } satisfies Json200<"/api/session/{sessionID}/message/{messageID}", "get">);
+      return Response.json({ _tag: "MessageNotFoundError", sessionID: session.info.id, messageID: messageID ?? "", message: "Pi message not found" } satisfies Schemas["MessageNotFoundErrorEncoded"], { status: 404 });
+    }),
     // These are view reads even when Pi has no corresponding feature; see contract/endpoints.md.
     sessionRoute("GET", "/inbox", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/inbox", "get">)),
     sessionRoute("GET", "/form", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/form", "get">)),
@@ -79,7 +85,8 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       if (raw.id != null && (typeof raw.id !== "string" || !/^msg_[A-Za-z0-9_-]+$/.test(raw.id))) return invalidSessionRequest("Invalid prompt message ID");
       const time = { created: Date.now() };
       const id = typeof raw.id === "string" ? raw.id : newBridgeMessageId(time.created);
-      const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text }, delivery: "steer" };
+      const metadata = isObject(raw.metadata) ? raw.metadata : undefined;
+      const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text, metadata }, delivery: "steer" };
       const result = runtime.submitPrompt(session, item);
       if (result.type === "busy") return sessionBusy();
       return Response.json({ data: result.item } satisfies Json200<"/api/session/{sessionID}/prompt", "post">);
