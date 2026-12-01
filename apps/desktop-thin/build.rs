@@ -11,12 +11,14 @@
 //! another checksum and another security directory paid the price of a seen file (25-48 ms).
 
 /// The thin exe's own version: raise it when `src/main.rs` changes what it does.
-const THIN_VERSION: &str = "1.0.0";
+const THIN_VERSION: &str = "1.0.1";
 
 fn main() {
     for name in ["OPENCODE_RUNE_BUILD_CHANNEL", "OPENCODE_RUNE_WINDOW_TITLE"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
+    // The library's name in an install (`src/main.rs` `LIBRARY`), from the one seam that names it.
+    println!("cargo:rustc-env=PI_RUNE_DLL={}", win_install::DLL);
     #[allow(clippy::disallowed_methods)]
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     if env("CARGO_CFG_TARGET_OS").as_deref() != Some("windows") {

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::{EXE, Product};
+use crate::{EXE, LEGACY_EXE, Product};
 
 pub(crate) mod folders;
 mod process;
@@ -36,7 +36,8 @@ pub fn installed_root(p: &Product) -> Option<PathBuf> {
 /// shortcut), the uninstall entry, the app's URL scheme and its notification identity. Only the
 /// setup and the updater write registration; at launch the registered install only puts its own
 /// scheme back when it went missing (`repair_scheme`). Returns what it
-/// changed besides, for the log: `opencode://` handed back when an earlier build had taken it.
+/// changed besides, for the log: `opencode://` handed back when an earlier build had taken it, a
+/// taskbar pin moved from the old exe name.
 pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<String>, String> {
     let exe = root.join(EXE);
     if !exe.is_file() {
@@ -52,7 +53,17 @@ pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<
     registry::write_entry(p, root, size_kb(root))?;
     registry::write_scheme(p.scheme(), p.name(), &exe)?;
     registry::write_identity(p, root)?;
-    let done = registry::hand_back_opencode().into_iter().collect();
+    let mut done: Vec<String> = registry::hand_back_opencode().into_iter().collect();
+    // A taskbar pin to an install from before the rename starts `opencode-desktop.exe`, which
+    // this install just replaced: it starts the new exe, under the same AppUserModelID.
+    if let Some(pin) = folders::taskbar_pins().map(|dir| dir.join(link_name(p)))
+        && shortcut::target_of(&pin).is_some_and(|t| same_path(&t, &root.join(LEGACY_EXE)))
+    {
+        done.push(match shortcut::create(&pin, &exe, p.id(), p.name(), &workdir) {
+            Ok(()) => format!("pointed the taskbar pin {} at {}", pin.display(), exe.display()),
+            Err(e) => e,
+        });
+    }
     folders::associations_changed();
     Ok(done)
 }
