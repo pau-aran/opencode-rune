@@ -146,6 +146,10 @@ fn embed_luau_plugins(manifest_dir: &std::path::Path, out: &std::path::Path) {
             continue;
         }
         let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        // Pi Rune: built-ins this app does not load (`plugins/pi-rune-skip.txt`).
+        if std::fs::read_to_string(root.join("pi-rune-skip.txt")).unwrap_or_default().lines().any(|l| l.trim() == id) {
+            continue;
+        }
         let mut files = Vec::new();
         walk(&dir, &dir, &mut files);
         files.sort();
