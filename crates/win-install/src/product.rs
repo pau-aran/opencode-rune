@@ -10,8 +10,9 @@ pub const HOMEPAGE: &str = "https://opencode.ai";
 /// The scheme OpenCode Desktop registers. The install takes it too, so `opencode://open?project=…`
 /// opens the project here; OpenCode Desktop takes it back each time it starts.
 pub const OPENCODE_SCHEME: &str = "opencode";
-/// The id every build's own id starts with (`anomaly.opencode-rune.dev`, `….pr.12`).
-pub(crate) const FAMILY: &str = "anomaly.opencode-rune";
+/// The id every build's own id starts with (`dev.pauaran.pi-rune.dev`, `….pr.12`): Pi Rune's, not
+/// upstream's `anomaly.opencode-rune`, so the two never share an install, taskbar button or toasts.
+pub(crate) const FAMILY: &str = "dev.pauaran.pi-rune";
 
 /// The release channel `channel` names when it is an app of its own beside dev's: `stable` or
 /// `beta`, as OpenCode Desktop ships Dev, Beta and its production app side by side, each under
@@ -26,14 +27,14 @@ pub fn side_by_side(channel: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// The name a build of `channel` shows when its title isn't set: `OpenCode (Rune)` for dev and
+/// The name a build of `channel` shows when its title isn't set: `Pi Rune` for dev and
 /// local builds, with the channel after it for stable and beta, so their Start menu entries,
 /// install folders and Apps & features entries differ from dev's.
 pub fn default_name(channel: Option<&str>) -> &'static str {
     match side_by_side(channel) {
-        Some("stable") => "OpenCode (Rune) Stable",
-        Some(_) => "OpenCode (Rune) Beta",
-        None => "OpenCode (Rune)",
+        Some("stable") => "Pi Rune Stable",
+        Some(_) => "Pi Rune Beta",
+        None => "Pi Rune",
     }
 }
 
@@ -66,7 +67,7 @@ impl Product {
         Product {
             name: set(title).unwrap_or(default_name(channel)).to_owned(),
             id: set(bundle_id).map_or_else(|| own(FAMILY, '.'), str::to_owned),
-            scheme: set(scheme).map_or_else(|| own("opencode-rune", '-'), str::to_owned).to_ascii_lowercase(),
+            scheme: set(scheme).map_or_else(|| own("pi-rune", '-'), str::to_owned).to_ascii_lowercase(),
             version: version.to_owned(),
         }
     }
@@ -86,7 +87,7 @@ impl Product {
         &self.scheme
     }
 
-    /// What every build of the app shares in its id (`anomaly.opencode-rune`), as they share
+    /// What every build of the app shares in its id (`dev.pauaran.pi-rune`), as they share
     /// the app's data folders.
     pub fn family(&self) -> &str {
         FAMILY

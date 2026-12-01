@@ -23,7 +23,7 @@ root=$work/root
 # is not listed in index.theme so KDE/GTK icon loaders ignore it).
 icon_dir=share/icons/hicolor
 icon=$icon_dir/512x512/apps/opencode-rune.png
-desktop=share/applications/opencode-rune.desktop
+desktop=share/applications/dev.pauaran.pi-rune.desktop
 doc=share/doc/opencode-rune
 # The app's own URL scheme, as the binary has it (`win_install::Product::from_build`): the one
 # the build was given, else the channel's. The desktop file claims it, so `xdg-open` and a
@@ -32,9 +32,9 @@ doc=share/doc/opencode-rune
 scheme=${OPENCODE_RUNE_URL_SCHEME:-}
 if [[ -z $scheme ]]; then
   case $OPENCODE_RUNE_BUILD_CHANNEL in
-    local) scheme=opencode-rune-dev ;;
-    stable | beta) scheme=opencode-rune-$OPENCODE_RUNE_BUILD_CHANNEL ;;
-    *) scheme=opencode-rune ;;
+    local) scheme=pi-rune-dev ;;
+    stable | beta) scheme=pi-rune-$OPENCODE_RUNE_BUILD_CHANNEL ;;
+    *) scheme=pi-rune ;;
   esac
 fi
 scheme=${scheme,,}
@@ -93,10 +93,10 @@ mkdir -p "$root/usr/share/applications"
 cat > "$root/usr/$desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=OpenCode (Rune)
+Name=Pi Rune
 Exec=opencode-rune %u
 Icon=opencode-rune
-StartupWMClass=opencode-rune
+StartupWMClass=dev.pauaran.pi-rune
 Categories=Development;
 Terminal=false
 MimeType=x-scheme-handler/$scheme;
@@ -110,7 +110,7 @@ cp -al "$root/usr" "$work/AppDir/"
 ln -s usr/bin/opencode-rune "$work/AppDir/AppRun"
 ln -s "usr/$icon" "$work/AppDir/opencode-rune.png"
 ln -s "usr/$icon" "$work/AppDir/.DirIcon"
-ln -s "usr/$desktop" "$work/AppDir/opencode-rune.desktop"
+ln -s "usr/$desktop" "$work/AppDir/dev.pauaran.pi-rune.desktop"
 # Pinned type2-runtime 20251108 links libzstd statically into squashfuse 0.5.2.
 mksquashfs "$work/AppDir" "$work/app.squashfs" -root-owned -noappend -comp zstd -Xcompression-level 19 -no-progress
 cat "$work/runtime" "$work/app.squashfs" > "$stem.AppImage"
@@ -126,12 +126,12 @@ cat > "$work/app.spec" <<EOF
 Name: opencode-rune
 Version: $pkg_version
 Release: 1
-Summary: OpenCode (Rune) desktop client
+Summary: Pi Rune desktop client
 License: MIT
 Requires: libxkbcommon, fontconfig
 
 %description
-OpenCode (Rune) native desktop client.
+Pi Rune native desktop client.
 
 %install
 mkdir -p "%{buildroot}"
@@ -199,7 +199,7 @@ Version: $pkg_version
 Architecture: $deb_arch
 Maintainer: Anomaly <support@opencode.ai>
 Depends: libc6, libgcc-s1, libstdc++6, libasound2, libfontconfig1, libxkbcommon0, libwayland-client0, libx11-6
-Description: OpenCode (Rune) native desktop client
+Description: Pi Rune native desktop client
 EOF
 cat > "$root/DEBIAN/postinst" <<'EOF'
 #!/bin/sh

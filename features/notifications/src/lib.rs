@@ -603,8 +603,8 @@ pub fn clicked(click: &rune_notify::Click) {
 
 /// Gives a windowed run the app's identity before its window opens, writing nothing: on Windows
 /// the `AppUserModelID` its taskbar button groups under (the Start menu shortcut carries it too)
-/// and its toasts carry; on Linux the display name and `desktop-entry` hint (`opencode-rune`,
-/// matching `opencode-rune.desktop` and `rune::set_app_id`) so the notification daemon resolves
+/// and its toasts carry; on Linux the display name and `desktop-entry` hint (`dev.pauaran.pi-rune`,
+/// matching `dev.pauaran.pi-rune.desktop` and `rune::set_app_id`) so the notification daemon resolves
 /// the app's name and icon. On Windows, the setup registered the toasts' name and icon and the
 /// app's URL scheme for the install (`win_install::register`), and [`settle_identity`] finds out
 /// after the first frame whether this is that install. macOS takes all of it from the bundle.
@@ -617,7 +617,7 @@ pub fn identify(product: &win_install::Product, headless: bool) {
         eprintln!("notifications: {e}");
     }
     #[cfg(target_os = "linux")]
-    if let Err(e) = rune_notify::register(&rune_notify::Identity::new("opencode-rune", product.name())) {
+    if let Err(e) = rune_notify::register(&rune_notify::Identity::new("dev.pauaran.pi-rune", product.name())) {
         eprintln!("notifications: {e}");
     }
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
