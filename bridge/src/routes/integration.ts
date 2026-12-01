@@ -1,12 +1,30 @@
 import type { CatalogStore } from "../catalog/store";
+import { changePiCredential, type PiCredentialChange } from "../catalog/pi-provider-auth";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";
 import type { CatalogRoute } from "./catalog";
 
-/** Read Rune's provider integration list and individual auth methods from the Pi catalog. */
+/** Serve Rune's provider integrations and delegate credential changes to the Pi CLI. */
 export function createIntegrationRoutes(catalog: CatalogStore): CatalogRoute[] {
   const list = new URLPattern({ pathname: "/api/integration" });
   const detail = new URLPattern({ pathname: "/api/integration/:integrationID" });
+  const key = new URLPattern({ pathname: "/api/integration/:integrationID/connect/key" });
+  const credential = new URLPattern({ pathname: "/api/credential/:credentialID" });
+
+  async function applyCredentialChange(change: PiCredentialChange): Promise<Response> {
+    const result = await changePiCredential(change);
+    // Pi can persist a credential even if a subsequent catalog sync or readiness check fails.
+    catalog.invalidate();
+    switch (result) {
+      case "saved":
+      case "removed": return new Response(null, { status: 204 });
+      case "unsupported-prompt": return Response.json({
+        message: "This provider requires more input than an API key. Run pi auth login <provider> --api-key in a terminal.",
+      }, { status: 501 });
+      case "failed": return invalidCredentialRequest("Pi could not complete the credential change. Check pi auth check --json or try pi auth in a terminal.");
+    }
+  }
+
   return [
     { method: "GET", pattern: list, handle: async (request) => {
       const directory = requestDirectory(new URL(request.url));
@@ -19,7 +37,7 @@ export function createIntegrationRoutes(catalog: CatalogStore): CatalogRoute[] {
     } },
     { method: "GET", pattern: detail, handle: async (request) => {
       const url = new URL(request.url);
-      const id = integrationRouteId(detail, url);
+      const id = routeId(detail, url, "integrationID");
       const directory = requestDirectory(url);
       const snapshot = await catalog.get(directory).catch(() => undefined);
       if (!snapshot) return catalogUnavailable();
@@ -30,11 +48,62 @@ export function createIntegrationRoutes(catalog: CatalogStore): CatalogRoute[] {
       };
       return Response.json(body);
     } },
+    { method: "POST", pattern: key, handle: async (request) => {
+      const url = new URL(request.url);
+      const provider = routeId(key, url, "integrationID");
+      const apiKey = await parseIntegrationKey(request);
+      if (!apiKey) return invalidCredentialRequest("Enter a single-line API key.");
+      if (!validProviderArg(provider)) return integrationNotFound(provider);
+      const snapshot = await catalog.get(requestDirectory(url)).catch(() => undefined);
+      if (!snapshot) return catalogUnavailable();
+      const integration = snapshot.integrations.find(row => row.id === provider);
+      if (!integration) return integrationNotFound(provider);
+      if (!integration.methods.some(method => method.type === "key")) {
+        return invalidCredentialRequest("This Pi provider cannot connect with an API key.");
+      }
+      return applyCredentialChange({ type: "save-key", provider, key: apiKey });
+    } },
+    { method: "DELETE", pattern: credential, handle: async (request) => {
+      const provider = routeId(credential, new URL(request.url), "credentialID");
+      if (!validProviderArg(provider)) return invalidCredentialRequest("Unknown Pi credential.");
+      const snapshot = await catalog.get().catch(() => undefined);
+      if (!snapshot) return catalogUnavailable();
+      const integration = snapshot.integrations.find(row => row.id === provider);
+      if (!integration?.connections.some(connection => connection.type === "credential")) {
+        return invalidCredentialRequest("No stored Pi credential to remove.");
+      }
+      return applyCredentialChange({ type: "logout", provider });
+    } },
+    {
+      method: "POST",
+      pattern: new URLPattern({ pathname: "/api/integration/:integrationID/connect/oauth" }),
+      handle: () => Response.json({
+        message: "Pi account sign-in needs a terminal. Run pi auth login <provider> (add --no-browser if needed), then reload the provider catalog.",
+      }, { status: 501 }),
+    },
   ];
 }
 
-function integrationRouteId(pattern: URLPattern, url: URL): string {
-  try { return decodeURIComponent(pattern.exec(url)?.pathname.groups.integrationID ?? ""); }
+async function parseIntegrationKey(request: Request): Promise<string | undefined> {
+  if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return;
+  const body: unknown = await request.json().catch(() => undefined);
+  if (!body || typeof body !== "object" || !("key" in body) || typeof body.key !== "string") return;
+  const key = body.key.trim();
+  if (key.length <= 16_384 && !/\p{C}/u.test(body.key)) return key;
+}
+
+function validProviderArg(id: string): boolean {
+  // Neither Pi CLI flags nor command-shell metacharacters (Windows npm shim fallback).
+  return /^[\w][\w./:@-]*$/.test(id);
+}
+
+function invalidCredentialRequest(message: string): Response {
+  const body: components["schemas"]["InvalidRequestErrorEncoded"] = { _tag: "InvalidRequestError", message };
+  return Response.json(body, { status: 400 });
+}
+
+function routeId(pattern: URLPattern, url: URL, name: string): string {
+  try { return decodeURIComponent(pattern.exec(url)?.pathname.groups[name] ?? ""); }
   catch { return ""; }
 }
 

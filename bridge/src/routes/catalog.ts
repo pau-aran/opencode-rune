@@ -29,7 +29,7 @@ export type CatalogRouteOptions = {
 };
 
 export type CatalogRoute = {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "DELETE";
   pattern: URLPattern;
   handle: (request: Request) => Response | Promise<Response>;
 };
