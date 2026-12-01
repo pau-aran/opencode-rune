@@ -123,13 +123,14 @@ const MENUS: [(&str, opencode_i18n::Key, &[Row]); 6] = [
         None,
         it(opencode_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
     ]),
+    // Pi Rune: help, feedback and bugs go to Pi Rune's repository, not OpenCode's.
     ("Help", opencode_i18n::key!("desktop.menu.help"), &[
-        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode"), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://github.com/pau-aran/pi-rune#readme"), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://github.com/pau-aran/pi-rune/issues"), Keys::None),
         it(opencode_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
         None,
-        it(opencode_i18n::key!("desktop.menu.shareFeedback"), Act::Open("https://github.com/anomalyco/opencode/issues/new?template=feature_request.yml"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.reportBug"), Act::Open("https://github.com/anomalyco/opencode/issues/new?template=bug_report.yml"), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.shareFeedback"), Act::Open("https://github.com/pau-aran/pi-rune/issues/new"), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.reportBug"), Act::Open("https://github.com/pau-aran/pi-rune/issues/new"), Keys::None),
     ]),
 ];
 

@@ -10,15 +10,15 @@ pub fn words(error: &WireError) -> &'static str {
     // portal or a proxy. It isn't a refusal by OpenCode, so it never reads as one.
     match &error.kind {
         WireKind::Redirected { .. } => return "the network sent it to a sign-in page",
-        WireKind::NotOpenCode { what, .. } if what.contains("text/html") => return "the network answered with a web page, not OpenCode",
-        WireKind::NotOpenCode { .. } => return "the answer didn't come from OpenCode",
+        WireKind::NotOpenCode { what, .. } if what.contains("text/html") => return "the network answered with a web page, not Pi",
+        WireKind::NotOpenCode { .. } => return "the answer didn't come from Pi",
         _ => {}
     }
     if error.is_skill_load_error() {
         return "couldn't load a skill";
     }
     match error.status() {
-        Some(401) => "sign in to OpenCode",
+        Some(401) => "sign in to Pi",
         Some(403) => "permission denied",
         Some(404) => "session not found",
         Some(408 | 504) => "server timed out",
@@ -26,10 +26,10 @@ pub fn words(error: &WireError) -> &'static str {
         Some(413) => "message is too large",
         Some(425 | 429 | 503) => "server is busy",
         Some(500..=599) => "server error",
-        Some(400..=499) => "OpenCode rejected this message",
+        Some(400..=499) => "Pi rejected this message",
         _ => match &error.kind {
             WireKind::TimedOut => "server didn't answer in time",
-            WireKind::Unreachable(_) => "can't reach OpenCode",
+            WireKind::Unreachable(_) => "can't reach Pi",
             WireKind::Dropped(_) => "connection interrupted",
             _ => NO_RECEIPT,
         },

@@ -25,6 +25,8 @@ impl Default for Catalogs {
 /// hot-reload thread, which prepares them).
 #[derive(Default)]
 pub struct Folder {
+    /// The plugin's id, for the product name rules (`opencode_i18n::brand`).
+    id: String,
     texts: BTreeMap<String, String>,
     parsed: Mutex<BTreeMap<String, Arc<BTreeMap<String, String>>>>,
 }
@@ -36,7 +38,8 @@ impl Catalogs {
             .iter()
             .filter_map(|(path, text)| Some((path.strip_prefix("locales/")?.strip_suffix(".json")?.to_owned(), text.clone())))
             .collect();
-        Catalogs::Folder(Arc::new(Folder { texts, parsed: Mutex::default() }))
+        let id = files.iter().find(|(path, _)| path == "plugin.toml").and_then(|(_, text)| crate::sources::parse(text).ok()).map(|m| m.id).unwrap_or_default();
+        Catalogs::Folder(Arc::new(Folder { id, texts, parsed: Mutex::default() }))
     }
 
     /// Message `key` in language `lang`.
@@ -56,7 +59,9 @@ impl Folder {
         }
         let parse = |text: &str| -> Option<BTreeMap<String, String>> {
             let v: serde_json::Value = serde_json::from_str(text).ok()?;
-            Some(v.as_object()?.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect())
+            // Pi Rune: a folder plugin's strings get the product name the app's catalog gets.
+            let rename = |k: &str, v: &str| opencode_i18n::brand::rename_message(&format!("plugin.{}.{k}", self.id), v);
+            Some(v.as_object()?.iter().filter_map(|(k, v)| Some((k.clone(), rename(k, v.as_str()?)))).collect())
         };
         // `fill/<lang>`: machine translations of what the plugin's own file lacks, under it.
         let own = self.texts.get(lang).and_then(|t| parse(t));

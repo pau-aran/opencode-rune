@@ -581,7 +581,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
                     );
                     if replaces >= 2 && reported == RetryReport::Quiet {
                         reported = RetryReport::Reported;
-                        (opts.on_retry)("Another OpenCode instance may be competing for the local background service.".into());
+                        (opts.on_retry)("Another Pi Rune instance may be competing for the local background service.".into());
                     }
                     pool.evict(svc.info.pid);
                     let _ = stop(opts.file, pty, opts.timing);
@@ -600,13 +600,13 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
                 let child_env = pty_handoff::environment(opts.file, opts.env);
                 let contender = Contender::spawn(opts.command, &child_env)?;
                 if spawns == 1 {
-                    eprintln!("opencode-rune: starting local OpenCode background service (pid {})", contender.pid);
+                    eprintln!("opencode-rune: starting the local Pi bridge (pid {})", contender.pid);
                 } else {
-                    eprintln!("opencode-rune: retrying local OpenCode background service start (attempt #{spawns}, pid {})", contender.pid);
+                    eprintln!("opencode-rune: retrying the local Pi bridge start (attempt #{spawns}, pid {})", contender.pid);
                     if reported == RetryReport::Quiet {
                         reported = RetryReport::Reported;
                         (opts.on_retry)(format!(
-                            "Retrying local background service startup (attempt #{spawns}). Another OpenCode instance may be replacing it."
+                            "Retrying local background service startup (attempt #{spawns}). Another Pi Rune instance may be replacing it."
                         ));
                     }
                 }

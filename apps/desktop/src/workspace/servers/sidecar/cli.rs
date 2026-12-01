@@ -255,7 +255,7 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
         return Ok(ResolvedCli { version: None, command, staged_binary: None, bundled: false });
     }
 
-    Err("OpenCode CLI executable not found. Install OpenCode or run opencode serve --service.".into())
+    Err("Pi bridge not found. Set OPENCODE_DESKTOP_SIDECAR_COMMAND to the command that starts it, or run bun run bridge/src/index.ts serve --service in Pi Rune's checkout.".into())
 }
 
 /// The command that replaces the bundled CLI: OPENCODE_DESKTOP_SIDECAR_COMMAND in any build,

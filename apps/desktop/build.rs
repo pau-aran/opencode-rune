@@ -1,6 +1,10 @@
 // The system DLLs loaded on first use: DELAY_LOADED, shared with the app as a library (apps/desktop-library).
 include!("delay_loaded.rs");
 
+// Pi Rune: built-in plugins' strings get the product name the app's catalog gets.
+#[path = "../../crates/opencode-i18n/brand.rs"]
+mod brand;
+
 fn main() {
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUILD_CHANNEL");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_WINDOW_TITLE");
@@ -155,7 +159,7 @@ fn embed_luau_plugins(manifest_dir: &std::path::Path, out: &std::path::Path) {
         let locales: Vec<(String, std::path::PathBuf)> = files.iter().filter_map(|(rel, path)| Some((rel.strip_prefix("locales/")?.strip_suffix(".json")?.to_owned(), path.clone()))).collect();
         files.retain(|(rel, _)| !(rel.starts_with("locales/") && rel.ends_with(".json")));
         let catalog = out.join(format!("catalog-{id}.bin"));
-        std::fs::write(&catalog, catalog_table(&locales)).ok();
+        std::fs::write(&catalog, catalog_table(&id, &locales)).ok();
         for (_, path) in &locales {
             println!("cargo:rerun-if-changed={}", path.display());
         }
@@ -286,10 +290,10 @@ fn embed_luau_plugins(manifest_dir: &std::path::Path, out: &std::path::Path) {
 /// then per language its name (offset, length) and the offset of its entries, then every key
 /// (offset, length) sorted, then per language one (offset, length) per key (`u32::MAX` length when
 /// it lacks the key), then the strings.
-fn catalog_table(locales: &[(String, std::path::PathBuf)]) -> Vec<u8> {
+fn catalog_table(id: &str, locales: &[(String, std::path::PathBuf)]) -> Vec<u8> {
     let read = |path: &std::path::Path| -> Option<std::collections::BTreeMap<String, String>> {
         let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
-        Some(json.as_object()?.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect())
+        Some(json.as_object()?.iter().filter_map(|(k, v)| Some((k.clone(), brand::rename_message(&format!("plugin.{id}.{k}"), v.as_str()?)))).collect())
     };
     // `fill/<lang>` holds machine translations of the keys the plugin's own `<lang>` lacks; the
     // plugin's own file is laid over it, so a translation the catalog gains wins.

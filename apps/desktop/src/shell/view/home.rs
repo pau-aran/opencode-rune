@@ -602,7 +602,8 @@ pub(super) fn avatar(s: &App, p: &Pal, project: Option<&model::Project>, name: &
 }
 /// `--service` writes the server's address and password to `service.json`, where the app finds them;
 /// a plain `opencode serve` (2.x) makes up a password the app can't know, and shows Signed out.
-const SERVE_CMD: &str = "opencode serve --service";
+/// Pi Rune: the server is Pi's bridge, started from Pi Rune's checkout (README).
+const SERVE_CMD: &str = "bun run bridge/src/index.ts serve --service";
 
 fn no_server_home(s: &App, p: &Pal) -> El {
     let addr = match (&s.launch.story_addr, &*s.source) {

@@ -534,7 +534,7 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
             if fallback {
                 Ready { server: None, beta_tabs: None, first: None, page: None }
             } else {
-                let msg = start_err.unwrap_or_else(|| format!("No OpenCode server responded at {}", actual.base));
+                let msg = start_err.unwrap_or_else(|| format!("No Pi server responded at {}", actual.base));
                 Ready { server: Some(actual), beta_tabs: None, first: Some(Err(msg)), page: None }
             }
         } else {
