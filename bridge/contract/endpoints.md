@@ -51,6 +51,7 @@ Blocked: nothing. A turn against a real paid model was not captured (no credenti
 
 ### Sessions and prompts
 - `POST /api/session` body is only `{location:{directory}}`. Rune did **not** send an ID: the server makes `ses_…`. Opening a project creates a session at once, before any prompt.
+- Later Rune (`opencode-kit` `client.rs` `start_as`) sends `{id, location, agent?, model?}` with its own `ses_` ID and prompts that ID right after the reply. The bridge creates the draft under that ID (a known ID is returned unchanged, as in OpenCode) and still ignores `agent` and `model`.
 - Opening a project is just `GET /api/location?location[directory]=<dir>`: a directory the server has not seen becomes a project there and then (`worktree.resolved` and `project.updated` arrive before the response).
 - `POST /api/session/{id}/prompt` body is `{text, id:"msg_…"}` (client-made message ID), plus `metadata.model {providerID, modelID, variant}` when the model was picked in the composer. It answers within ~10 ms with the inbox item `{data:{id, sessionID, time, type:"user", payload:{text,...}, delivery:"steer"}}`, **before** `session.inbox.enqueued` reaches the stream (about 60 ms later). Rune shows the prompt optimistically.
 - A model or effort pick is sent only when the prompt goes out: `POST /api/session/{id}/model` `{model:{id, providerID, variant}}` → `204`, then the prompt. `session.model.selected` arrives before the prompt's response.

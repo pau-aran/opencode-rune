@@ -90,9 +90,12 @@ export function createBridgeRuntime(version: string, resolveLocation: (directory
     return savedSession(summary, parent && openCodeSessionId(parent.id));
   }
 
-  async function createSession(directory: string, title?: string): Promise<SessionInfo> {
+  /** packages/core/src/session.ts: Rune picks the ID and prompts it next; an existing ID is returned unchanged. */
+  async function createSession(directory: string, title?: string, requestedID?: string): Promise<SessionInfo> {
+    const existing = requestedID && await findSession(requestedID, directory);
+    if (existing) return existing.info;
     const location = await resolveLocation(directory);
-    const id = `ses_${randomBytes(16).toString("hex")}`;
+    const id = requestedID || `ses_${randomBytes(16).toString("hex")}`;
     const now = Date.now();
     const info = {
       id, title, projectID: location.project.id, location: { directory: location.directory },
