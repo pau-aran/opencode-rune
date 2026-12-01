@@ -103,25 +103,28 @@ local RAW_HEAD = table.freeze({ w = "full", align = "center", justify = "between
 -- A message's row: its kind and id at the start (the id cut to fit), its time and the chevron
 -- at the end. One row of four: the id grows into the space between, 16 short of the time, as
 -- the kind and id's group, a spacer and the time's group laid out 8 apart.
+-- A frame, so its border takes room in layout as the CSS border does and `borderSides` applies.
 local RAW_ROW = table.freeze({
+    direction = "row",
     role = "button",
     w = "full",
     h = 32,
     -- `accordion-trigger` (`accordion.css:35-46`): 1 pt border + 12 pt inline padding = 13 pt inset.
-    px = 13,
+    px = 12,
     gap = 8,
     align = "center",
     border = "border-base",
     fill = "bg-base",
     hover = "surface-hover",
     hoverTransition = "instant",
-} :: UiBoxProps)
+} :: UiFrameProps)
 -- Subsequent rows omit the top border (`h = 31`) so adjacent 1 pt seams stay single without a negative virtualList gap.
 local RAW_ROW_NEXT = table.freeze({
+    direction = "row",
     role = "button",
     w = "full",
     h = 31,
-    px = 13,
+    px = 12,
     gap = 8,
     align = "center",
     border = "border-base",
@@ -129,7 +132,7 @@ local RAW_ROW_NEXT = table.freeze({
     fill = "bg-base",
     hover = "surface-hover",
     hoverTransition = "instant",
-} :: UiBoxProps)
+} :: UiFrameProps)
 -- By whether the row starts the list, then whether it ends it shut: its corners.
 local RAW_CORNERS = table.freeze({
     [0] = table.freeze({ [0] = table.freeze({ 0, 0, 0, 0 }), [1] = table.freeze({ 0, 0, 8, 8 }) }),
@@ -395,7 +398,7 @@ local function rawMessages(
         local id, kind, isOpen = m.id, m.kind, opened[i]
         local last = i == #raws
         local created = m.created
-        local header = ui.row(if i == 1 then RAW_ROW else RAW_ROW_NEXT, {
+        local header = ui.frame(if i == 1 then RAW_ROW else RAW_ROW_NEXT, {
             key = `raw-{id}`,
             label = `{kind} {id}`,
             corners = RAW_CORNERS[if i == 1 then 1 else 0][if last and not isOpen then 1 else 0],
