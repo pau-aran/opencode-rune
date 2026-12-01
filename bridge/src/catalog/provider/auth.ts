@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { resolvePiCommand } from "../pi/rpc";
+import { resolvePiCommand } from "../../pi/rpc";
 
 /** A credential change via Pi's CLI, without forwarding terminal output or credentials. */
 export type PiCredentialChange = { type: "save-key"; provider: string; key: string }

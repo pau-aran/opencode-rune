@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PiRpc, type PiRpcOptions } from "../pi/index";
 import { buildCatalogSnapshot, type CatalogSnapshot } from "./map";
-import { parsePiProviderCatalog, type PiProvider } from "./pi-provider-catalog";
-import providerProbeSource from "./pi-provider-probe.ts" with { type: "text" };
+import { parsePiProviderCatalog, type PiProvider } from "./provider/catalog";
+import providerProbeSource from "./provider/probe.ts" with { type: "text" };
 
 const DEFAULT_TTL_MS = 60_000;
 

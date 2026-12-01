@@ -1,5 +1,5 @@
 import type { CatalogStore } from "../catalog/store";
-import { changePiCredential, type PiCredentialChange } from "../catalog/pi-provider-auth";
+import { changePiCredential, type PiCredentialChange } from "../catalog/provider/auth";
 import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";

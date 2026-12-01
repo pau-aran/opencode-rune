@@ -1,4 +1,4 @@
-import type { components } from "../opencode-api";
+import type { components } from "../../opencode-api";
 
 type Schemas = components["schemas"];
 

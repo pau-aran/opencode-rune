@@ -1,6 +1,6 @@
 import type { RpcResponse, RpcSessionState } from "@earendil-works/pi-coding-agent";
 import type { components } from "../opencode-api";
-import { mapPiIntegration, type PiIntegration, type PiProvider } from "./pi-provider-catalog";
+import { mapPiIntegration, type PiIntegration, type PiProvider } from "./provider/catalog";
 
 type Schemas = components["schemas"];
 
