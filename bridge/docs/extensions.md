@@ -19,7 +19,7 @@ Each new `GET /api/event` connection receives, right after `server.connected`, t
 
 - **Widgets** are kept by session and key, and removed when the extension clears them (`lines: null`).
 - **Titles** are kept per session; Pi has no clear for them.
-- **`pi.message` is not replayed.** It is a log, not state: each message is a one-time event with no "current" value, keeping all of them would grow without bound, and replaying would repeat one-time reactions on every reconnect. Pi keeps custom messages in the session file, which is where history belongs.
+- **`pi.message` and `pi.session.open` are not replayed.** Each is a one-time action or log entry with no "current" state: replaying would repeat tab opens or one-time reactions on every reconnect. Pi keeps custom messages in the session file, which is where history belongs.
 
 Lifetime:
 
@@ -29,11 +29,12 @@ Lifetime:
 
 ## Events
 
-| Event | From Pi | `data` |
+| Event | From Pi / bridge | `data` |
 |---|---|---|
 | `pi.widget` | `ctx.ui.setWidget(key, lines, { placement })`, which RPC mode sends as `extension_ui_request` `setWidget` | `{ sessionID, key, lines, placement }` |
 | `pi.title` | `ctx.ui.setTitle(title)`, sent as `extension_ui_request` `setTitle` | `{ sessionID, title }` |
 | `pi.message` | `pi.sendMessage({ customType, … })`: the `message_end` of a `custom` message | `{ sessionID, customType, content, display, details }` |
+| `pi.session.open` | `POST /api/pi/sessions/:sessionID/open` (called by `pi-rune session new` / `pi-rune session open`) | `{ sessionID, parentID, directory, focus }` |
 
 ### `pi.widget`
 
@@ -63,9 +64,21 @@ Sent on the `message_end` that Pi emits for each custom message it adds to the s
 | `display` | `boolean` | Whether Pi's TUI shows the message. |
 | `details` | `unknown` | The extension's own data, or `null` when it gave none. |
 
-## Example plugin
+### `pi.session.open`
 
-`../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot. On each `server.connected` it forgets every widget, so the replay that follows rebuilds exactly the bridge's state, without a widget cleared while Rune was disconnected.
+Published by the bridge when a caller asks to open a session as a Rune tab (`pi-rune session new` unless `--no-open`, or `pi-rune session open`). Not replayed on reconnect.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sessionID` | `string` | The OpenCode session ID to open as a tab. |
+| `parentID` | `string \| null` | The session's parent ID, or `null` for a root session. |
+| `directory` | `string` | The session's working directory. |
+| `focus` | `boolean` | Whether to focus the tab (`false` by default so background spawns leave user focus untouched). |
+
+## Built-in plugins
+
+- `../plugins/pi-widget/` keeps the latest lines per session and widget key and draws the open session's widgets in the `window.bottom` slot: above-editor widgets first, then below-editor ones, by key. Rune's plugin contract has no slot beside the composer, so both placements draw at the window's foot. On each `server.connected` it forgets every widget, so the replay that follows rebuilds exactly the bridge's state, without a widget cleared while Rune was disconnected.
+- `../plugins/pi-sessions/` subscribes to `pi.session.open` across connected servers and calls `Tabs:Open` with `focus = data.focus == true`.
 
 ## Not forwarded here
 

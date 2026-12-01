@@ -7,6 +7,7 @@ export type PiPoolOptions = PiSessionIndexOptions & Omit<PiRpcOptions, "cwd" | "
   maxProcesses?: number;
   idleMs?: number;
   onEvent?: (sessionId: string, event: PiRpcEvent, rpc: PiRpc) => void;
+  spawnOptions?: (sessionId: string, cwd: string) => { env?: NodeJS.ProcessEnv; args?: readonly string[] } | undefined;
 };
 
 /** The process pool is shutting down and cannot acquire another session. */
@@ -127,10 +128,13 @@ export class PiProcessPool {
     const path = await this.sessions.find(sessionId, cwd);
     if (this.#waiting[0] !== waiter || !await this.#makeRoom()) return undefined;
 
+    const extra = this.options.spawnOptions?.(sessionId, cwd);
+    const env = extra?.env ? { ...(this.options.env ?? process.env), ...extra.env } : this.options.env;
     const rpc: PiRpc = PiRpc.spawn({
-      ...this.options, cwd,
+      ...this.options, cwd, env,
       args: [
         ...(this.options.args ?? []),
+        ...(extra?.args ?? []),
         ...(this.options.sessionDir ? ["--session-dir", this.options.sessionDir] : []),
         ...(path ? ["--session", path] : ["--session-id", sessionId]),
       ],
