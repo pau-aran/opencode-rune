@@ -1,30 +1,30 @@
 {
-  "generated_at": "2026-12-01",
+  "generated_at": "2026-12-02",
   "upstream_repo": "anomalyco/opencode",
   "upstream_reference_base": "f6e0c2d0833ffe772035f221fed923e1cd5fb408",
-  "upstream_head": "e2ffc9ea76f246f289aa5ace73da99d6e28d86bf",
+  "upstream_head": "c31dca429a353902e85e40043813353dafc9be02",
   "upstream_pre_window_base": "3751be8138ebcf33343eb3f3d011b32fc814103c",
   "rune_desktop_repo": "anomalyco/opencode-rune",
-  "rune_desktop_head": "bf4d34091f",
-  "post_1114_commit_count": 1012,
-  "post_1114_in_ledger": 364,
-  "post_1114_skipped": 648,
+  "rune_desktop_head": "731ccce4bd",
+  "post_1114_commit_count": 1053,
+  "post_1114_in_ledger": 379,
+  "post_1114_skipped": 674,
   "post_1114_skipped_breakdown": {
-    "test-only": 45,
-    "ci-bench-deps": 36,
-    "docs-site-data": 114,
-    "tui-only": 36,
-    "cli-acp-only": 25,
-    "server-core-ai-codemode-internal": 392
+    "test-only": 46,
+    "ci-bench-deps": 37,
+    "docs-site-data": 117,
+    "tui-only": 39,
+    "cli-acp-only": 28,
+    "server-core-ai-codemode-internal": 407
   },
   "pre_1114_carryover_rows": 15,
-  "total_ledger_rows": 385,
+  "total_ledger_rows": 400,
   "status_counts": {
-    "have it": 282,
-    "not applicable": 100,
+    "have it": 291,
+    "not applicable": 105,
     "differs on purpose": 1,
     "partly": 1,
-    "missing": 1
+    "missing": 2
   },
   "rows": [
     {
@@ -9797,7 +9797,7 @@
       ],
       "summary": "Adds google-ai-plan to popularProviders after opencode, adds the google-ai-plan Gemini star provider icon, and auto-selects gemini-4-hydrogen (high variant) and closes the Connect dialog right after Google AI Ultra plan sign-in.",
       "size": "S",
-      "status": "missing",
+      "status": "have it",
       "rune_files": [
         "crates/opencode-ui/src/provider_mark.rs",
         "crates/opencode-ui/src/widgets.rs",
@@ -9806,11 +9806,421 @@
         "features/settings/src/pages/{models,providers}.rs",
         "apps/desktop/src/dialogs/connect.rs"
       ],
-      "status_evidence": "Open PR #1967 ports the app/ui portion of opencode#67447 (google-ai-plan icon, POPULAR order across pickers/connect/settings, and signInDefaults auto-select of gemini-4-hydrogen + high variant); awaiting CI and merge.",
+      "status_evidence": "Merged in #1967 (dev 123ce373e7, CI run 46598248609 green; Linux arm64 skipped): adds GOOGLE_AI_PLAN provider icon, inserts google-ai-plan after opencode across all four POPULAR lists, and auto-applies gemini-4-hydrogen (high variant) and closes the Connect dialog right after Google AI Ultra plan sign-in. Verified headless on Windows x64 PR build (run 46595266076, 3/3 scenes PASS).",
       "depends_on": "none",
       "risks": "none",
       "workstream": "UPSTREAM",
-      "open_pr_note": "open PR #1967"
+      "rune_pr": "#1967"
+    },
+    {
+      "id": "UP-365",
+      "window": "post-1120",
+      "pr": 67442,
+      "sha": "5225062b7c",
+      "title": "fix(app): track inbox session cutoff per server",
+      "merged": "2026-12-01",
+      "packages": [
+        "app"
+      ],
+      "main_files": [
+        "packages/app/src/shell/titlebar/inbox-cutoff.ts",
+        "packages/app/src/shell/titlebar/inbox.tsx"
+      ],
+      "summary": "Persists per-server inbox activity cutoffs under sidebar.inbox.serverCutoffs so existing servers keep cutoff 0 while newly added servers start at Date.now() and hide older settled/archived sessions (except a selected archived session).",
+      "size": "S",
+      "status": "have it",
+      "rune_files": [
+        "features/restore/src/{lib,persist,state}.rs",
+        "apps/desktop/src/session/inbox/{cutoff,mod,model,order}.rs"
+      ],
+      "status_evidence": "PR #1983 (dev 92090b8dc8) ports reconcile/reconcile_app/for_server/passes/archived_passes in apps/desktop/src/session/inbox/cutoff.rs, ServerScope-keyed sidebar.inbox.serverCutoffs persistence in features/restore/src/{state,persist,lib}.rs, hydration sync and settled/archived cutoff filtering in model.rs, and inbox_order_key hashing in order.rs.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-366",
+      "window": "post-1120",
+      "pr": 67496,
+      "sha": "d69ee1e8c3",
+      "title": "fix(session-ui): keep the quotes story background under every case",
+      "merged": "2026-12-01",
+      "packages": [
+        "session-ui"
+      ],
+      "main_files": [
+        "packages/session-ui/src/message/user-message-quotes.lab.tsx"
+      ],
+      "summary": "Adds shrink-0 to the <section data-story-page> wrapper in packages/session-ui/src/message/user-message-quotes.lab.tsx so the web Lab story background does not shrink vertically under tall cases.",
+      "size": "XS",
+      "status": "not applicable",
+      "status_evidence": "Not applicable to Rune desktop: 1-line CSS change (+shrink-0 on line 658) inside packages/session-ui/src/message/user-message-quotes.lab.tsx (web Lab story harness Page wrapper only; 0 production session-ui files touched, 0 matching Rune desktop story). [verified-hunks]",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-367",
+      "window": "post-1120",
+      "pr": 67499,
+      "sha": "0389cad1b3",
+      "title": "feat(app): close pinned tabs from their right-click menu",
+      "merged": "2026-12-01",
+      "packages": [
+        "app"
+      ],
+      "main_files": [
+        "packages/app/src/shell/titlebar/pinned-area.tsx"
+      ],
+      "summary": "Adds a separator and Close tab menu item calling pins.close(props.pin) to the pinned session right-click context menu in packages/app/src/shell/titlebar/pinned-area.tsx.",
+      "size": "XS",
+      "status": "have it",
+      "rune_files": [
+        "apps/desktop/src/shell/view/sidebar/pinned_area.rs"
+      ],
+      "status_evidence": "PR #1991 (dev 7014d216e5) adds a menu separator and common.closeTab item calling pins::close(s, &pin, tx) in apps/desktop/src/shell/view/sidebar/pinned_area.rs::open_pin_menu for both vertical and horizontal pinned sessions, verified with headless UI proof across sidebar and top-tab pinned menus.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-368",
+      "window": "post-1120",
+      "pr": 64180,
+      "sha": "43a85e81ee",
+      "title": "refactor(desktop): simplify deep links and open sessions by id",
+      "merged": "2026-12-01",
+      "packages": [
+        "app",
+        "desktop"
+      ],
+      "main_files": [
+        "packages/app/src/shell/deep-links/machine.ts",
+        "packages/app/src/shell/deep-links/deep-links.tsx",
+        "packages/desktop/src/shared/deep-links.ts"
+      ],
+      "summary": "Simplifies deep-link delivery and adds opencode://session/<id> links that bypass folder confirmation, wait until tabs hydrate and the own server is ready, and probe the own server then other listed servers in order to open the session.",
+      "size": "M",
+      "status": "have it",
+      "rune_files": [
+        "apps/desktop/src/workspace/system/deep_links/{mod,dialog,parse}.rs",
+        "apps/desktop/src/kernel.rs"
+      ],
+      "status_evidence": "PR #1999 (dev 2560b09779) splits apps/desktop/src/workspace/system/deep_links/{mod,dialog,parse}.rs, adds DeepLink::Session and <scheme>://session/<id> parsing without folder confirmation, gates ready_servers on restore hydration, registers SessionLookups in apps/desktop/src/kernel.rs for sequential own-then-listed-server /api/session/{id} lookups, and adds --scene deep-link-session.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-369",
+      "window": "post-1120",
+      "pr": 67505,
+      "sha": "fc18f0a280",
+      "title": "fix(session-ui): show browser note selectors instead of repeating 'Browser annotation'",
+      "merged": "2026-12-01",
+      "packages": [
+        "app",
+        "session-ui"
+      ],
+      "main_files": [
+        "packages/session-ui/src/message/comment-card.tsx",
+        "packages/session-ui/src/message/user-message-quotes.tsx",
+        "packages/session-ui/src/components/message-part.css",
+        "packages/app/src/composer/editor/editor.tsx"
+      ],
+      "summary": "Shows the browser note's title (selector) as the CommentCard subtitle when commented and as the heading when uncommented, updates the card tooltip to show heading + detail, and removes the duplicate subtitle from inline user-message note references.",
+      "size": "S",
+      "status": "have it",
+      "rune_files": [
+        "crates/session-view/src/user_parts.rs",
+        "crates/session-view/src/user_quotes.rs",
+        "apps/desktop/src/surfaces/browser/scene.rs"
+      ],
+      "status_evidence": "PR #2005 (dev 0f4694fea3) updates crates/session-view/src/user_parts.rs::note_card (detail shows title || label when commented and subtitle || label when empty; heading falls back to title || label; tooltip shows heading\\ndetail when distinct; LTR subtitle), removes the repeated subtitle in crates/session-view/src/user_quotes.rs::note, and adds --scene browser-note-cards.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-370",
+      "window": "post-1120",
+      "pr": 67515,
+      "sha": "2c17863be2",
+      "title": "feat(session-ui): gate flattened Code Mode timeline behind New Code Mode timeline experiment",
+      "merged": "2026-12-01",
+      "packages": [
+        "app",
+        "session-ui"
+      ],
+      "main_files": [
+        "packages/app/src/settings/experimental/experimental.tsx",
+        "packages/app/src/settings/model.tsx",
+        "packages/session-ui/src/timeline-next/projection.ts",
+        "packages/session-ui/src/timeline-next/row.tsx",
+        "packages/session-ui/src/timeline-next/timeline-next.css",
+        "packages/session-ui/src/timeline-next/tools/script.tsx",
+        "packages/session-ui/src/timeline-next/tools/tool-display.tsx"
+      ],
+      "summary": "Adds the Experimental 'New Code Mode timeline' toggle (newCodeModeTimeline, default false) that flattens Code Mode execute scripts into native timeline rows even under full_codemode (keeping script file diff cards and edit deduplication), adds hover-only </> ExecuteDetails actions on flattened rows, and tightens open context-group spacing to 12 px.",
+      "size": "L",
+      "status": "have it",
+      "rune_files": [
+        "crates/opencode-i18n/locales/official/en.json",
+        "features/settings/src/{lib,prefs,pages/experimental,search/mod}.rs",
+        "crates/session-view/src/{lib,traits}.rs",
+        "crates/session-view/src/turns/{codemode,mod,view}.rs",
+        "crates/session-view/src/tools/{details,mod,codemode,error}.rs",
+        "crates/session-view/src/timeline/{span,projection,group_hash,mod}.rs",
+        "apps/desktop/src/shell/view/session/host.rs",
+        "apps/desktop/src/stories/timeline/tool_group.rs"
+      ],
+      "status_evidence": "PR #2012 (dev 4dbb8b0bde) ports Settings > Experimental New Code Mode timeline (newCodeModeTimeline, default false), TimelineHost::flatten_code_mode, projection/folding/memo gating, 12 pt uniform group spacing, hover </> ExecuteDetails actions on flattened rows, and --scene codemode-flattened-experiment, verified 5/5 PASS in headless UI proof.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-371",
+      "window": "post-1120",
+      "pr": 67519,
+      "sha": "92f399384e",
+      "title": "fix(session-ui): one separator for switches and failed compactions",
+      "merged": "2026-12-01",
+      "packages": [
+        "session-ui"
+      ],
+      "main_files": [
+        "packages/session-ui/src/timeline-next/projection.ts",
+        "packages/session-ui/src/timeline-next/row.tsx",
+        "packages/session-ui/src/timeline-next/separator.tsx",
+        "packages/session-ui/src/timeline-next/compaction.tsx",
+        "packages/session-ui/src/timeline/timeline-row.ts"
+      ],
+      "summary": "Collapses consecutive agent/model/location switch notices before one prompt into at most one agent+model separator and one location separator (dropping round-trip switches that return to the starting state, resolving multi-model switches from the first switch's previous), and omits the 'Compacting' start separator on failed compactions.",
+      "size": "M",
+      "status": "have it",
+      "rune_files": [
+        "crates/opencode-kit/src/model/{notice,preview}.rs",
+        "crates/session-view/src/compaction.rs",
+        "crates/session-view/src/timeline/{dividers,span,mod,delivery,rhythm}.rs",
+        "crates/session-view/src/turn_errors.rs",
+        "apps/desktop/src/session/timeline/agent_rows/event_marks_stories.rs"
+      ],
+      "status_evidence": "PR #2015 (dev 48af5536d1) omits Piece::Start on failed compactions (compaction.rs), adds NoticeKind::Moved.previous (opencode-kit/model/{notice,preview}.rs), adds dividers::pair_switches across all spans including the final span (span.rs, dividers.rs, RowContent::Notice alongside/from), adds turn_errors::switched_divider, and adds --scene switch-compaction-separators (verified 4/4 PASS in headless UI proof).",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-372",
+      "window": "post-1120",
+      "pr": 66619,
+      "sha": "4893de4daf",
+      "title": "refactor(app): rename the Lab test harness and fixtures",
+      "merged": "2026-12-01",
+      "packages": [
+        "app",
+        "gui-plugins",
+        "session-ui",
+        "ui"
+      ],
+      "main_files": [
+        "packages/lab/src/lab.tsx",
+        "packages/app/src/lab/catalog.ts",
+        "packages/app/playwright.components.config.ts"
+      ],
+      "summary": "Renames official's web Lab / Playwright component-test harness from packages/stories to packages/lab, renames story helper/fixture files and Playwright imports, and updates comments ('stories' -> 'pages') across app/ui/session-ui.",
+      "size": "XS",
+      "status": "not applicable",
+      "status_evidence": "Not applicable to Rune desktop: pure web Lab / Playwright harness rename (packages/stories -> packages/lab, *.lab.tsx, *.spec.ts, tailwind @source path, and 8 comment-only edits 'stories' -> 'pages'); zero runtime behavior changes.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-373",
+      "window": "post-1120",
+      "pr": 67542,
+      "sha": "387ef23e2d",
+      "title": "fix(app): ignore Stop right after a Send click",
+      "merged": "2026-12-01",
+      "packages": [
+        "app"
+      ],
+      "main_files": [
+        "packages/app/src/composer/editor/editor.tsx"
+      ],
+      "summary": "Ignores pointer clicks on Stop within 400 ms of a Send/Steer/Queue click in ComposerEditorSubmitButton and ComposerEditorTouchBar so double-clicking Send does not cancel the run it just started; keyboard Stop stays undelayed.",
+      "size": "XS",
+      "status": "have it",
+      "rune_files": [
+        "crates/session-view/src/composer/mod.rs",
+        "apps/desktop/src/shell/view/composer/touch.rs"
+      ],
+      "status_evidence": "PR #2026 (dev fc4ed1bb3c) adds STOP_AFTER_SEND_SECS (0.4 s) and explicit StopGuardState (record_send_click / stop_from_click) in crates/session-view/src/composer/mod.rs and apps/desktop/src/shell/view/composer/touch.rs while keeping keyboard Stop undelayed; verified 4/4 PASS in headless UI proof (double-click ignored at +150 ms, honored at +550 ms, keyboard Stop immediate).",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-374",
+      "window": "post-1120",
+      "pr": 67543,
+      "sha": "ec1c269ff4",
+      "title": "feat(session-ui): add execute details variants lab page",
+      "merged": "2026-12-01",
+      "packages": [
+        "session-ui"
+      ],
+      "main_files": [
+        "packages/session-ui/src/tools/execute-details-variants.lab.tsx",
+        "packages/session-ui/src/tools/execute-details-variants.css"
+      ],
+      "summary": "Adds a standalone web Lab exploration page (execute-details-variants.lab.tsx and execute-details-variants.css) comparing visual mockups for ExecuteDetails; zero production code touched.",
+      "size": "XS",
+      "status": "not applicable",
+      "status_evidence": "Not applicable to Rune desktop: standalone web Lab mockup page (execute-details-variants.lab.tsx + execute-details-variants.css only; 0 production session-ui/app files touched).",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-375",
+      "window": "post-1120",
+      "pr": 67565,
+      "sha": "544ff79bf1",
+      "title": "fix(app): stop remembering every @-mention session search result",
+      "merged": "2026-12-01",
+      "packages": [
+        "app"
+      ],
+      "main_files": [
+        "packages/app/src/composer/model.ts"
+      ],
+      "summary": "Keeps @-mention session search results in a local searchedSessions map instead of calling data.session.remember for every result, remembering a searched session only when actually selected.",
+      "size": "XS",
+      "status": "have it",
+      "rune_files": [
+        "features/mentions/src/lib.rs",
+        "features/mentions/src/badge.rs",
+        "features/mentions/src/refs.rs"
+      ],
+      "status_evidence": "Already satisfied by construction in Rune: @-mention session search (features/mentions/src/lib.rs:503-509, 568-577) stores results strictly in local Mentions.found (upsert_sessions(&mut m.found, list)) and never pushes search results into App.sessions; mention_title (badge.rs:28), session_ref_of (refs.rs:56), open_session_chip_menu (refs.rs:82), and index.rs:104 read local Mentions.found, and push_session_info (apps/desktop/src/session/composer/mentions.rs:107) runs only in open_mentioned (badge.rs:47-59) when a user opens an unloaded mentioned session. [verified-hunks]",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-376",
+      "window": "post-1120",
+      "pr": 67460,
+      "sha": "20cd1c12f2",
+      "title": "feat(plugin): let plugins edit or drop phone notifications",
+      "merged": "2026-12-01",
+      "packages": [
+        "core",
+        "plugin",
+        "schema"
+      ],
+      "main_files": [
+        "packages/plugin/src/effect/push.ts",
+        "packages/plugin/src/promise/push.ts",
+        "packages/core/src/push/watcher.ts",
+        "packages/schema/src/push.ts"
+      ],
+      "summary": "Adds experimental.push.hook('send') in the server plugin SDK (@opencode/plugin) and packages/core push watcher so server plugins can edit or skip mobile push notifications before delivery.",
+      "size": "XS",
+      "status": "not applicable",
+      "status_evidence": "Not applicable to Rune desktop: server-side mobile push notification plugin hook in packages/core/src/push/*, packages/plugin/src/{effect,promise}/push.ts, and packages/schema/src/push.ts only; zero app/ui/session-ui/gui-plugins/desktop changes.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-377",
+      "window": "post-1120",
+      "pr": 67461,
+      "sha": "8f9c5ac79e",
+      "title": "feat(plugin): let plugins send and clear phone notifications",
+      "merged": "2026-12-01",
+      "packages": [
+        "core",
+        "plugin"
+      ],
+      "main_files": [
+        "packages/plugin/src/effect/push.ts",
+        "packages/plugin/src/promise/push.ts",
+        "packages/core/src/plugin/host.ts",
+        "packages/core/src/push/sender.ts"
+      ],
+      "summary": "Adds experimental.push.send and experimental.push.clear to the server plugin SDK (@opencode/plugin) and packages/core push sender so server plugins can send and dismiss mobile push notifications directly.",
+      "size": "XS",
+      "status": "not applicable",
+      "status_evidence": "Not applicable to Rune desktop: server-side mobile push notification API in packages/core/src/{plugin/host,push/sender}.ts and packages/plugin/src/{effect,promise}/push.ts only; zero app/ui/session-ui/gui-plugins/desktop changes.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM"
+    },
+    {
+      "id": "UP-378",
+      "window": "post-1120",
+      "pr": 67580,
+      "sha": "e97c190252",
+      "title": "feat(browser): show session links and PR status on New tab",
+      "merged": "2026-12-02",
+      "packages": [
+        "gui-plugins"
+      ],
+      "main_files": [
+        "packages/gui-plugins/src/browser/session-links.ts",
+        "packages/gui-plugins/src/browser/github-pr.ts",
+        "packages/gui-plugins/src/browser/pr-status-icon.tsx",
+        "packages/gui-plugins/src/browser/new-tab.tsx",
+        "packages/gui-plugins/src/browser/address-field.tsx",
+        "packages/gui-plugins/src/browser/page-icon.tsx",
+        "packages/gui-plugins/src/browser/i18n/en.ts"
+      ],
+      "summary": "Extracts high-signal links (Console artifacts, GitHub repos/PRs/issues, local dev servers, preview tunnels) from recent session messages, open browser tabs, and session visits; displays a 'From this session' section above deduplicated 'Recent' visits on the side panel's New tab page with live public GitHub PR status icons and titles.",
+      "size": "L",
+      "status": "missing",
+      "rune_files": [
+        "apps/desktop/src/plugin_host/native/browser/{github_pr,session_links,web}.rs",
+        "apps/desktop/src/plugin_host/native/browser.rs",
+        "plugins/browser/{panel,init}.luau",
+        "plugins/browser/locales/en.json",
+        "plugins/browser/icons/{pr-open,pr-draft,pr-merged,pr-closed,console-logo,github}.svg",
+        "apps/desktop/src/stories/shell/side.rs"
+      ],
+      "status_evidence": "Open PR #2054 ports session-links extraction/caching/prioritization, TTL-cached public GitHub PR lookup (github_pr.rs via net_trust), PR status + Console + GitHub SVG icons, 'From this session' + deduplicated 'Recent' sections on New tab, and --scene browser-new-tab-links; awaiting CI and merge.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM",
+      "open_pr_note": "open PR #2054"
+    },
+    {
+      "id": "UP-379",
+      "window": "post-1120",
+      "pr": 67594,
+      "sha": "18f5774097",
+      "title": "fix(client): keep AppImage runtime env out of the background service",
+      "merged": "2026-12-01",
+      "packages": [
+        "client"
+      ],
+      "main_files": [
+        "packages/client/src/service-contender.ts"
+      ],
+      "summary": "Strips APPIMAGE, APPDIR, ARGV0, and OWD inherited from Desktop's Linux AppImage runtime before spawning the background opencode service so child tools do not mistake Desktop's AppImage for their own.",
+      "size": "XS",
+      "status": "missing",
+      "rune_files": [
+        "apps/desktop/src/workspace/servers/sidecar/shell_env.rs"
+      ],
+      "status_evidence": "Open PR #2062 strips APPIMAGE, APPDIR, ARGV0, and OWD in apps/desktop/src/workspace/servers/sidecar/shell_env.rs (service_env, cached_service_env, login_env, and probe_shell); awaiting CI and merge.",
+      "depends_on": "none",
+      "risks": "none",
+      "workstream": "UPSTREAM",
+      "open_pr_note": "open PR #2062"
     }
   ],
   "browser_security_review": {

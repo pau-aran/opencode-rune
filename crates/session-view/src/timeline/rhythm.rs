@@ -83,7 +83,7 @@ fn script_tag(id: &str) -> u64 {
 }
 
 /// A 28 pt trigger around a 16 pt line.
-const LINE_INSET: f32 = 6.0;
+pub(super) const LINE_INSET: f32 = 6.0;
 /// Half-leading over and under `md` in points, as Desktop trims it (`timeline-next.css:449-452`,
 /// `text-box: trim-both text`): Inter's ascent (1984/2048 em) and descent (494/2048) rounded to
 /// device pixels, the leading floored above them and the rest below, as Blink splits it and Rune
@@ -191,7 +191,7 @@ pub fn block_edges(b: &Block) -> Edges {
 fn edges_of(t: &Transcript, row: &RowContent) -> Option<Edges> {
     Some(match row {
         RowContent::User { .. } | RowContent::Pending { .. } => edges(Who::User, Item::Line, 0.0),
-        RowContent::Notice(i, ..) => match &t.messages[*i] {
+        RowContent::Notice { message, .. } => match &t.messages[*message] {
             Message::Notice(n) if crate::turn_errors::is_divider(n) => return None,
             Message::Notice(n) if matches!(n.kind, opencode_kit::model::NoticeKind::Finished(ref f) if f.subagent) => Edges { assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
             Message::Notice(n) if matches!(n.kind, opencode_kit::model::NoticeKind::Finished(_)) => Edges { reports: true, assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
@@ -213,6 +213,10 @@ fn edges_of(t: &Transcript, row: &RowContent) -> Option<Edges> {
             _ => prose(""),
         },
         RowContent::Turn { edges, .. } => *edges,
+        // A group's tool-result gallery keeps its own `S` (16 pt) top gap below the group and
+        // holds 8 pt bottom padding (`images::gallery`), spacing the row after it as an activity
+        // block (`M` 20 pt to prose/activity, `L` 32 pt to the next prompt).
+        RowContent::ToolImages { .. } => Edges { top: 0.0, bottom: 8.0, assistant_part: true, ..edges(Who::Agent, Item::Line, 0.0) },
         // The running turn's tail spaces itself; a finished turn's footer sits above the full `L` gap.
         RowContent::TurnFooter { .. } => edges(Who::Agent, Item::Prose, 0.0),
         _ => return None,
@@ -260,7 +264,7 @@ pub(super) fn space_at(t: &Transcript, out: &mut [RowSpec], at: std::ops::Range<
             match &mut out[i].content {
                 // Consecutive prompts hold together as a run (`TurnGap`), which spaces them.
                 RowContent::User { top, .. } | RowContent::Pending { top, .. } => if prev.who != Who::User && room > 0.0 { *top = room },
-                RowContent::Notice(_, _, pt) | RowContent::PendingNotice(_, _, pt) => *pt = room,
+                RowContent::Notice { pt, .. } | RowContent::PendingNotice(_, _, pt) => *pt = room,
                 RowContent::Error { pt, .. } | RowContent::TurnText { pt, .. } | RowContent::Turn { pt, .. } => *pt = room,
                 _ => {}
             }
@@ -287,7 +291,7 @@ pub(super) fn space_at(t: &Transcript, out: &mut [RowSpec], at: std::ops::Range<
 pub(super) fn top_of(row: &mut RowContent) -> Option<&mut f32> {
     match row {
         RowContent::User { top, .. } | RowContent::Pending { top, .. } => Some(top),
-        RowContent::Notice(_, _, pt) | RowContent::PendingNotice(_, _, pt) => Some(pt),
+        RowContent::Notice { pt, .. } | RowContent::PendingNotice(_, _, pt) => Some(pt),
         RowContent::Error { pt, .. } | RowContent::TurnText { pt, .. } | RowContent::Turn { pt, .. } => Some(pt),
         RowContent::UserImages { pt, .. } | RowContent::TurnDiff { pt, .. } => Some(pt),
         _ => None,
