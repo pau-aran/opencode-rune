@@ -10,6 +10,7 @@ pub mod extensions;
 pub mod general;
 pub mod models;
 pub mod notifications;
+pub mod pi_about;
 pub mod plugin_update;
 pub mod project;
 pub mod project_extensions;
@@ -707,7 +708,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
         Page::Shortcuts => shortcuts::view(s, p),
         Page::Servers => servers::view(s, p),
         Page::Experimental => experimental::view(s, p),
-        Page::About => about::view(s, p),
+        Page::About => pi_about::view(s, p),
         Page::Plugin(id) => plugin_page(s, p, id),
         Page::Project(dir, tab) => project::view(s, p, dir, *tab),
     }
