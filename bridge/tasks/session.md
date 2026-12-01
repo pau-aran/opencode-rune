@@ -1,0 +1,33 @@
+# session: a prompt typed in Rune streams Pi's reply
+
+Read `tasks/_wave2-common.md` first.
+
+## Goal
+In Rune running against the bridge: sessions list, a new session can be created, a prompt streams Pi's answer with reasoning and tool calls, the turn ends cleanly, stop works, and reopening the session shows the same transcript.
+
+## You own
+`src/translate/**`, `src/routes/session.ts`, `src/runtime.ts` (the object holding the pool and event bus that routes share), and their tests.
+
+## Build
+1. **Translation, as pure functions** (`src/translate/**`), typed against `src/opencode-api.d.ts` and Pi's types:
+   - Pi session summary to `Session.Info`.
+   - Pi entries and messages to `Session.Message.Info[]`: user, assistant (text, reasoning, tool with its result folded into the tool's state), compaction, bash execution. Message ids derive from Pi entry ids, so a reload yields the same ids as the live stream.
+   - Pi session events to OpenCode events, as a small explicit state machine per session (it must track the current assistant message and content ordinals). Pi's event reference: `docs/json.md` in Pi's docs.
+2. **Routes** (`src/routes/session.ts`): session list, create, get, delete, rename, messages, prompt, interrupt, and the active-sessions map. Follow `contract/endpoints.md` for the exact set Rune uses in the `session` and `interrupt` scenarios and the numbered event sequence of a turn.
+3. **Session creation:** the bridge makes the `ses_...` id (Rune sends only the directory) and Rune creates a session as soon as a project opens, before any prompt. Pi writes its file only on the first message, so a created-but-unprompted session lives in the bridge until then, without a Pi process.
+4. **Session-view reads:** the reads Rune fires when a session opens (inbox, permission, form, children; see "Opening a session view") answer with empty lists in the recorded shape.
+5. **Tools:** the recordings show OpenCode's Code Mode, where every tool is `execute`. Pi has ordinary tools. Emit Pi's real tool names in `session.tool.*`, serve the flag endpoint with Code Mode off, and confirm in Rune that a `read`, a `bash` and an `edit` call each render.
+6. **Sessions shared with the CLI:** sessions created by the `pi` CLI have UUID ids. Expose them to Rune under an id that satisfies the contract's `ses` prefix and maps back without stored state.
+7. **Shutdown:** closing the bridge closes the pool.
+
+## Model calls
+Routine tests use recorded Pi event fixtures: capture a few real turns once into `src/translate/fixtures/` and replay them. Live verification in Rune uses real Pi with the user's default model; keep it to the few turns the criteria need.
+
+## Ports and launch
+Sidecar port `3084` (isolated mode), as in `tasks/core.md`, with `RUNE_DIRS_ROOT=/tmp/pi-rune-session`. Pass `PI_CODING_AGENT_SESSION_DIR=/tmp/pi-rune-session/pi-sessions` to the bridge during tests so the user's real sessions are untouched; one final check lists the real default directory read-only.
+
+## Done when
+- Screenshots you looked at show, in Rune: a streamed answer containing a tool call and its output; the same session reopened after restarting the bridge with an identical transcript; a stopped turn.
+- A fixture test replays a recorded Pi turn through the event translator and checks the output against the turn sequence in `contract/endpoints.md`.
+- A session started in Rune opens in the `pi` CLI (`pi --session <id>`) with the same history.
+- `docs/translation.md` lists every Pi message and event type and what it maps to, including those deliberately dropped.

@@ -1,0 +1,89 @@
+import { timingSafeEqual } from "node:crypto";
+import { hostname, tmpdir } from "node:os";
+import { EventBus } from "./events";
+import type { PtySocketData } from "./local/pty";
+import type { components } from "./opencode-api";
+import { bootResponses } from "./routes/boot";
+import { createWorkspace } from "./routes/workspace";
+import { createCatalogRoutes } from "./routes/catalog";
+
+/** Start the HTTP bridge without launching Pi. A password is required in managed service mode. */
+export function startBridgeServer(options: {
+  hostname: string;
+  port: number;
+  version: string;
+  password?: string;
+}) {
+  const events = new EventBus();
+  const workspace = createWorkspace(events);
+  const credentials = options.password === undefined
+    ? undefined
+    : Buffer.from(`opencode:${options.password}`).toString("base64");
+  const routes = [
+    { method: "GET", pattern: new URLPattern({ pathname: "/api/info" }), handle: serverInfo },
+    { method: "GET", pattern: new URLPattern({ pathname: "/api/event" }), handle: eventStream },
+    ...workspace.routes,
+    ...createCatalogRoutes({ events }),
+    ...Object.entries(bootResponses).map(([pathname, response]) => ({
+      method: "GET",
+      pattern: new URLPattern({ pathname }),
+      handle: () => Response.json(response()),
+    })),
+  ];
+
+  function serverInfo(_: Request, server: Bun.Server<PtySocketData>) {
+    return Response.json({
+      version: options.version,
+      pid: process.pid,
+      hostname: hostname(),
+      urls: [server.url.origin],
+      paths: { tmp: tmpdir() },
+      capabilities: { persistentPty: true },
+    } satisfies components["schemas"]["ServerInfo"]);
+  }
+
+  function eventStream(request: Request, server: Bun.Server<PtySocketData>) {
+    server.timeout(request, 0);
+    return events.stream();
+  }
+
+  return Bun.serve<PtySocketData>({
+    hostname: options.hostname,
+    port: options.port,
+    websocket: workspace.websocket,
+    fetch(request, server) {
+      const url = new URL(request.url);
+      if (workspace.isTicketSocket(request.method, url)) {
+        return workspace.handleTicketSocket(request, server);
+      }
+      if (credentials !== undefined && !authorized(request.headers.get("authorization"), credentials)) {
+        const body: components["schemas"]["UnauthorizedErrorEncoded"] = {
+          _tag: "UnauthorizedError", message: "Invalid server credentials",
+        };
+        return Response.json(body, {
+          status: 401,
+          headers: { "WWW-Authenticate": 'Basic realm="OpenCode"' },
+        });
+      }
+      const route = routes.find(({ method, pattern }) => method === request.method && pattern.test(url));
+      if (route) return route.handle(request, server);
+      if (url.pathname.startsWith("/api/")) {
+        console.error(`UNHANDLED ${request.method} ${url.pathname}`);
+        return fallbackResponse(501, "Not implemented");
+      }
+      return fallbackResponse(404, "Not found");
+    },
+  });
+}
+
+// The contract has no 501 schema; keep the error untagged for Rune feature detection.
+function fallbackResponse(status: 404 | 501, message: string): Response {
+  const body: Pick<components["schemas"]["UnknownErrorEncoded"], "message"> = { message };
+  return Response.json(body, { status });
+}
+
+function authorized(header: string | null, expected: string): boolean {
+  const provided = header?.match(/^Basic +([A-Za-z0-9+/]+=*)$/i)?.[1];
+  return provided !== undefined && provided.length === expected.length
+    && timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+}

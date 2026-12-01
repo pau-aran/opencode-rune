@@ -1,0 +1,188 @@
+import { isAbsolute } from "node:path";
+import type { EventBus } from "../events";
+import type { components, paths } from "../opencode-api";
+import {
+  PiPoolCapacityError,
+  PiPoolClosedError,
+  PiProcessError,
+  PiProcessPool,
+  PiRpcCommandError,
+  type PiRpc,
+  type PiSessionSummary,
+} from "../pi/index";
+import { isThinkingLevel, type ModelRef, type PiThinkingLevel } from "../catalog/map";
+import { CatalogStore } from "../catalog/store";
+
+type Schemas = components["schemas"];
+
+export type CatalogSessionPool = {
+  acquire: (sessionId: string, cwd: string) => Promise<Pick<PiRpc, "request">>;
+  sessions: { list: (cwd?: string) => Promise<PiSessionSummary[]> };
+};
+
+export type CatalogRouteOptions = {
+  events: EventBus;
+  catalog?: CatalogStore;
+  pool?: CatalogSessionPool;
+  /** Resolve a session's project directory (e.g. from the session store for sessions not yet on disk). */
+  resolveSessionCwd?: (sessionId: string) => string | undefined | Promise<string | undefined>;
+};
+
+export type CatalogRoute = {
+  method: "GET" | "POST";
+  pattern: URLPattern;
+  handle: (request: Request) => Response | Promise<Response>;
+};
+
+type GetJson<P extends keyof paths> = paths[P] extends {
+  get: { responses: { 200: { content: { "application/json": infer T } } } };
+} ? T : never;
+
+/** Routes for Pi's provider, model, agent, command, and skill catalog plus session model switching. */
+export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[] {
+  const catalog = options.catalog ?? new CatalogStore();
+  let defaultPool: PiProcessPool | undefined;
+  const getPool = (): CatalogSessionPool => options.pool ?? (defaultPool ??= new PiProcessPool());
+  const modelSwitchPattern = new URLPattern({ pathname: "/api/session/:sessionID/model" });
+
+  function readRoute<P extends "/api/provider" | "/api/model" | "/api/model/default" | "/api/agent" | "/api/command" | "/api/skill">(
+    pathname: P,
+    select: (directory: string, snapshot: Awaited<ReturnType<CatalogStore["get"]>>) => GetJson<P>,
+  ): CatalogRoute {
+    return {
+      method: "GET",
+      pattern: new URLPattern({ pathname }),
+      handle: async (request) => {
+        const directory = locationDirectory(new URL(request.url));
+        try {
+          const snapshot = await catalog.get(directory);
+          return Response.json(select(directory, snapshot));
+        } catch (error) {
+          return serviceUnavailable(error);
+        }
+      },
+    };
+  }
+
+  return [
+    readRoute("/api/provider", (directory, s) => ({ location: { directory }, data: s.providers })),
+    readRoute("/api/model", (directory, s) => ({ location: { directory }, data: s.models })),
+    readRoute("/api/model/default", (directory, s) => ({ location: { directory }, data: s.defaultModel })),
+    readRoute("/api/agent", (directory, s) => ({ location: { directory }, data: [s.agent] })),
+    readRoute("/api/command", (directory, s) => ({ location: { directory }, data: s.commands })),
+    readRoute("/api/skill", (directory, s) => ({ location: { directory }, data: s.skills })),
+    {
+      method: "POST",
+      pattern: modelSwitchPattern,
+      handle: async (request) => {
+        const url = new URL(request.url);
+        const rawSessionId = modelSwitchPattern.exec(url)?.pathname.groups.sessionID;
+        if (!rawSessionId) return invalidRequest("Missing sessionID");
+        const sessionID = decodeURIComponent(rawSessionId);
+
+        const parsed = await parseModelSwitchBody(request);
+        if ("error" in parsed) return invalidRequest(parsed.error);
+
+        const pool = getPool();
+        const cwd = await resolveCwd(sessionID, url, pool, options.resolveSessionCwd);
+        if (cwd === undefined) return sessionNotFound(sessionID);
+
+        try {
+          const rpc = await pool.acquire(sessionID, cwd);
+          await rpc.request({ type: "set_model", provider: parsed.providerID, modelId: parsed.id });
+          if (parsed.variant !== undefined) {
+            await rpc.request({ type: "set_thinking_level", level: parsed.variant });
+          }
+        } catch (error) {
+          if (error instanceof PiRpcCommandError) return invalidRequest(error.detail);
+          return serviceUnavailable(error);
+        }
+
+        const model: ModelRef = {
+          id: parsed.id,
+          providerID: parsed.providerID,
+          ...(parsed.variant !== undefined ? { variant: parsed.variant } : {}),
+        };
+        options.events.publish("session.model.selected", { sessionID, model }, sessionID);
+        return new Response(null, { status: 204 });
+      },
+    },
+  ];
+}
+
+async function resolveCwd(
+  sessionID: string,
+  url: URL,
+  pool: CatalogSessionPool,
+  resolveSessionCwd?: CatalogRouteOptions["resolveSessionCwd"],
+): Promise<string | undefined> {
+  if (resolveSessionCwd) {
+    const resolved = await resolveSessionCwd(sessionID);
+    if (resolved) return resolved;
+  }
+  const existing = (await pool.sessions.list()).find((s) => s.id === sessionID);
+  if (existing) return existing.cwd;
+  return resolveSessionCwd ? undefined : locationDirectory(url);
+}
+
+type ParsedModelSwitch =
+  | { id: string; providerID: string; variant?: PiThinkingLevel }
+  | { error: string };
+
+async function parseModelSwitchBody(request: Request): Promise<ParsedModelSwitch> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return { error: "Request body must be valid JSON" };
+  }
+  if (!body || typeof body !== "object" || !("model" in body)) {
+    return { error: "Missing required field: model" };
+  }
+  const model = (body as { model?: unknown }).model;
+  if (!model || typeof model !== "object") return { error: "Field 'model' must be an object" };
+
+  const { id, providerID, variant } = model as Record<string, unknown>;
+  if (typeof id !== "string" || !id.trim()) return { error: "Field 'model.id' must be a non-empty string" };
+  if (typeof providerID !== "string" || !providerID.trim()) {
+    return { error: "Field 'model.providerID' must be a non-empty string" };
+  }
+  if (variant === undefined || variant === "" || variant === "default") {
+    return { id, providerID };
+  }
+  if (typeof variant !== "string" || !isThinkingLevel(variant)) {
+    return { error: `Unsupported thinking level: ${String(variant)}` };
+  }
+  return { id, providerID, variant };
+}
+
+function locationDirectory(url: URL): string {
+  const requested = url.searchParams.get("location[directory]");
+  return requested && isAbsolute(requested) ? requested : process.cwd();
+}
+
+function invalidRequest(message: string): Response {
+  const body: Schemas["InvalidRequestErrorEncoded"] = { _tag: "InvalidRequestError", message };
+  return Response.json(body, { status: 400 });
+}
+
+function sessionNotFound(sessionID: string): Response {
+  const body: Schemas["SessionNotFoundErrorEncoded"] = {
+    _tag: "SessionNotFoundError",
+    sessionID,
+    message: `Session not found: ${sessionID}`,
+  };
+  return Response.json(body, { status: 404 });
+}
+
+function serviceUnavailable(error: unknown): Response {
+  const message = error instanceof PiPoolCapacityError
+    ? "Pi process pool is busy"
+    : error instanceof PiPoolClosedError
+      ? "Pi process pool is closed"
+      : error instanceof PiProcessError
+        ? "Pi process is unavailable"
+        : "Pi catalog is unavailable";
+  const body: Schemas["ServiceUnavailableErrorEncoded"] = { _tag: "ServiceUnavailableError", message };
+  return Response.json(body, { status: 503 });
+}

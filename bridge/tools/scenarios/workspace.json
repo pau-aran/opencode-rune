@@ -1,0 +1,18 @@
+[
+  {"t": 3, "key": "project", "wait_s": 10},
+  {"t": 4, "key": "psw-+add", "wait_s": 5},
+  {"t": 5, "type": "file-dialog", "path": "/tmp/pi-rune-oracle/scratch"},
+  {"t": 8, "key": "side-toggle", "wait_s": 5},
+  {"t": 10, "type": "mark", "name": "files"},
+  {"t": 10, "key": "side-launch-file-open", "wait_s": 5},
+  {"t": 12, "type": "mark", "name": "read"},
+  {"t": 12, "key": "ft:calc.py", "wait_s": 5},
+  {"t": 15, "type": "mark", "name": "diff"},
+  {"t": 15, "key": "side-add-side", "wait_s": 5},
+  {"t": 16, "key": "side-launch-review-open", "wait_s": 5},
+  {"t": 19, "type": "mark", "name": "terminal"},
+  {"t": 19, "key": "side-add-side", "wait_s": 5},
+  {"t": 20, "key": "side-launch-terminal-new", "wait_s": 5},
+  {"t": 24, "type": "type", "text": "echo hi\n", "every": 0.02},
+  {"t": 30, "type": "mark", "name": "end"}
+]
