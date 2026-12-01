@@ -259,13 +259,17 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
 }
 
 /// The command that replaces the bundled CLI: OPENCODE_DESKTOP_SIDECAR_COMMAND in any build,
-/// split on whitespace (no quoting), else OPENCODE_DESKTOP_CLI_DEV in development builds
+/// split into arguments by split_command, else OPENCODE_DESKTOP_CLI_DEV in development builds
 /// (desktop-cli.ts:55-68). Official Desktop has no equivalent of the former; it lets a packaged
-/// build run another sidecar that speaks the same `serve --service` contract.
+/// build run another sidecar that speaks the same `serve --service` contract. An invalid
+/// OPENCODE_DESKTOP_SIDECAR_COMMAND is logged and treated as unset.
 fn override_command(env: &BTreeMap<String, String>) -> Option<Vec<String>> {
     let var = |k: &str| env.get(k).map(String::as_str).filter(|s| !s.trim().is_empty());
     if let Some(command) = var("OPENCODE_DESKTOP_SIDECAR_COMMAND") {
-        return Some(command.split_whitespace().map(str::to_owned).collect());
+        match split_command(command) {
+            Some(args) => return Some(args),
+            None => eprintln!("opencode-rune: ignoring OPENCODE_DESKTOP_SIDECAR_COMMAND: unterminated quote"),
+        }
     }
     let dev_dir = var("OPENCODE_DESKTOP_CLI_DEV").filter(|_| !packaged())?;
     Some(vec![
@@ -276,6 +280,35 @@ fn override_command(env: &BTreeMap<String, String>) -> Option<Vec<String>> {
         "--define=OPENCODE_VERSION=process.env.OPENCODE_VERSION".into(),
         "src/index.ts".into(),
     ])
+}
+
+/// Splits a command line on whitespace. Double quotes group text, spaces included, into one
+/// argument and may join adjacent text (`a"b c"` is `ab c`; `""` is an empty argument). Every
+/// other character, backslashes included, is literal, so Windows paths need no escaping:
+/// `"C:\Program Files\bun\bun.exe" run`. Returns None on an unterminated quote.
+fn split_command(command: &str) -> Option<Vec<String>> {
+    let parts: Vec<&str> = command.split('"').collect();
+    if parts.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut args = Vec::new();
+    let mut current: Option<String> = None;
+    for (i, part) in parts.into_iter().enumerate() {
+        if i % 2 == 1 {
+            current.get_or_insert_default().push_str(part);
+            continue;
+        }
+        for (j, word) in part.split(char::is_whitespace).enumerate() {
+            if j > 0 {
+                args.extend(current.take());
+            }
+            if !word.is_empty() {
+                current.get_or_insert_default().push_str(word);
+            }
+        }
+    }
+    args.extend(current);
+    Some(args)
 }
 
 fn find_bundled_cli(isolated: bool) -> Option<PathBuf> {
