@@ -31,7 +31,7 @@ pub fn trigger_time_span(row: &AutomationInfo, label: &str) -> Option<(String, S
             let rest = &label[end..];
             let trimmed = rest.strip_prefix(' ').unwrap_or(rest);
             let lead = rest.len() - trimmed.len();
-            if trimmed.len() >= 2 && matches!(trimmed.as_bytes()[0].to_ascii_uppercase(), b'A' | b'P') && trimmed.as_bytes()[1].to_ascii_uppercase() == b'M' {
+            if trimmed.len() >= 2 && matches!(trimmed.as_bytes()[0].to_ascii_uppercase(), b'A' | b'P') && trimmed.as_bytes()[1].eq_ignore_ascii_case(&b'M') {
                 end += lead + 2;
             }
             return Some((label[..start].to_owned(), label[start..end].to_owned(), label[end..].to_owned()));

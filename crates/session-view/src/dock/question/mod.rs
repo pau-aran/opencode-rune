@@ -483,7 +483,7 @@ pub fn key<S: DockHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
 pub(super) fn insert_typed_newline<S: DockHost>(s: &mut S, f: &Form, tab: usize) {
     let k = f.key(tab);
     let d = s.dock_mut();
-    let _ = d.typed.entry(k.clone()).or_insert_with(|| TextEdit::new("")).insert("\n");
+    d.typed.entry(k.clone()).or_insert_with(|| TextEdit::new("")).insert("\n");
     d.custom.insert(k.clone());
     if !f.multi(tab) {
         d.picks.remove(&k);

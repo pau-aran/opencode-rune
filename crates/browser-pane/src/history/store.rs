@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -17,10 +16,7 @@ const PRUNE_ROOM: usize = 500;
 const MAX_PER_HOST: usize = 500;
 
 fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    super::history_wall_time().as_millis() as i64
 }
 
 /// Persistent SQLite history store holding up to [`MAX_PAGES`] web pages with lazy in-memory
@@ -38,7 +34,7 @@ impl HistoryStore {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(directory, fs::Permissions::from_mode(0o700));
+            fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).ok();
         }
         let path = directory.join(FILE_NAME);
         let conn = Connection::open(&path).map_err(|e| format!("open history db: {e}"))?;
@@ -334,7 +330,7 @@ impl HistoryStore {
                 }
             }
         }
-        let _ = tx.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('adopted', '1')", []);
+        tx.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('adopted', '1')", []).ok();
         if tx.commit().is_ok()
             && let Some(idx) = self.index.as_mut()
         {
@@ -366,7 +362,7 @@ impl HistoryStore {
     /// Deletes every history row and reclaims freed pages (`PRAGMA secure_delete = ON` + `VACUUM`).
     pub fn clear(&mut self) -> Result<(), String> {
         self.conn.execute("DELETE FROM pages", []).map_err(|e| format!("clear history: {e}"))?;
-        let _ = self.conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+        self.conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);").ok();
         if let Some(idx) = self.index.as_mut() {
             idx.clear();
         }
@@ -374,7 +370,7 @@ impl HistoryStore {
     }
 
     fn ensure_index(&mut self) -> &mut PageIndex {
-        if self.index.is_none() {
+        self.index.get_or_insert_with(|| {
             let mut idx = PageIndex::default();
             if let Ok(mut stmt) = self.conn.prepare("SELECT id, url, title, visits, typed, visited FROM pages")
                 && let Ok(rows) = stmt.query_map([], row_to_visit)
@@ -383,9 +379,8 @@ impl HistoryStore {
                     idx.set(id, &visit);
                 }
             }
-            self.index = Some(idx);
-        }
-        self.index.as_mut().expect("index initialized")
+            idx
+        })
     }
 
     fn prune(&mut self, room: usize) {
@@ -398,7 +393,7 @@ impl HistoryStore {
         if let Ok(tx) = self.conn.transaction() {
             if let Ok(mut stmt) = tx.prepare("DELETE FROM pages WHERE id = ?1") {
                 for id in &drop_ids {
-                    let _ = stmt.execute([id]);
+                    stmt.execute([id]).ok();
                 }
             }
             if tx.commit().is_ok()

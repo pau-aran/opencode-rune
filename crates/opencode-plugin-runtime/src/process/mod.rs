@@ -275,7 +275,7 @@ static RESOLVER: OnceLock<Resolver> = OnceLock::new();
 /// before each plugin process starts (e.g. mapping bare `"opencode"` to the app's bundled/staged
 /// CLI and supplying the user's login-shell environment on Unix GUI launches).
 pub fn set_resolver(resolver: impl Fn(&str) -> Option<Resolved> + Send + Sync + 'static) {
-    let _ = RESOLVER.set(Box::new(resolver));
+    RESOLVER.set(Box::new(resolver)).ok();
 }
 
 /// Starts the supervisor with the plugins, so the first spawn finds it running.

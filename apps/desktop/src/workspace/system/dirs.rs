@@ -122,7 +122,7 @@ pub fn official() -> Vec<PathBuf> {
 
 /// The browser and office engines' folders (installed versions, profiles, sockets), shared
 /// with every Rune app: beside this app's, so `RUNE_DIRS_ROOT` moves them too.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), any(target_os = "macos", windows, feature = "office")))]
 pub fn engine() -> Option<AppDirs> {
     Some(app()?.sibling("co.anomaly.opencode"))
 }

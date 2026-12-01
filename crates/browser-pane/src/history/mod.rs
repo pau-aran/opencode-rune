@@ -18,3 +18,9 @@ pub mod store;
 pub use import::{ImportEngine, read_profile_history, read_profile_history_in, sweep_stale_import_dirs};
 pub use page::{FoundPage, MAX_PAGES, MAX_TITLE_LENGTH, MAX_URL_LENGTH, PageVisit, bare, page_key, page_title, web_page};
 pub use store::HistoryStore;
+
+// Browser history timestamps and scratch names use the real wall clock, not a harness clock.
+fn history_wall_time() -> std::time::Duration {
+    #[allow(clippy::disallowed_methods)]
+    rune::time::SystemTime::now().duration_since(rune::time::UNIX_EPOCH).unwrap_or_default()
+}

@@ -381,7 +381,7 @@ pub fn message_menu_items(app: &App, session: &str, message_id: &str, role: &str
                     continue;
                 }
             }
-            let enabled = enabled_fn.map_or(true, |f| {
+            let enabled = enabled_fn.is_none_or(|f| {
                 cx::enter(app, || script.eval_fn::<bool>(&f, (message_id.to_owned(), ctx.clone())).unwrap_or(true))
             });
             let icon = spec.icon.as_deref().map(|name| crate::plugin_host::icons::resolve(plugin_id, name));

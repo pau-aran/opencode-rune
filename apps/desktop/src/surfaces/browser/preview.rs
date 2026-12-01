@@ -702,7 +702,7 @@ fn dispatch_preview_fetch(
                         return false;
                     }
                     if is_artifact_entry && head.status == 404 {
-                        let _ = err_tx.send((tab_id, bound.generation, "browser.artifact.missing".into()));
+                        err_tx.send((tab_id, bound.generation, "browser.artifact.missing".into())).ok();
                         if let Some(w) = &waker {
                             w();
                         }

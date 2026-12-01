@@ -74,7 +74,7 @@ pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Option
     let project = info.and_then(|i| s.project_for_session_in(i, dir.unwrap_or(&i.directory)));
     let proj = dir.map(|d| super::project_or_dir(project, d)).unwrap_or_default();
     let trail = info.map(|i| ancestors(s, i)).unwrap_or_default();
-    let worktree = info.filter(|i| i.parent.is_none()).and_then(|_| dir).and_then(|d| super::location::worktree_name(project, d));
+    let worktree = info.filter(|i| i.parent.is_none()).and(dir).and_then(|d| super::location::worktree_name(project, d));
     let fit = fit(s, info, &proj, worktree.as_deref(), scope);
     let compact = fit.compact();
 

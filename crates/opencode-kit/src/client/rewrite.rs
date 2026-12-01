@@ -160,6 +160,7 @@ impl Server {
         self.rewrite_suffix(session, &current, &ordered, changed, None, abort, progress)
     }
 
+    #[allow(clippy::too_many_arguments, reason = "Keep rewriting inputs explicit for the scoped helper")]
     fn rewrite_suffix(
         &self,
         session: &str,

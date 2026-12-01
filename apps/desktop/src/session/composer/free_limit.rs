@@ -180,7 +180,7 @@ fn arm_expiry(s: &App, tx: &mut Tx) {
     }
     let remaining_ms = (at - *s.now_ms).max(0) as u64;
     // Wake once when the limit expires (capped at 1 h so wall-clock jumps still settle cleanly).
-    tx.wake_after(Duration::from_millis(remaining_ms.min(3_600_000).max(50)));
+    tx.wake_after(Duration::from_millis(remaining_ms.clamp(50, 3_600_000)));
 }
 
 fn formatted_reset(reset_at: Option<i64>, now_ms: i64) -> Option<String> {

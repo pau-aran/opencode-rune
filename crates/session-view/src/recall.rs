@@ -22,12 +22,14 @@ const ROWS_KEPT: usize = 256;
 /// The row handles a timeline holds before it lets the oldest go.
 const ROWS_MAX: usize = 2 * ROWS_KEPT;
 
+type RecallRowRects = HashMap<String, (Live<[f32; 4]>, u64)>;
+
 /// One timeline's last drawn frame.
 pub struct Marks {
     view: Live<[f32; 4]>,
     /// Each row's drawn rect, and when it was last built or shown (`touched`), so the rows a
     /// virtual list still mounts above and below the viewport keep theirs.
-    rows: RefCell<HashMap<String, (Live<[f32; 4]>, u64)>>,
+    rows: RefCell<RecallRowRects>,
     touched: Cell<u64>,
     visible: RefCell<Vec<String>>,
 }

@@ -659,7 +659,8 @@ impl BrowserHost {
         }
         // If this tab never opened in the engine (e.g. `RemoteServer` opened before proxy was live),
         // either promote it now that a valid proxy exists or keep failing closed (never infinite spin).
-        let mut promote_open: Option<((f32, f32), f32, Vec<String>, crate::protocol::ContextKind, bool, bool)> = None;
+        type PromotedTabContext = ((f32, f32), f32, Vec<String>, crate::protocol::ContextKind, bool, bool);
+        let mut promote_open: Option<PromotedTabContext> = None;
         if !t.has_engine_tab {
             if let crate::protocol::ContextKind::RemoteServer { server_id, proxy } = &mut t.context {
                 if proxy.is_none() {
@@ -1427,12 +1428,12 @@ impl BrowserHost {
         if is_site && (snap.zoom - want_zoom).abs() > 0.001 {
             self.send(HostMsg::SetZoom { tab_id: snap.tab_id, factor: want_zoom });
         }
-        let mut prompts = crate::prompts::TabPromptState::default();
-        prompts.document = snap.document;
-        prompts.agent_driven = snap.agent_driven;
-        if snap.agent_driven {
-            prompts.driver = Some(crate::prompts::TabDriver::Agent);
-        }
+        let prompts = crate::prompts::TabPromptState {
+            document: snap.document,
+            agent_driven: snap.agent_driven,
+            driver: snap.agent_driven.then_some(crate::prompts::TabDriver::Agent),
+            ..Default::default()
+        };
         if let Some(fav) = &snap.favicon && !snap.url.is_empty() && snap.url != "about:blank" {
             let (last, map) = self.tab_favicons.entry(snap.tab_id).or_default();
             *last = Some(fav.clone());

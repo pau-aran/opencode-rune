@@ -10,7 +10,8 @@ fn main() -> std::io::Result<()> {
     println!("cargo:rustc-check-cfg=cfg(bundle_assets)");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUNDLE_ASSETS");
     let locales = brand_build::rename(Path::new("locales"), &out)?;
-    let bundled = std::env::var("OPENCODE_RUNE_BUNDLE_ASSETS").as_deref() == Ok("1") && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
+    let bundled = std::env::var_os("OPENCODE_RUNE_BUNDLE_ASSETS").is_some_and(|value| value == "1")
+        && std::env::var_os("CARGO_CFG_TARGET_OS").is_some_and(|os| os == "macos");
     if !bundled {
         return rune_i18n::codegen::generate(&locales, &out);
     }

@@ -418,7 +418,11 @@ pub fn tree_scroll<H: 'static>(p: &Pal, key: &str, sid: &str, rows: El) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .on_scroll_offset(move |at: ScrollPos| TREE_SCROLLS.with_borrow_mut(|m| drop(m.insert(watched.clone(), [at.offset[1], at.viewport[1], at.max[1]]))));
+        .on_scroll_offset(move |at: ScrollPos| {
+            TREE_SCROLLS.with_borrow_mut(|m| {
+                let _previous = m.insert(watched.clone(), [at.offset[1], at.viewport[1], at.max[1]]);
+            });
+        });
     let scroll = opencode_ui::scroller::scroller(key)
         .bar(opencode_ui::scroller::Bar::Tree { fg: p.muted, bg: p.bg_base })
         .build::<H>(p, viewport, rows);

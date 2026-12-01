@@ -40,6 +40,8 @@ struct ModeInner {
     prewarm_started: bool,
 }
 
+type TunnelGrants = BTreeMap<(String, u16), Arc<(Mutex<bool>, Condvar)>>;
+
 /// Thread-safe controller for negotiated transport mode and per-target `tunnel.grant` gates.
 pub(super) struct TransportController {
     server: Server,
@@ -48,7 +50,7 @@ pub(super) struct TransportController {
     connection_id: String,
     inner: Mutex<ModeInner>,
     cv: Condvar,
-    grants: Mutex<BTreeMap<(String, u16), Arc<(Mutex<bool>, Condvar)>>>,
+    grants: Mutex<TunnelGrants>,
 }
 
 impl TransportController {
@@ -230,13 +232,13 @@ impl TransportController {
         std::thread::Builder::new()
             .name("browser-tunnel-grant".into())
             .spawn(move || {
-                let _ = ctrl.server.browser_rpc_tunnel_grant(
+                ctrl.server.browser_rpc_tunnel_grant(
                     &ctrl.location,
                     &ctrl.session_id,
                     &ctrl.connection_id,
                     &target,
                     &extra_ports,
-                );
+                ).ok();
                 let (lock, cv) = &*gate;
                 *lock.lock().unwrap_or_else(PoisonError::into_inner) = true;
                 cv.notify_all();
@@ -473,12 +475,12 @@ impl LegacyStream {
         if self.inner.closed.swap(true, Ordering::AcqRel) {
             return;
         }
-        let _ = self.inner.server.browser_rpc_tunnel_close(
+        self.inner.server.browser_rpc_tunnel_close(
             &self.inner.location,
             &self.inner.session_id,
             &self.inner.connection_id,
             &self.inner.tunnel_id,
-        );
+        ).ok();
     }
 
     fn is_reusable(&self) -> bool {
@@ -489,12 +491,12 @@ impl LegacyStream {
 impl Drop for LegacyInner {
     fn drop(&mut self) {
         if !self.closed.swap(true, Ordering::AcqRel) {
-            let _ = self.server.browser_rpc_tunnel_close(
+            self.server.browser_rpc_tunnel_close(
                 &self.location,
                 &self.session_id,
                 &self.connection_id,
                 &self.tunnel_id,
-            );
+            ).ok();
         }
     }
 }

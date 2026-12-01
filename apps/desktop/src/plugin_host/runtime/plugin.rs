@@ -13,6 +13,8 @@ pub use opencode_plugin_runtime::luau::Resource;
 
 use crate::plugin_host::cx::Dep;
 
+type PluginEventSubscription = (u64, String, Option<String>, Value);
+
 pub struct Half {
     pub id: Rc<str>,
     pub kind: Kind,
@@ -30,7 +32,7 @@ pub struct Half {
     /// Host signals by VM and name (`Sessions.Changed`), made as a field is first read.
     pub signals: RefCell<HashMap<(u64, String), Value>>,
     /// `Server:OnEvent(prefix, options?)` signals, by VM: `(vm_id, prefix, server_filter, signal)`.
-    pub events: RefCell<Vec<(u64, String, Option<String>, Value)>>,
+    pub events: RefCell<Vec<PluginEventSubscription>>,
     /// Fires a script signal, by VM: `function(s, ...) s:Fire(...) end`.
     pub fire: RefCell<HashMap<u64, Function>>,
     /// The editors the running setup made, by creation order: the n-th is the window's n-th

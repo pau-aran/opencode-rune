@@ -15,6 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+#[cfg(windows)]
 use base64::Engine as _;
 use serde::Deserialize;
 
@@ -65,6 +66,7 @@ fn user_home() -> PathBuf {
         .unwrap_or_default()
 }
 
+#[cfg(windows)]
 fn chromium_def(id: &'static str, name: &'static str, root: PathBuf) -> Definition {
     Definition {
         id,
@@ -499,6 +501,7 @@ struct LocalState {
     #[serde(default)]
     profile: Option<LocalStateProfile>,
     #[serde(default)]
+    #[cfg_attr(not(windows), allow(dead_code))]
     os_crypt: Option<LocalStateOsCrypt>,
 }
 
@@ -517,6 +520,7 @@ struct LocalStateProfileInfo {
 #[derive(Deserialize)]
 struct LocalStateOsCrypt {
     #[serde(default)]
+    #[cfg_attr(not(windows), allow(dead_code))]
     encrypted_key: Option<String>,
 }
 

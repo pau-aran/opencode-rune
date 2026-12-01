@@ -288,6 +288,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     page(p, "settings-models-page", head, body)
 }
 
+#[allow(clippy::too_many_arguments, reason = "Keep the settings row's render inputs and toggle callback explicit")]
 fn section_header_trigger<H: SettingsHost + 'static>(
     p: &Pal,
     key: &str,

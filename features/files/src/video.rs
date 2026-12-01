@@ -180,7 +180,7 @@ impl AuthVideoDownloads {
             .name("opencode-auth-video".into())
             .spawn(move || {
                 let res = srv.download_media_temp(&req, &ext);
-                let _ = tx.send((sid_owned, path_owned, attempt, res));
+                tx.send((sid_owned, path_owned, attempt, res)).ok();
                 if let Some(w) = waker {
                     w();
                 }
