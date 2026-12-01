@@ -8,7 +8,7 @@
 //! - `codemode_llm_tool`: `Model <label>` row
 //! - `repeated_read_tool`: repeated `Read <file> offset=… limit=… ×N` row
 
-use std::collections::BTreeSet;
+
 
 use opencode_kit::model::ToolStatus;
 use rune::{El, TextStyle, Tx, col, el, row, text};
@@ -22,7 +22,7 @@ use crate::focus::FocusExt;
 use crate::palette::Pal;
 use crate::style::{HOVER_FADE, INSTANT, TOOL_CODE, UI, arrow, readable};
 use crate::turns::codemode::{
-    CODEMODE_LLM_TOOL, CODEMODE_SEARCH_TOOL, collapse_execute_calls, repeat_count_of, script_runtime_error, split_tool_namespace,
+    CODEMODE_LLM_TOOL, CODEMODE_SEARCH_TOOL, normalized_tool_name, repeat_count_of, script_runtime_error, split_tool_namespace,
 };
 
 const CHIP_FONT: TextStyle = TextStyle::new(12.0, 440.0).mono().lh(16.0);
@@ -55,11 +55,14 @@ pub fn namespace_chip(p: &Pal, name: &str) -> El {
     row()
         .key(format!("ns-{name}"))
         .px(5.0)
-        .h(20.0)
+        .h(18.0)
         .center_y()
         .radius(5.0)
         .fill(p.layer2)
-        .border(1.0, p.border.alpha(0.7))
+        // Multiply existing border alpha by 0.7 (`color-mix(in srgb, border-base 70%, transparent)`),
+        // and lay out the 1 pt border outside the 5 pt horizontal padding (`timeline-next.css:713-726`).
+        .border(1.0, p.border.alpha(p.border.a * 0.7))
+        .border_layout()
         .child(text(name.to_owned()).font(CHIP_FONT).color(p.text))
 }
 
@@ -91,31 +94,37 @@ fn script_summary(metadata: &Value, status: &ToolStatus) -> Option<String> {
     {
         return Some(opencode_i18n::t!("ui.timeline.script.backgrounded").to_owned());
     }
-    let total = metadata["toolCalls"].as_array().map_or(0, Vec::len);
+    let raw = metadata["toolCalls"].as_array()?;
+    let total = raw.len();
     if total == 0 {
         return None;
     }
-    let collapsed = collapse_execute_calls(metadata);
-    if collapsed.is_empty() {
-        return Some(opencode_i18n::plural!("ui.tool.execute.calls", total));
-    }
-    let (mut reads, mut searches, mut commands, mut model_calls, mut subagents, mut edits) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
-    let mut namespaces: BTreeSet<String> = BTreeSet::new();
-    for call in &collapsed {
-        let n = call.count as usize;
-        match call.tool.as_str() {
-            "read" => reads += n,
-            "glob" | "grep" | "list" | CODEMODE_SEARCH_TOOL => searches += n,
-            "shell" => commands += n,
-            CODEMODE_LLM_TOOL => model_calls += n,
-            "subagent" => subagents += n,
-            "edit" | "write" | "patch" => edits += n,
+    let (mut valid, mut reads, mut searches, mut commands, mut model_calls, mut subagents, mut edits) =
+        (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+    let mut namespaces: Vec<String> = Vec::new();
+    for item in raw {
+        let Some((tool, _)) = normalized_tool_name(item) else {
+            continue;
+        };
+        valid += 1;
+        match tool.as_ref() {
+            "read" => reads += 1,
+            "glob" | "grep" | "list" | CODEMODE_SEARCH_TOOL => searches += 1,
+            "shell" => commands += 1,
+            CODEMODE_LLM_TOOL => model_calls += 1,
+            "subagent" => subagents += 1,
+            "edit" | "write" | "patch" => edits += 1,
             other => {
-                if let Some((ns, _)) = split_tool_namespace(other) {
-                    namespaces.insert(ns.to_owned());
+                if let Some((ns, _)) = split_tool_namespace(other)
+                    && !namespaces.iter().any(|seen| seen == ns)
+                {
+                    namespaces.push(ns.to_owned());
                 }
             }
         }
+    }
+    if valid == 0 {
+        return Some(opencode_i18n::plural!("ui.tool.execute.calls", total));
     }
     let mut parts: Vec<String> = Vec::new();
     if reads > 0 {
@@ -146,16 +155,40 @@ fn script_summary(metadata: &Value, status: &ToolStatus) -> Option<String> {
     }
 }
 
-/// Whether `mcp_tool` has args that warrant an expandable parameter card.
-pub fn mcp_expandable(input: &Value) -> bool {
+/// Whether `mcp_tool` has args that warrant an expandable parameter card (`codemode-tools.tsx:130-143`):
+/// true when args exceed 3 entries, contain multiline/long/nested values, OR when the inline
+/// preview overflows `available_w` horizontally.
+pub fn mcp_expandable_in(input: &Value, tool_name: &str, repeat: Option<u64>, available_w: f32) -> bool {
     let Some(obj) = input.as_object() else { return false };
     if obj.is_empty() {
         return false;
     }
-    if obj.len() > 3 {
+    if obj.len() > 3 || obj.values().any(|v| inline_value_preview(v).1) {
         return true;
     }
-    obj.values().any(|v| inline_value_preview(v).1)
+    let called_w = rune::text::measure(opencode_i18n::t!("ui.timeline.codemode.called"), &[], UI, None).0;
+    let chip_w = if split_tool_namespace(tool_name).is_some() {
+        rune::text::measure(tool_name, &[], CHIP_FONT, None).0 + 12.0 + 6.0
+    } else {
+        0.0
+    };
+    let badge_w = repeat.filter(|&n| n > 1).map_or(0.0, |n| {
+        let lbl = opencode_i18n::t!("ui.timeline.codemode.repeatCount", count = n.to_string());
+        rune::text::measure(&lbl, &[], BADGE_FONT, None).0 + 10.0 + 6.0
+    });
+    let mut inline = String::from("(");
+    for (idx, (k, v)) in obj.iter().take(3).enumerate() {
+        if idx > 0 {
+            inline.push_str(", ");
+        }
+        inline.push_str(k);
+        inline.push_str(": ");
+        inline.push_str(&inline_value_preview(v).0);
+    }
+    inline.push(')');
+    let args_w = rune::text::measure(&inline, &[], CHIP_FONT, None).0;
+    // Account for 6 pt gaps, group rail indent (14 pt), and 16 pt chevron + 6 pt gap room.
+    called_w + chip_w + 6.0 + args_w + badge_w + 42.0 > available_w
 }
 
 fn is_short_primitive(v: &Value) -> bool {
@@ -225,7 +258,8 @@ fn is_primitive_array(v: &Value) -> Option<&[Value]> {
 /// when args overflow or contain nested values.
 pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let entries: Vec<(&String, &Value)> = c.input.as_object().map(|m| m.iter().collect()).unwrap_or_default();
-    let expandable = mcp_expandable(c.input);
+    let repeat = repeat_count_of(c.metadata);
+    let expandable = mcp_expandable_in(c.input, c.name, repeat, super::lists::column(cx.session));
     let d = Display::of(s, cx, c, expandable);
     let id = format!("tool-{}", c.id);
     let called = opencode_i18n::t!("ui.timeline.codemode.called");
@@ -236,28 +270,55 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     };
     let mut words = row().key("words").gap(6.0).center_y().shrink().min_w(0.0).child(title);
     if split_tool_namespace(c.name).is_some() {
-        words = words.child(namespace_chip(p, c.name));
+        words = words.child(crate::style::align_baseline(namespace_chip(p, c.name), UI, CHIP_FONT));
     }
     if !entries.is_empty() && !(expandable && d.open()) {
-        let mut args_row = row().key("codemode-inline-args").dir(rune::Direction::Ltr).center_y().shrink().min_w(0.0);
-        args_row = args_row.child(text("(").font(CHIP_FONT).color(p.faint));
+        // Build the entire `(k1: v1, k2: v2, ...)` preview as one styled text run so earlier
+        // arguments stay intact and truncation/fade occurs only once at the far right edge
+        // (`codemode-tools.tsx:161-177`, `timeline-next.css:760-769`).
+        let mut buf = String::from("(");
+        let mut spans: Vec<rune::Span> = vec![rune::Span::new(0, 1).color(p.faint)];
         for (idx, (k, v)) in entries.iter().take(3).enumerate() {
             if idx > 0 {
-                args_row = args_row.child(text(", ").font(CHIP_FONT).color(p.faint));
+                let at = buf.len();
+                buf.push_str(", ");
+                spans.push(rune::Span::new(at, buf.len()).color(p.faint));
             }
+            let key_at = buf.len();
+            buf.push_str(k);
+            spans.push(rune::Span::new(key_at, buf.len()).color(p.muted));
+            let colon_at = buf.len();
+            buf.push_str(": ");
+            spans.push(rune::Span::new(colon_at, buf.len()).color(p.faint));
             let (preview, _) = inline_value_preview(v);
-            args_row = args_row
-                .child(text((*k).clone()).font(CHIP_FONT).color(p.muted))
-                .child(text(": ").font(CHIP_FONT).color(p.faint))
-                .child(readable(p, text(preview).font(CHIP_FONT).color(p.text).truncate_fade()).shrink().min_w(0.0));
+            buf.push_str(&preview);
         }
         if entries.len() > 3 {
-            args_row = args_row.child(text(", \u{2026}").font(CHIP_FONT).color(p.faint));
+            let at = buf.len();
+            buf.push_str(", \u{2026}");
+            spans.push(rune::Span::new(at, buf.len()).color(p.faint));
         }
-        args_row = args_row.child(text(")").font(CHIP_FONT).color(p.faint));
-        words = words.child(args_row);
+        let close_at = buf.len();
+        buf.push(')');
+        spans.push(rune::Span::new(close_at, buf.len()).color(p.faint));
+        words = words.child(crate::style::align_baseline(
+            readable(
+                p,
+                text(buf)
+                    .key("codemode-inline-args")
+                    .dir(rune::Direction::Ltr)
+                    .font(CHIP_FONT)
+                    .color(p.text)
+                    .spans(spans)
+                    .truncate_fade(),
+            )
+            .shrink()
+            .min_w(0.0),
+            UI,
+            CHIP_FONT,
+        ));
     }
-    if let Some(badge) = repeat_badge(p, repeat_count_of(c.metadata)) {
+    if let Some(badge) = repeat_badge(p, repeat) {
         words = words.child(badge);
     }
     let mut button = row().key(id.clone()).h(28.0).gap(6.0).center_y().shrink().min_w(0.0).child(words);
@@ -294,6 +355,7 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
             .role("button")
             .label(copy_label)
             .help(copy_label)
+            .help_above()
             .help_open(done)
             .size(24.0, 24.0)
             .center()
@@ -310,6 +372,13 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
                 }
             })
             .child(crate::copied::glyph_of(s, &copy_id, 14.0, p.text, &rune_theme_opencode::icons::COPY));
+        // Match `grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px;` (`timeline-next.css:811-815`)
+        // by sizing every key cell to the widest measured key in this card.
+        let key_w = entries
+            .iter()
+            .map(|(k, _)| rune::text::measure(k, &[], CHIP_FONT, None).0)
+            .fold(0.0f32, f32::max)
+            .ceil();
         let mut grid = col().key("codemode-params-grid").w_full().gap(5.0);
         for (k, v) in &entries {
             let val_el = if let Some(items) = is_primitive_array(v) {
@@ -333,17 +402,18 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
                 pills
             } else if v.is_array() || v.is_object() {
                 let pretty = serde_json::to_string_pretty(v).unwrap_or_default();
+                let vp = col().w_full().max_h(180.0);
+                let inner = col().w_full().px(8.0).py(6.0).child(readable(p, text(pretty).font(PILL_FONT).color(p.text).wrap()));
                 col()
                     .grow(1.0)
                     .shrink()
                     .min_w(0.0)
-                    .max_h(180.0)
-                    .px(8.0)
-                    .py(6.0)
+                    .mt(2.0)
                     .radius(4.0)
                     .fill(p.bg_base)
                     .border(0.5, p.border)
-                    .child(text(pretty).font(PILL_FONT).color(p.text).wrap())
+                    .clip_rounded(4.0)
+                    .child(crate::scroller::scroller(format!("json-{k}")).hidden(vp, inner))
             } else {
                 let (s, ink) = match v {
                     Value::Null => ("null".into(), p.muted),
@@ -352,14 +422,14 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
                     Value::String(s) => (s.clone(), p.text),
                     other => (other.to_string(), p.text),
                 };
-                text(s).font(TOOL_CODE.lh(16.0)).color(ink).wrap().grow(1.0).shrink().min_w(0.0)
+                readable(p, text(s).font(TOOL_CODE.lh(16.0)).color(ink).wrap_anywhere()).grow(1.0).shrink().min_w(0.0)
             };
             grid = grid.child(
                 row()
                     .w_full()
                     .gap(14.0)
                     .items_start()
-                    .child(text((*k).clone()).font(CHIP_FONT).color(p.muted))
+                    .child(text((*k).clone()).w(key_w).font(CHIP_FONT).color(p.muted))
                     .child(val_el),
             );
         }
@@ -371,12 +441,15 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
             .py(8.0)
             .radius(6.0)
             .fill(p.layer1)
-            .border(0.5, p.border)
+            .border(crate::scroller::border_width(0.5), p.border)
+            .border_layout()
             .hover_group()
             .hover_motion(INSTANT, INSTANT)
             .child(grid)
             .child(el().key("copy").pin(None, Some(4.0), Some(4.0), None).child(copy_btn.group_opacity(0.0, 1.0)));
-        body(card, false, 4.0)
+        // Open nested content starts the small gap below the trigger's 16 pt line (16 - 6 = 10 pt,
+        // `timeline-next.css:479-484`, matching `tools/console.rs:62`).
+        body(card, false, crate::timeline::rhythm::S - 6.0)
     })
 }
 

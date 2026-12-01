@@ -559,9 +559,7 @@ impl App {
         let mut changed = self.note_agent(ty, data, &sid);
         changed |= done.status | self.status_landed(ty, data);
         changed |= self.note_review_event(ty, data);
-        if ty == "filesystem.changed" {
-            crate::files::watch::changed(self, data);
-        }
+        crate::files::watch::on_event(self, ty, data, &sid);
         if ty.starts_with("pty.") || ty.starts_with("persistent-pty.") {
             changed |= self.apply_pty_event(ty, data);
         }
@@ -681,6 +679,7 @@ impl App {
             crate::settings::pages::extensions::on_config_updated(self);
             crate::settings::pages::project_extensions::on_updated(self, loc);
         }
+        changed |= crate::session::meta::flags::on_sse_event(self, ty, data);
         if done.project || done.renamed {
             self.session_search.invalidate();
             changed = true;
