@@ -1098,7 +1098,7 @@ export interface paths {
         put?: never;
         /**
          * Create a video generation
-         * @description Submit a video job to a video model using the server's base configuration and return its ID once the provider accepted it. The server polls the job and stores the finished videos as blobs; read the job with GET /api/experimental/generate/video/:id and the video with GET /api/experimental/blob/:id. Experimental: may change without compatibility guarantees.
+         * @description Submit a video job to a video model using the server's base configuration and return its ID once the provider accepted it. The server polls the job and stores the finished videos as blobs; read the job with GET /api/experimental/generate/video/:id and the video with GET /api/experimental/blob/:blobID/content. Experimental: may change without compatibility guarantees.
          */
         post: operations["experimental.generate.video.create"];
         delete?: never;
@@ -2288,7 +2288,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/experimental/blob/{id}": {
+    "/api/experimental/blob": {
         parameters: {
             query?: never;
             header?: never;
@@ -2296,10 +2296,62 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read a blob
-         * @description Stream a stored blob's bytes, such as a generated video, with single byte Range, ETag and 304 Not Modified support. A blob is deleted a week after it was stored. Experimental: may change without compatibility guarantees.
+         * List blobs
+         * @description List stored blobs newest first, one session's or every blob. Use cursor.next or cursor.previous to move through the pages. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.blob.list"];
+        put?: never;
+        /**
+         * Create blob
+         * @description Store the raw request body as a new blob. Its type is read from its first bytes, falling back to the request's content-type; an image's or video's size and a video's length are read from its headers. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.blob.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/blob/{blobID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get blob
+         * @description Read a stored blob's info. Its bytes are at /content. Experimental: may change without compatibility guarantees.
          */
         get: operations["experimental.blob.get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete blob
+         * @description Delete a blob and its bytes. Experimental: may change without compatibility guarantees.
+         */
+        delete: operations["experimental.blob.remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Update blob
+         * @description Change a blob's name or metadata. Its bytes, and what was read from them, never change. Experimental: may change without compatibility guarantees.
+         */
+        patch: operations["experimental.blob.update"];
+        trace?: never;
+    };
+    "/api/experimental/blob/{blobID}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read blob content
+         * @description Stream a stored blob's bytes, such as a generated video, with single byte Range, ETag and 304 Not Modified support. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.blob.content"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3492,12 +3544,96 @@ export interface components {
             automationID: string;
             message: string;
         };
-        /** @description A stored blob, such as a generated video, which outlives the job that made it */
-        "Blob.ID": string;
-        "Blob.Info": {
+        "Blob.Audio": {
+            /** @enum {string} */
+            type: "audio";
             id: components["schemas"]["Blob.ID"];
+            /** @description The session the blob was made in. A label only: deleting the session keeps the blob. */
+            sessionID?: components["schemas"]["Session.ID"] | null;
             mime: string;
             bytes: number;
+            name?: string | null;
+            metadata?: components["schemas"]["Blob.Metadata"] | null;
+            time: {
+                created: number;
+                updated: number;
+            };
+            /** @description Length in milliseconds, read from the bytes when stored. Missing when the headers don't say. */
+            durationMs?: number | null;
+        };
+        "Blob.File": {
+            /** @enum {string} */
+            type: "file";
+            id: components["schemas"]["Blob.ID"];
+            /** @description The session the blob was made in. A label only: deleting the session keeps the blob. */
+            sessionID?: components["schemas"]["Session.ID"] | null;
+            mime: string;
+            bytes: number;
+            name?: string | null;
+            metadata?: components["schemas"]["Blob.Metadata"] | null;
+            time: {
+                created: number;
+                updated: number;
+            };
+        };
+        /** @description A stored blob, such as a generated video or an uploaded image */
+        "Blob.ID": string;
+        "Blob.Image": {
+            /** @enum {string} */
+            type: "image";
+            id: components["schemas"]["Blob.ID"];
+            /** @description The session the blob was made in. A label only: deleting the session keeps the blob. */
+            sessionID?: components["schemas"]["Session.ID"] | null;
+            mime: string;
+            bytes: number;
+            name?: string | null;
+            metadata?: components["schemas"]["Blob.Metadata"] | null;
+            time: {
+                created: number;
+                updated: number;
+            };
+            /** @description Missing when the headers don't say. */
+            size?: components["schemas"]["Blob.Size"] | null;
+        };
+        "Blob.Info": components["schemas"]["Blob.Image"] | components["schemas"]["Blob.Video"] | components["schemas"]["Blob.Audio"] | components["schemas"]["Blob.File"];
+        /** @description Opaque pagination cursor returned as cursor.previous or cursor.next in the previous response. */
+        "Blob.ListCursor": string;
+        "Blob.ListResponse": {
+            data: components["schemas"]["Blob.Info"][];
+            cursor: {
+                previous?: components["schemas"]["Blob.ListCursor"] | null;
+                next?: components["schemas"]["Blob.ListCursor"] | null;
+            };
+        };
+        "Blob.Metadata": Record<string, unknown>;
+        /** @description Display size in pixels, rotation applied, read from the bytes when stored */
+        "Blob.Size": {
+            width: number;
+            height: number;
+        };
+        "Blob.UpdatePayload": {
+            name?: string | null;
+            /** @description Replaces the blob's metadata. At most 100 KB as JSON. */
+            metadata?: components["schemas"]["Blob.Metadata"] | null;
+        };
+        "Blob.Video": {
+            /** @enum {string} */
+            type: "video";
+            id: components["schemas"]["Blob.ID"];
+            /** @description The session the blob was made in. A label only: deleting the session keeps the blob. */
+            sessionID?: components["schemas"]["Session.ID"] | null;
+            mime: string;
+            bytes: number;
+            name?: string | null;
+            metadata?: components["schemas"]["Blob.Metadata"] | null;
+            time: {
+                created: number;
+                updated: number;
+            };
+            /** @description Missing when the headers don't say. */
+            size?: components["schemas"]["Blob.Size"] | null;
+            /** @description Length in milliseconds, read from the bytes when stored. Missing when the headers don't say. */
+            durationMs?: number | null;
         };
         BlobNotFoundErrorEncoded: {
             /** @enum {string} */
@@ -3684,6 +3820,7 @@ export interface components {
                 mcp_skills?: boolean;
                 compaction_jobs?: boolean;
                 sqlite_fts?: boolean;
+                google_ai_plan?: boolean;
                 browser_stream_tunnel?: boolean;
                 video_generate?: boolean | {
                     model?: string | {
@@ -4370,7 +4507,7 @@ export interface components {
             id: components["schemas"]["Generate.VideoID"];
             /** @enum {string} */
             status: "completed";
-            /** @description The finished videos, usually one. Read each with GET /api/experimental/blob/:id */
+            /** @description The finished videos, usually one. Read each with GET /api/experimental/blob/:blobID/content */
             blobs: components["schemas"]["Blob.Info"][];
         };
         "Generate.VideoError": {
@@ -15735,12 +15872,277 @@ export interface operations {
             };
         };
     };
+    "experimental.blob.list": {
+        parameters: {
+            query?: {
+                /** @description Only blobs made in this session. */
+                sessionID?: components["schemas"]["Session.ID"];
+                /** @description Maximum number of blobs to return. Defaults to 50. */
+                limit?: string;
+                /** @description Opaque cursor from a previous page's cursor.next or cursor.previous. It carries that page's filter, so sessionID is ignored. */
+                cursor?: components["schemas"]["Blob.ListCursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blob.ListResponse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Blob.ListResponse"];
+                };
+            };
+            /** @description InvalidCursorError | InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidCursorErrorEncoded"] | components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.blob.create": {
+        parameters: {
+            query?: {
+                /** @description A display name, such as the file name. */
+                name?: string;
+                /** @description The session the blob belongs with. A label only: deleting the session keeps the blob. */
+                sessionID?: components["schemas"]["Session.ID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Blob.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
     "experimental.blob.get": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: components["schemas"]["Blob.ID"];
+                blobID: components["schemas"]["Blob.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Blob.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description BlobNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.blob.remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blobID: components["schemas"]["Blob.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description <No Content> */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description BlobNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.blob.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blobID: components["schemas"]["Blob.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Blob.UpdatePayload"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Blob.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description BlobNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.blob.content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blobID: components["schemas"]["Blob.ID"];
             };
             cookie?: never;
         };
