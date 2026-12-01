@@ -9,11 +9,11 @@ pub const DLL: &str = "pi-rune.dll";
 /// The executable every install before Pi Rune's own names had: kept only to recognise what
 /// those installs registered (a taskbar pin, `opencode://`).
 pub const LEGACY_EXE: &str = "opencode-desktop.exe";
-/// Who Apps & features and the exe's version resource (CompanyName) say made the app: `OpenCode`,
-/// as OpenCode Desktop shows in both. A display name only; the signature the updater trusts is
-/// the certificate's (`updater::windows::EXPECTED_PUBLISHER` in the app).
-pub const PUBLISHER: &str = "OpenCode";
-pub const HOMEPAGE: &str = "https://opencode.ai";
+/// Who Apps & features and the exe's version resource (CompanyName) say made the app: Pi Rune's
+/// maintainer. A display name only; the signature the updater trusts is the certificate's
+/// (`updater::windows::EXPECTED_PUBLISHER` in the app).
+pub const PUBLISHER: &str = "pau-aran";
+pub const HOMEPAGE: &str = "https://github.com/pau-aran/pi-rune";
 /// The scheme OpenCode Desktop registers. The install takes it too, so `opencode://open?project=…`
 /// opens the project here; OpenCode Desktop takes it back each time it starts.
 pub const OPENCODE_SCHEME: &str = "opencode";
