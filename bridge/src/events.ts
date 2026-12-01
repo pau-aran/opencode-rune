@@ -16,12 +16,15 @@ const HEARTBEAT_MS = 10_000;
 const encoder = new TextEncoder();
 
 type Sink = (chunk: Uint8Array) => void;
+/** An extension-defined `pi.*` event (docs/extensions.md). */
+export type ExtensionEvent = { type: `pi.${string}`; data: unknown };
 
 /** Fan out OpenCode events to the bridge's open SSE connections. */
 export class EventBus {
   private sinks = new Set<Sink>();
   private seq = new Map<string, number>();
   private counter = 0;
+  private replay: () => ExtensionEvent[] = () => [];
 
   /** Broadcast an OpenCode event, optionally sequenced by durable aggregate and scoped to a directory. */
   publish<T extends EventType>(type: T, data: EventData<T>, aggregateID?: string, location?: { directory: string }): void {
@@ -40,6 +43,11 @@ export class EventBus {
     this.send({ id: this.eventId(), created: Date.now(), type, data });
   }
 
+  /** Send `source()`'s events to each new connection, right after server.connected. */
+  replayOnConnect(source: () => ExtensionEvent[]): void {
+    this.replay = source;
+  }
+
   /** Open an SSE stream whose first event is the server.connected handshake. */
   stream(): Response {
     let sink: Sink | undefined;
@@ -52,6 +60,7 @@ export class EventBus {
           id: this.eventId(), created: Date.now(), type: "server.connected", data: {},
         };
         sink(frame(connected));
+        for (const { type, data } of this.replay()) sink(frame({ id: this.eventId(), created: Date.now(), type, data }));
         timer = setInterval(() => sink?.(encoder.encode(": heartbeat\n\n")), HEARTBEAT_MS);
       },
       cancel: () => {

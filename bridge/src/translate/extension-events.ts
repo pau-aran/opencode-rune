@@ -1,7 +1,9 @@
 // Pi extension output as namespaced `pi.*` events on `/api/event` (docs/extensions.md).
-// Generic passthrough: the bridge forwards what an extension sent and keeps no state.
+// The bridge forwards what an extension sent and keeps the latest widgets and title per session,
+// which it replays to each new `/api/event` connection.
 
 import type { CustomMessageEntry } from "@earendil-works/pi-coding-agent";
+import type { EventBus } from "../events";
 import type { PiRpcEvent } from "../pi/index";
 
 /** `pi.widget`: an extension set (`lines`) or cleared (`null`) the widget under `key`. */
@@ -35,4 +37,38 @@ export function piExtensionEvent(sessionID: string, event: PiRpcEvent): PiExtens
     const { customType, content, display, details } = event.message;
     return { type: "pi.message", data: { sessionID, customType, content, display, details: details ?? null } };
   }
+}
+
+/** The extension state of one Pi process: what a newly connected client is sent. */
+type SessionState = { process: object; widgets: Map<string, PiWidgetEvent>; title?: PiTitleEvent };
+
+/** Forward Pi extension output as `pi.*` events and replay the current widgets and titles on each connection. */
+export function createExtensionEvents(events: EventBus) {
+  const sessions = new Map<string, SessionState>();
+  events.replayOnConnect(() => [...sessions.values()].flatMap(state => [...state.widgets.values(), ...(state.title ? [state.title] : [])]));
+
+  /** Note the Pi process behind a session's events. A new process starts with no widgets, as Pi's TUI does on rebind. */
+  function bind(sessionID: string, process: object) {
+    const state = sessions.get(sessionID);
+    if (state?.process === process) return;
+    for (const key of state?.widgets.keys() ?? []) {
+      events.publishExtension("pi.widget", { sessionID, key, lines: null, placement: "aboveEditor" } satisfies PiWidgetEvent["data"]);
+    }
+    sessions.set(sessionID, { process, widgets: new Map() });
+  }
+
+  /** Publish the `pi.*` event for a Pi event, if any, and keep it when it is state. */
+  function forward(sessionID: string, event: PiRpcEvent) {
+    const extension = piExtensionEvent(sessionID, event);
+    if (!extension) return;
+    const state = sessions.get(sessionID);
+    if (state && extension.type === "pi.widget") {
+      if (extension.data.lines) state.widgets.set(extension.data.key, extension);
+      else state.widgets.delete(extension.data.key);
+    }
+    if (state && extension.type === "pi.title") state.title = extension;
+    events.publishExtension(extension.type, extension.data);
+  }
+
+  return { bind, forward, drop: (sessionID: string) => void sessions.delete(sessionID) };
 }
