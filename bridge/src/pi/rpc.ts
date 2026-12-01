@@ -201,9 +201,9 @@ export class PiRpc {
 
   async #waitForStartup(): Promise<RpcSessionState> {
     const timer = setTimeout(() => {
-      this.#cause ??= new Error("Pi RPC startup did not answer get_state within 15 seconds");
+      this.#cause ??= new Error("Pi RPC startup did not answer get_state within 30 seconds");
       this.#stop();
-    }, 15_000);
+    }, 30_000);
     try {
       const { data } = await this.request({ type: "get_state" });
       this.#started = true;

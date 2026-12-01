@@ -35,8 +35,11 @@ test("real Pi correlates out-of-order responses and exchanges extension UI recor
     await client.sendExtensionUIResponse({ type: "extension_ui_response", id, value: "Résumé\u2028日本語" });
     expect((await prompt).data.disposition).toBe("handled");
     expect((await client.request({ type: "get_state" })).data.sessionName).toBe("Résumé\u2028日本語");
-    await expect(client.request({ type: "set_model", provider: "missing", modelId: "missing" }))
-      .rejects.toBeInstanceOf(PiRpcCommandError);
+    // Capture the rejection directly; Bun 1.4.5 on Windows can hang `expect(p).rejects` on a pending child-process pipe promise.
+    const missingModelError = await client
+      .request({ type: "set_model", provider: "missing", modelId: "missing" })
+      .then(() => undefined, (error: unknown) => error);
+    expect(missingModelError).toBeInstanceOf(PiRpcCommandError);
     expect(await client.close()).toBeUndefined();
     expect(await readFile(join(cwd, "shutdown.txt"), "utf8")).toBe("disposed");
   } finally {

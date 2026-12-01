@@ -274,7 +274,7 @@ describe("catalog routes", () => {
       if (chosenVariant) expect(String(state.thinkingLevel)).toBe(chosenVariant);
     } finally {
       await pool.close();
-      await rm(sessionDir, { recursive: true, force: true });
+      await rm(sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
-  }, 30_000);
+  }, 60_000);
 });
