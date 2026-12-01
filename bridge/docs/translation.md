@@ -15,7 +15,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `toolResult` | Folded into the matching assistant tool's completed or error state. Text results are preserved; image blocks, implementation-specific details and nested calls are not forwarded. |
 | `bashExecution` | `shell` with command, text output, exit code, and truncation/cancel state. This is different from an assistant's `bash` tool. |
 | `compaction` / `compactionSummary` | The persisted compaction entry becomes a completed `compaction` with its summary. The model-only `compactionSummary` role isn't repeated. Pi does not retain the reason on the entry; reload uses `auto`. |
-| `system`, `branchSummary`, `custom` / `custom_message` | Not printed in Rune's transcript. Pi still loads them for its own context. |
+| `system`, `branchSummary`, `custom` / `custom_message` | Not printed in Rune's transcript. Pi still loads them for its own context. Live custom messages also emit `pi.message`. |
 | `session_info` | Supplies session title, not a transcript item. |
 | `model_change`, `thinking_level_change`, `usage`, `context_edit`, `branch_summary`, `custom`, `label` entries | No standalone transcript items. Assistant model and usage are read from the recorded message. Context edits and branch summaries are Pi's model context, not rewrites of what Rune shows. |
 | No Pi idle message | Synthesized from the final assistant stop reason on reload. `aborted` maps to interrupted; `error` maps to failed. A tool-only step does not end the run. |
@@ -49,7 +49,8 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Rune rea
 | `extension_ui_request` (`select`, `confirm`, `input`, `editor`) | `form.created`: a single string choice, yes/no, or free-text field. The form stays in `GET /api/session/{id}/form` until answered or cancelled. Rune's question dock ignores input placeholders and editor prefill, though the bridge includes both in the form. |
 | `extension_ui_request` (`notify`) | `tui.toast.show`, using Pi's `info`, `warning` or `error` severity. This Rune version needs a Luau event listener to display it (see below). |
 | `extension_ui_request` (`setStatus`) | Dropped. Rune has no slot for Pi's keyed footer status. |
-| `extension_ui_request` (`setWidget`, `setTitle`, `set_editor_text`) | Forwarding hook for the separate extension seam. |
+| `extension_ui_request` (`setWidget`, `setTitle`) | `pi.widget` and `pi.title`; see [the extension event contract](extensions.md). The `pi-widget` plugin draws widgets; the title is available to plugins but does not rename the session. |
+| `extension_ui_request` (`set_editor_text`) | Dropped. The bridge does not replace Rune's composer text. |
 
 The `src/translate/fixtures/` turns were recorded from the unmodified Pi RPC subprocess during the Rune demo. RPC responses, system instructions, provider response IDs and diagnostics were removed. The tool turn preserves the documented step order, with three Pi tools rather than the oracle's one Code Mode `execute` call. The interrupted turn ended during reasoning, which Pi persisted as a partial block.
 

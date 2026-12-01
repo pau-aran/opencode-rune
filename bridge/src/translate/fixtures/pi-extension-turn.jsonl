@@ -1,0 +1,11 @@
+{"type":"extension_ui_request","id":"1f0d6950-3e98-40ab-9b3e-68016234df84","method":"setWidget","widgetKey":"seam","widgetLines":["seam widget: session started","no turns yet"]}
+{"type":"extension_ui_request","id":"45087032-7608-44bb-bb03-ace864fbe93e","method":"setWidget","widgetKey":"seam-below","widgetLines":["below the editor"],"widgetPlacement":"belowEditor"}
+{"type":"agent_start"}
+{"type":"turn_start"}
+{"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Reply with just the word ok."}],"timestamp":1796104402860}}
+{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Reply with just the word ok."}],"timestamp":1796104402860}}
+{"type":"extension_ui_request","id":"a347aed4-05f9-47e4-b2dc-3367636822df","method":"setWidget","widgetKey":"seam","widgetLines":["seam widget from a Pi extension","turns ended: 1","at 2026-12-01T05:53:25.017Z"]}
+{"type":"extension_ui_request","id":"ffaebfcd-c7da-4f0b-b4b4-7155d1433eb0","method":"setTitle","title":"pi seam - 1"}
+{"type":"message_start","message":{"role":"custom","customType":"seam-note","content":"seam custom message","display":true,"details":{"turns":1},"timestamp":1796104405018}}
+{"type":"message_end","message":{"role":"custom","customType":"seam-note","content":"seam custom message","display":true,"details":{"turns":1},"timestamp":1796104405018}}
+{"type":"agent_settled","aborted":false}

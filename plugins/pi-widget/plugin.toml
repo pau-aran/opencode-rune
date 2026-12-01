@@ -1,0 +1,6 @@
+#:schema ../plugin.schema.json
+id = "pi-widget"
+name = "Pi widgets"
+version = "0.1.0"
+contract = "1.6"
+description = "The text widgets a Pi extension sets with setWidget, across the foot of its session's window (bridge/docs/extensions.md)"
