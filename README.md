@@ -1,132 +1,79 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset="https://opencode.ai/brand/files/opencode-wordmark-transparent-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset="https://opencode.ai/brand/files/opencode-wordmark-transparent-light.svg" media="(prefers-color-scheme: light)">
-      <img src="https://opencode.ai/brand/files/opencode-wordmark-transparent-light.svg" alt="OpenCode" height="44">
-    </picture>
-  </a>
-</p>
+# Pi Rune
 
-<h3 align="center">OpenCode (Rune)</h3>
+Pi Rune is the [Rune](https://github.com/anomalyco/rune) desktop app from [OpenCode (Rune)](https://github.com/anomalyco/opencode-rune), driving an unmodified [Pi](https://github.com/earendil-works/pi) coding agent.
 
-<p align="center">
-  OpenCode Desktop, rewritten from scratch in Rust on <a href="https://github.com/anomalyco/rune">Rune</a>.<br>
-  10–100× faster and lighter. Native on macOS, Windows, and Linux — and the same app in the browser over WebGPU.
-</p>
+```
+Pi Rune desktop  ──HTTP + SSE (OpenCode /api)──▶  bridge  ──JSON lines──▶  pi --mode rpc
+(apps/, crates/,                                   (bridge/,                (the pi on PATH,
+ features/, plugins/)                              Bun + TypeScript)        unchanged)
+```
 
-<p align="center">
-  <a href="https://opencode.ai"><picture><source srcset="https://opencode.ai/brand/badges/opencode-built-with-a-dark-20.svg" media="(prefers-color-scheme: dark)"><source srcset="https://opencode.ai/brand/badges/opencode-built-with-a-light-20.svg" media="(prefers-color-scheme: light)"><img src="https://opencode.ai/brand/badges/opencode-built-with-a-light-20.svg" alt="Built with OpenCode" height="20"></picture></a>
-  <img src="https://img.shields.io/badge/engine-Rune-242424?style=flat-square&labelColor=161616" alt="Engine: Rune" height="20">
-  <img src="https://img.shields.io/badge/backends-Metal%20%C2%B7%20DX12%20%C2%B7%20Vulkan%20%C2%B7%20WebGPU-242424?style=flat-square&labelColor=161616" alt="Backends: Metal, DX12, Vulkan, WebGPU" height="20">
-</p>
+- **Desktop app** (`apps/`, `crates/`, `features/`, `plugins/`): OpenCode (Rune), a native Rust app on Rune, merged regularly from upstream. Pi Rune changes only its name, app ID, mark and a few plugins (see [Differences from upstream](#differences-from-upstream)).
+- **Bridge** (`bridge/`): serves the OpenCode server API that the desktop app expects and runs Pi behind it. Sessions are Pi's own, so `pi --session <id>` opens a session started in the app. See [`bridge/PLAN.md`](bridge/PLAN.md) and [`bridge/HANDOFF.md`](bridge/HANDOFF.md).
+- **Pi**: the `pi` on your `PATH` (override with `PI_RUNE_PI_BIN`), unmodified. Its models, settings, extensions and skills apply as they do in the terminal.
 
-<p align="center">
-  <picture>
-    <source srcset="docs/assets/app-hero-dark.png" media="(prefers-color-scheme: dark)">
-    <source srcset="docs/assets/app-hero-light.png" media="(prefers-color-scheme: light)">
-    <img src="docs/assets/app-hero-light.png" alt="OpenCode (Rune) session with native GPU generative UI, vector flowchart, and split diff review" width="100%">
-  </picture>
-</p>
+Pi Rune has no release builds and no updater: build it from source.
 
-## Try the `dev` build
+## Requirements
 
-No Electron, no DOM, no Chromium at startup. Download the latest `dev` build:
+- Rust (the toolchain in `rust-toolchain.toml` installs itself through `rustup`).
+- [Bun](https://bun.sh) for the bridge.
+- Pi: `npm install -g @earendil-works/pi-coding-agent`, signed in to at least one model provider.
 
-| Platform | Download (`dev`) |
-| --- | --- |
-| **macOS** | [Apple Silicon (`.dmg`)](https://anoma.ly/release/opencode/desktop-rune/dev/macos-arm64-dmg) · [Intel (`.dmg`)](https://anoma.ly/release/opencode/desktop-rune/dev/macos-x64-dmg) |
-| **Windows** | [x64 setup](https://anoma.ly/release/opencode/desktop-rune/dev/windows-x64-setup) · [arm64 setup](https://anoma.ly/release/opencode/desktop-rune/dev/windows-arm64-setup) |
-| **Linux x64** | [AppImage](https://anoma.ly/release/opencode/desktop-rune/dev/linux-x64-appimage) · [DEB](https://anoma.ly/release/opencode/desktop-rune/dev/linux-x64-deb) · [RPM](https://anoma.ly/release/opencode/desktop-rune/dev/linux-x64-rpm) |
-| **Linux arm64** | [AppImage](https://anoma.ly/release/opencode/desktop-rune/dev/linux-arm64-appimage) · [DEB](https://anoma.ly/release/opencode/desktop-rune/dev/linux-arm64-deb) · [RPM](https://anoma.ly/release/opencode/desktop-rune/dev/linux-arm64-rpm) |
-
-<sub>Set <code>chmod +x</code> on Linux AppImage files. macOS and Windows <code>dev</code> builds auto-update in the background. Want to test a pull request alongside <code>dev</code>? See <a href="docs/trying-opencode-rune.md">docs/trying-opencode-rune.md</a>. Release channels and signing: <a href="docs/releasing.md">docs/releasing.md</a>.</sub>
-
-## What's inside
-
-<p align="center">
-  <img src="docs/assets/showcase-terminal.png" alt="Side tabs, session timeline, and Ghostty-VT terminal pane" width="49%">
-  <img src="docs/assets/showcase-diagram.png" alt="Native GPU vector sequence diagram in light mode" width="49%">
-</p>
-<p align="center">
-  <img src="docs/assets/showcase-appearance.png" alt="Settings Appearance showing Windfoil GPU outline text rendering" width="49%">
-  <img src="docs/assets/showcase-egg.png" alt="New-session wordmark Easter egg: 800-pin 3D GPU board and lodger" width="49%">
-</p>
-
-- **Windfoil GPU text.** Draws each glyph's exact coverage directly from its vector outline on the GPU, so text stays sharp while zooming or moving.
-- **Zero Chromium at startup.** The built-in browser pane (`⌃⌘B` / `Ctrl+Alt+B`) fetches an isolated CEF sidecar (`apps/browser-engine`) lazily on demand. If you never open it, you never pay for it.
-- **Real native engines.** **Ghostty-VT** (`libghostty-vt`) terminal tabs, virtualized syntax-highlighted code and split diffs (`opencode-code-view`), native GPU ```` ```ui ```` generative UI and vector diagrams (`rune-parts`), lazy-downloaded Word/Excel/PowerPoint previews (`apps/office-engine` + `office-protocol`), local **Hex** voice dictation (`hex-client`), crash-safe SQLite with an mmap draft journal (`opencode-storage`), and 63 locales with RTL.
-- **0 ms UI iteration.** Built-in `--!strict` Luau plugins (`plugins/*`) reload live in place with `--plugin-hot` without touching `rustc`.
-- **Headless eyes, zero tests.** By policy, this repo has no automated tests or mocks (*"Application code is truth"*, see [AGENTS.md](AGENTS.md)). The binary renders any scene or 111-story playground view offscreen to PNG (`--snap`), dumps its live element tree (`--tree`), and replays scripted input (`--script`).
-- **Weird things built right in.** Pull on the final `e` of the wordmark on a new-session tab — something lives inside it, and pulling it out pops the letters into an 800-pin 3D GPU board and Brick Breaker with synthesized sound (`features/egg`). Press `⌘⇧⌥R` (`Dev › Rewind`) to freeze the last minute of layout frames and scrub a glitch frame by frame.
-
-## Run from source
+## Build
 
 ```sh
-cargo run -p opencode-desktop -- --live
+cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs
+(cd bridge && bun install)
 ```
 
-For fast local iteration (skips debuginfo, Office fonts, and standalone story modules, and enables Luau `--plugin-hot` live reload):
+The app is `target/dev-fast/opencode-desktop`. `--profile release` builds an optimised app, which takes much longer ([docs/fast-builds.md](docs/fast-builds.md)).
+
+## Run
+
+**Bridge as the app's server** (the app starts and stops it): point the app's sidecar at the bridge. The command is split on whitespace, so the path can't contain spaces.
 
 ```sh
-scripts/dev-fast.sh          # macOS / Linux
-pwsh scripts/dev-fast.ps1    # Windows
+OPENCODE_DESKTOP_SIDECAR_COMMAND="bun run $PWD/bridge/src/index.ts" target/dev-fast/opencode-desktop --live
 ```
 
-To scaffold a new Luau plugin (`plugins/<id>/`) or decoupled Rust feature crate (`features/<id>/`), run `scripts/new-feature.sh` (or `pwsh scripts/new-feature.ps1`). See [docs/fast-builds.md](docs/fast-builds.md) for profiles, `sccache`, and fast linkers, and [`crates/opencode-plugin-spec/docs/writing-a-plugin.md`](crates/opencode-plugin-spec/docs/writing-a-plugin.md) for the plugin guide.
+**Bridge on its own**, for working on it:
 
-### Other targets
-
-| Target | Command |
-| --- | --- |
-| **Standalone `session-view` playground** (no server) | `cargo run -p session-view --example read_only` |
-| **Local macOS `.app`** (`~/Applications/OpenCode (Rune).app`) | `apps/desktop/scripts/dev.sh` (or `--release`) |
-| **Browser `wasm32`/WebGPU** (`apps/web`) | `pwsh scripts/web.ps1` |
-
-> **Release builds:** `--profile release` is what ships — fat LTO, one codegen unit, plus the PGO profiles in `apps/desktop/pgo/` via `pwsh apps/desktop/scripts/release.ps1` (Windows x64) and `apps/desktop/scripts/build-app.sh` (Apple Silicon macOS). A plain `cargo build --release` omits the PGO profile and takes 25–60 minutes and ~10 GB RAM for one `rustc`. Use `--profile release-quick` or `--profile release-thin` for fast optimized iteration ([docs/fast-builds.md](docs/fast-builds.md)).
-
-## Architecture
-
-Organized by **progressive disclosure** across four tiers: start at Tier 1 and step down only when a feature needs lower-level metal. Full crate inventory, dependency graph, and wiring guide live in [ARCHITECTURE.md](ARCHITECTURE.md).
-
-<p align="center">
-  <picture>
-    <source srcset="docs/assets/architecture-dark.svg" media="(prefers-color-scheme: dark)">
-    <source srcset="docs/assets/architecture-light.svg" media="(prefers-color-scheme: light)">
-    <img src="docs/assets/architecture-light.svg" alt="OpenCode (Rune) four-tier progressive disclosure architecture" width="100%">
-  </picture>
-</p>
-
-| Tier | Path | Purpose |
-| --- | --- | --- |
-| **Tier 1** | `plugins/*` | Built-in `--!strict` Luau plugins (panels, dialogs, commands, server sources); hot-reloads without touching Rust |
-| **Tier 2** | `features/*` | Decoupled Rust feature crates (`opencode-feature-*`) with zero cross-feature deps and non-generic `&mut dyn *Host` boundaries |
-| **Tier 3** | `crates/*` | Shell kernel (`opencode-kernel`), UI foundation (`opencode-ui`), headless runtime (`opencode-runtime`), platform/storage/search/i18n/plugin-runtime libraries, and embeddable crates (`session-view`, `opencode-code-view`, `opencode-kit`, `rune-parts`, `terminal`, `browser-pane`, `office-preview`, `project-icon`, `hex-client`, `otlp-lite`) |
-| **Tier 4** | `apps/*` | Host shells and packaging: `apps/desktop` (`opencode-desktop` lib + native bin), `apps/web` (`opencode-web` wasm32/WebGPU), `apps/installer` (`opencode-rune-setup`), and `apps/browser-engine` (on-demand CEF sidecar, excluded from workspace) |
-
-<details>
-<summary><strong>Embedding <code>session-view</code> in another Rune app</strong></summary>
-
-<br>
-
-Add git dependencies from this repository pinned to a commit rev matching your `anomalyco/rune` pin:
-
-```toml
-opencode-kit = { git = "https://github.com/anomalyco/opencode-rune", rev = "<rev>" }
-session-view = { git = "https://github.com/anomalyco/opencode-rune", rev = "<rev>" }
+```sh
+(cd bridge && bun run src/index.ts serve --port 4310)
+target/dev-fast/opencode-desktop --live --server http://127.0.0.1:4310
 ```
 
-Hold a `session_view::ViewState` on your app state (calling `view.setup(waker, headless)` during setup), implement `session_view::TimelineHost` (using `session_view::delegate_view_state!` for the state accessors), drive `session_view::poll(s, now, tx)` each frame, and render `session_view::read_only(s, p, id, transcript)` or `session_view::timeline_area(s, p, id, transcript, pills, header)` alongside `session_view::overlays(s, p, cx)`. See [`crates/session-view/examples/read_only.rs`](crates/session-view/examples/read_only.rs) for a complete minimal host.
-
-</details>
+Pi Rune keeps its settings in its own folder (`pi-rune`: `~/.local/share/pi-rune` on Linux, `~/Library/Application Support/pi-rune` on macOS, `%APPDATA%\pi-rune` on Windows; `pi-rune.debug` for a debug or `dev-fast` build), apart from OpenCode (Rune)'s. `RUNE_DIRS_ROOT=<folder>` moves every folder the app writes under `<folder>`, for a throwaway run.
 
 ## Checks
 
-This repo has no automated tests (see [AGENTS.md](AGENTS.md)). Verify changes by running the app and the cheap pre-push guardrails (architecture layers, file size, folder shape, dialog sizes, and generated tables; rules in [ARCHITECTURE.md](ARCHITECTURE.md)):
-
 ```sh
-scripts/guardrails.sh          # macOS / Linux / Git Bash
-pwsh scripts/guardrails.ps1    # Windows PowerShell
+scripts/guardrails.sh                        # the app: architecture, file size and table checks
+(cd bridge && bun run typecheck && bun test) # the bridge
 ```
 
-Run `scripts/clippy.sh` separately for workspace-wide `-D warnings` checks across feature sets.
+The app has no automated tests by upstream policy ([AGENTS.md](AGENTS.md)); check a change by running it. The bridge's tests include a replay of recorded OpenCode traffic ([`bridge/docs/parity.md`](bridge/docs/parity.md)).
+
+## Differences from upstream
+
+Outside `bridge/`, Pi Rune changes as few lines as it can, because every changed line is a merge conflict with upstream:
+
+- Name **Pi Rune** and app ID **`dev.pauaran.pi-rune`** (data folder `pi-rune`, URL scheme `pi-rune`).
+- No self-update: upstream's release feed ships OpenCode (Rune), which must not replace Pi Rune.
+- The pi mark, `OPENCODE_DESKTOP_SIDECAR_COMMAND`, and the `plugins/pi-toast` and `plugins/pi-widget` plugins for Pi's extension UI.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the app's crates and how they fit together.
+
+## Credits and licenses
+
+Pi Rune builds on:
+
+| Project | By | License |
+| --- | --- | --- |
+| [OpenCode (Rune)](https://github.com/anomalyco/opencode-rune): the desktop app this repository is forked from | Anomaly | MIT ([LICENSE](LICENSE)) |
+| [Rune](https://github.com/anomalyco/rune): the UI engine | Anomaly | MIT |
+| [OpenCode](https://github.com/anomalyco/opencode): the server API the bridge speaks, and the reference for the app's behaviour | Anomaly (opencode) | MIT |
+| [Pi](https://github.com/earendil-works/pi): the coding agent (`@earendil-works/pi-coding-agent`) | Earendil Works | MIT |
+
+The app's bundled third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Pi Rune is not affiliated with or endorsed by Anomaly, OpenCode or Earendil Works.
