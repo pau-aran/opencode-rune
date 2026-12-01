@@ -31,7 +31,8 @@ pub(super) struct ResolvedCli {
     /// Set only when we staged a bundled binary into <data>/cli/<stage>/, so clean_stages
     /// never touches external/official-Desktop directories.
     pub(super) staged_binary: Option<PathBuf>,
-    /// True when resolved from a bundled binary or OPENCODE_DESKTOP_CLI_DEV.
+    /// True when resolved from a bundled binary, OPENCODE_DESKTOP_SIDECAR_COMMAND or
+    /// OPENCODE_DESKTOP_CLI_DEV.
     pub(super) bundled: bool,
 }
 
@@ -98,17 +99,8 @@ pub(super) fn resolve_fast(env: &BTreeMap<String, String>, isolated: bool) -> Op
     {
         return Some(cli.command.clone());
     }
-    if !packaged()
-        && let Some(dev_dir) = env.get("OPENCODE_DESKTOP_CLI_DEV").map(String::as_str).filter(|s| !s.is_empty())
-    {
-        return Some(vec![
-            "bun".into(),
-            "run".into(),
-            "--cwd".into(),
-            dev_dir.into(),
-            "--define=OPENCODE_VERSION=process.env.OPENCODE_VERSION".into(),
-            "src/index.ts".into(),
-        ]);
+    if let Some(command) = override_command(env) {
+        return Some(command);
     }
     if let Some(bundled) = find_bundled_cli(isolated) {
         return Some(vec![bundled.to_string_lossy().into_owned()]);
@@ -231,28 +223,14 @@ pub(super) fn clean_stages(staged_binary: &Path, keep: &[String]) {
 }
 
 fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<ResolvedCli, String> {
-    // 1. Development CLI override (desktop-cli.ts:55-68).
-    if !packaged()
-        && let Some(dev_dir) = env.get("OPENCODE_DESKTOP_CLI_DEV").map(String::as_str).filter(|s| !s.is_empty())
-    {
+    // 1. Sidecar command or development CLI override (desktop-cli.ts:55-68).
+    if let Some(command) = override_command(env) {
         let version = env
             .get("OPENCODE_VERSION")
             .cloned()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "local".into());
-        return Ok(ResolvedCli {
-            version: Some(version),
-            command: vec![
-                "bun".into(),
-                "run".into(),
-                "--cwd".into(),
-                dev_dir.into(),
-                "--define=OPENCODE_VERSION=process.env.OPENCODE_VERSION".into(),
-                "src/index.ts".into(),
-            ],
-            staged_binary: None,
-            bundled: true,
-        });
+        return Ok(ResolvedCli { version: Some(version), command, staged_binary: None, bundled: true });
     }
 
     // 2. Bundled opencode-cli shipped alongside this app (desktop-cli.ts:74-86).
@@ -278,6 +256,26 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
     }
 
     Err("OpenCode CLI executable not found. Install OpenCode or run opencode serve --service.".into())
+}
+
+/// The command that replaces the bundled CLI: OPENCODE_DESKTOP_SIDECAR_COMMAND in any build,
+/// split on whitespace (no quoting), else OPENCODE_DESKTOP_CLI_DEV in development builds
+/// (desktop-cli.ts:55-68). Official Desktop has no equivalent of the former; it lets a packaged
+/// build run another sidecar that speaks the same `serve --service` contract.
+fn override_command(env: &BTreeMap<String, String>) -> Option<Vec<String>> {
+    let var = |k: &str| env.get(k).map(String::as_str).filter(|s| !s.trim().is_empty());
+    if let Some(command) = var("OPENCODE_DESKTOP_SIDECAR_COMMAND") {
+        return Some(command.split_whitespace().map(str::to_owned).collect());
+    }
+    let dev_dir = var("OPENCODE_DESKTOP_CLI_DEV").filter(|_| !packaged())?;
+    Some(vec![
+        "bun".into(),
+        "run".into(),
+        "--cwd".into(),
+        dev_dir.into(),
+        "--define=OPENCODE_VERSION=process.env.OPENCODE_VERSION".into(),
+        "src/index.ts".into(),
+    ])
 }
 
 fn find_bundled_cli(isolated: bool) -> Option<PathBuf> {
