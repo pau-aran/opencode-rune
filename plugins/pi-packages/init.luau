@@ -335,7 +335,7 @@ return plugin.defineWindow(function(ctx)
         dispatch({ type = "op.event", op = op, packages = packages })
     end)
 
-    Server:Connected:Connect(function(connected)
+    Server.Connected:Connect(function(connected)
         if connected and opened then
             dispatch({ type = "server.connected" })
         end
