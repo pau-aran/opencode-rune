@@ -130,13 +130,8 @@ export function createPiControlRoutes(runtime: BridgeRuntime): Route[] {
         payload: { text: raw.text },
         delivery: "steer",
       };
+      // A working session is steered: Pi delivers the text before its next model call.
       const submitted = runtime.submitPrompt(session, item);
-      if (submitted.type === "busy") {
-        return Response.json(
-          { ok: false, error: "session_busy", sessionID: session.info.id, message: "Session is already running", ...current },
-          { status: 409 },
-        );
-      }
       if (!wait) {
         const snapshot = await runtime.sessionStatus(session);
         return Response.json({ ok: true, sessionID: session.info.id, messageID: submitted.item.id, ...snapshot });

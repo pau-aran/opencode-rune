@@ -25,7 +25,7 @@ Each session is in one of four live states:
 
 - `idle`: ready for input, no unseen completion.
 - `working`: a prompt is actively running.
-- `blocked`: waiting on a user form/dialog (`pendingForms > 0`). Do not send another prompt while blocked; inspect `session get` and ask the user or wait for them to answer.
+- `blocked`: waiting on a user form/dialog (`pendingForms > 0`). `session prompt` refuses a blocked session (`409 session_blocked`); inspect `session get` and ask the user or wait for them to answer.
 - `done`: ready for input with an unseen completion (`unseen: true`, `outcome`: `succeeded` | `interrupted` | `failed`). `session read` does not clear `unseen`; focusing the session (`session open --focus` or viewing it in Pi Rune) marks it `idle`.
 
 ## Spawn a child session and wait for its reply
@@ -97,6 +97,8 @@ pi-rune session stop <session-id>             # interrupt a running prompt
 ```
 
 `session prompt` also accepts `-` as the prompt argument to read multiline prompt text from stdin.
+
+`session prompt` to a `working` session steers it: Pi delivers the text after the current turn's tool calls, before its next model call, and the session keeps working. With `--wait` it returns once the whole run settles. A steer sent as the child settles starts a new run for it. If the session is stopped before Pi delivers the steer, the steer is dropped.
 
 ## Safety and coordination rules
 
