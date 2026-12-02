@@ -5,9 +5,9 @@
 <title>Pi Rune animatic</title>
 <style>
   :root {
-    /* Palette and type follow docs/index.html; the canvas is the film's own. */
+    /* Type and base colours follow docs/index.html; the canvas never changes. */
     --canvas: #ebebeb; --bg: #ffffff; --ink: #1a1a1a; --muted: #5c5c5c; --grey: #b4b4b4;
-    --line: #e4e4e4; --accent: #1f6feb; --card: #f6f6f6; --sub: #f6f61e;
+    --line: #e4e4e4; --card: #f6f6f6; --sub: #f6f61e;
     --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
   }
   html, body { margin: 0; background: var(--canvas); overflow: hidden; }
@@ -19,23 +19,26 @@
   .scene { position: absolute; inset: 0; display: none; }
   .win { position: absolute; overflow: hidden; background: var(--bg); }
   .win img { display: block; width: 100%; height: 100%; }
-  .sub {
-    position: absolute; left: 0; right: 0; bottom: 34px; text-align: center;
-    font-size: 38px; color: var(--sub); white-space: pre;
-  }
-  .w { visibility: hidden; }
-  .w.on { visibility: visible; }
-  .hi.on { color: var(--ink); }
+  .wide { left: 294px; top: 180px; width: 1332px; height: 720px; }
+  .full { left: 259px; top: 90px; width: 1402px; height: 900px; }
+  .big { position: absolute; left: 150px; font-size: 62px; line-height: 76px; letter-spacing: -1.5px; font-weight: 500; white-space: pre; }
+  .sub { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 38px; color: var(--sub); white-space: pre; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35); }
+  .rest { visibility: hidden; }
+  .caret { display: inline-block; width: 0; height: 1em; vertical-align: -0.14em; border-left: 0.07em solid currentColor; margin-right: -0.07em; }
+  .caret.off { visibility: hidden; }
 
-  /* pillars card: three columns carry the terrace */
+  /* 2. the waiting */
+  #wait .lines { position: absolute; left: 150px; top: 76px; font: 25px/41px var(--mono); color: var(--grey); white-space: pre; }
+
+  /* 3. pillars */
   #spec svg { position: absolute; left: 0; top: 0; }
-  #spec .slab { position: absolute; left: 0; right: 0; top: 112px; text-align: center; font-size: 26px; white-space: pre; }
-  #spec .foot { position: absolute; top: 574px; width: 200px; text-align: center; }
+  #spec .slab { position: absolute; left: 0; right: 0; top: 104px; text-align: center; font-size: 30px; white-space: pre; }
+  #spec .foot { position: absolute; top: 574px; width: 200px; text-align: center; visibility: hidden; }
   #spec .label { font-size: 13px; color: var(--grey); margin-bottom: 8px; }
   #spec .value { font-size: 22px; line-height: 30px; height: 30px; }
   #spec .value img { width: 30px; height: 30px; margin: 0 auto; }
 
-  /* grid card: the Eixample from above, every block a session */
+  /* 4. the Eixample from above, every block a session */
   #world { position: absolute; left: 0; top: 0; width: 1402px; height: 900px; transform-origin: 0 0; }
   .block { position: absolute; visibility: hidden; }
   .block.on { visibility: visible; }
@@ -51,45 +54,49 @@
   .block .dot { margin-top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #c0683e; }
   .block.done .in { display: none; }
   .block.yours .in { left: 12px; right: 0; top: 36px; }
-  .block.yours .task { color: var(--ink); font-size: 21px; line-height: 25px; font-weight: 600; letter-spacing: -0.3px; }
+  .block.yours .task { color: var(--ink); font-size: 21px; line-height: 25px; font-weight: 600; letter-spacing: -0.3px; white-space: pre; }
   .block.yours img { display: block; margin-top: 12px; width: 20px; height: 20px; }
   #diagonal { position: absolute; background: var(--bg); height: 20px; width: 1900px; left: -250px; top: 440px; transform: rotate(-24deg); }
 
-  /* portrait cards */
+  /* 5. the app */
+  #app .win { border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+
+  /* 6. portrait cards */
   #cards .win { left: 675px; top: 137px; width: 570px; height: 806px; display: none; }
   #c-plan { background: var(--card); }
-  #c-batllo img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
   #cards svg { position: absolute; left: 0; top: 0; }
-  #cards .name { position: absolute; left: 44px; top: 40px; font-size: 40px; font-weight: 700; letter-spacing: -1px; }
-  #cards .cap { position: absolute; left: 44px; bottom: 44px; font: 14px/20px var(--mono); }
-  #c-plan .cap { color: var(--muted); }
+  #cards .cap { position: absolute; left: 44px; bottom: 44px; font: 14px/20px var(--mono); color: var(--muted); }
+  #cards .photo img { object-fit: cover; }
   #c-mark img { position: absolute; left: 245px; top: 363px; width: 80px; height: 80px; }
 
-  /* list + manifesto */
-  #list .lines { position: absolute; left: 150px; top: 0; font-size: 31px; line-height: 39px; color: var(--grey); }
+  /* 7. vows, then the page */
+  #list .lines { position: absolute; left: 150px; top: 128px; font-size: 31px; line-height: 43px; color: var(--grey); white-space: pre; }
+  #list .lines div { visibility: hidden; }
+  #list .lines div.on { visibility: visible; }
   #list .last { color: var(--ink); }
-  #list img { position: absolute; left: 150px; top: 790px; width: 36px; height: 36px; }
   #page .head { position: absolute; left: 168px; top: 96px; font-size: 13px; color: var(--grey); }
   #page img { position: absolute; left: 820px; top: 90px; width: 24px; height: 24px; }
   #page .body { position: absolute; left: 168px; top: 258px; width: 640px; font-size: 25px; line-height: 33px; }
   #page p { margin: 0 0 30px; }
 
-  /* end card */
-  #end img { position: absolute; left: 930px; top: 478px; width: 60px; height: 60px; }
-  #end div { position: absolute; left: 0; right: 0; top: 566px; text-align: center; font-size: 22px; color: var(--muted); }
-  #app .win { border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+  /* 8. look up */
+  #vault .win { left: 263px; top: 232px; width: 1394px; height: 616px; }
+  #vault img { object-fit: cover; }
+
+  /* 9. the last line, then the mark */
+  #end img { position: absolute; left: 150px; top: 452px; width: 56px; height: 56px; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <!-- 1. live: The Bear close-up + SUBTRACT (subtitle baked into the footage) -->
-  <div class="scene" id="bear"><div class="win" style="left:294px;top:180px;width:1332px;height:720px"><img></div></div>
+  <div class="scene" id="open"><div class="win wide"><div class="big" style="top:262px"></div></div></div>
 
-  <!-- 2. pillars card: the four chimneys, what the app stands on -->
+  <div class="scene" id="wait"><div class="win wide"><div class="lines"></div><div class="big" style="top:322px"></div></div></div>
+
   <div class="scene" id="spec">
-    <div class="win" style="left:294px;top:180px;width:1332px;height:720px">
+    <div class="win wide">
       <svg id="pillars" width="1332" height="720" viewBox="0 0 1332 720"></svg>
-      <div class="slab" id="spec-line"></div>
+      <div class="slab"></div>
       <div class="foot" style="left:296px"><div class="label">Mark</div><div class="value"><img src="assets/mark.png"></div></div>
       <div class="foot" style="left:476px"><div class="label">Built in</div><div class="value">Rust</div></div>
       <div class="foot" style="left:656px"><div class="label">Runs</div><div class="value">your pi</div></div>
@@ -97,33 +104,21 @@
     </div>
   </div>
 
-  <!-- 3. grid card: one block, then the pull-back shows the whole Eixample -->
-  <div class="scene" id="grid">
-    <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
-      <div id="world"></div>
-    </div>
-  </div>
+  <div class="scene" id="grid"><div class="win full"><div id="world"></div></div></div>
 
-  <!-- 4. the app (replaces the archive clip) -->
   <div class="scene" id="app"><div class="win"><img></div></div>
 
-  <!-- 5. three portrait cards: the plan, the facade, the mark -->
   <div class="scene" id="cards">
     <div class="win" id="c-plan"><svg id="plan" width="570" height="806"></svg><div class="cap">Eixample<br>Cerdà, 1859</div></div>
-    <div class="win" id="c-batllo"><img src=".cache/photos/batllo.jpg"></div>
+    <div class="win photo" id="c-batllo"><img src=".cache/photos/batllo.jpg" style="object-position:62% 50%"></div>
+    <div class="win photo" id="c-roof"><img src=".cache/photos/chimneys.jpg"></div>
     <div class="win" id="c-mark"><img src="assets/mark.png"></div>
   </div>
 
-  <!-- 6. the vow list -->
-  <div class="scene" id="list">
-    <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
-      <div class="lines"></div><img src="assets/mark.png">
-    </div>
-  </div>
+  <div class="scene" id="list"><div class="win full"><div class="lines"></div></div></div>
 
-  <!-- 7. the manifesto page, on screen for a second -->
   <div class="scene" id="page">
-    <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
+    <div class="win full">
       <div class="head">Pi Rune</div><img src="assets/mark.png">
       <div class="body">
         <p>The tools were meant to give time back. Somewhere along the way they started taking it.</p>
@@ -134,33 +129,30 @@
     </div>
   </div>
 
-  <!-- 8. look up into the Sagrada Família vault, then the walk -->
-  <div class="scene" id="tree"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img src=".cache/photos/ceiling.jpg" style="object-fit:cover"><div class="sub"></div></div></div>
-  <div class="scene" id="man"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img><div class="sub"></div></div></div>
+  <div class="scene" id="vault"><div class="win"><img src=".cache/photos/ceiling.jpg"><div class="sub"></div></div></div>
 
-  <!-- 9. end card -->
-  <div class="scene" id="end"><img src="assets/mark.png"><div>Pi Rune</div></div>
+  <div class="scene" id="end"><div class="win wide"><div class="big" style="top:300px"></div><img src="assets/mark.png"></div></div>
 </div>
 
 <script src=".cache/live/manifest.js"></script>
 <script>
-// Timeline. Cut times are the reference video's own, so its
-// audio stays in sync as a scratch track.
-const FPS = 30, DURATION = 43.4;
+const FPS = 30;
 const $ = (s) => document.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 const LIVE = window.LIVE || {};
 const pending = [];
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-// Words appear whole, one at a time, and reserve their space from the start.
-function words(el, text, hi) {
-  el.innerHTML = text.split(/( |\n)/).map((w) =>
-    w === "\n" ? "<br>" : w === " " ? " " :
-    `<span class="w${hi && hi.includes(w.replace(/[.,]/g, "")) ? " hi" : ""}">${w}</span>`).join("");
-  const spans = [...el.querySelectorAll(".w")];
-  return (p) => spans.forEach((s, i) => s.classList.toggle("on", i < Math.round(clamp(p) * spans.length) || p >= 1));
+// Text typed a character at a time. The untyped rest keeps its space, so
+// nothing moves; the caret blinks once the typing stops.
+function type(el, text, p, t, caret = true) {
+  const n = Math.round(clamp(p) * text.length);
+  const blink = p > 0 && p < 1 ? true : Math.floor(t * 2) % 2 === 0;
+  el.innerHTML = `<span>${esc(text.slice(0, n))}</span><span class="caret${caret && blink ? "" : " off"}"></span><span class="rest">${esc(text.slice(n))}</span>`;
 }
+// A person's pace: about 17 characters a second.
+const pace = (text, start, t, cps = 17) => (t - start) / (text.length / cps);
 
 function live(id, name) {
   const img = $(`#${id} img`);
@@ -182,34 +174,37 @@ let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const octagon = (x, y, w, c) => `M${x + c} ${y}H${x + w - c}L${x + w} ${y + c}V${y + w - c}L${x + w - c} ${y + w}H${x + c}L${x} ${y + w - c}V${y + c}Z`;
 
-// Pillars card: the four chimneys on the Casa Batlló roof. Soft leaning
-// stacks in patched tile, one wavy band of rosettes, a cone and a ball each.
+// 2. Everything we wait on, typed until it fills the card.
+const WAITS = ["build", "tests", "install", "review", "agent", "terminal", "deploy", "merge", "spinner", "other tab", "next thing", "end of the day"]
+  .map((w) => "waiting on the " + w).join("\n");
+
+// 3. The four chimneys on the Casa Batlló roof: soft leaning stacks in
+// patched tile, a band with a rosette, a cone and a ball each.
 (() => {
   const g = [`<defs>`], xs = [396, 576, 756, 936], lean = [10, 4, -4, -10];
   const shaft = (x, l) => `M${x - 62} 548C${x - 34} 520 ${x - 30 + l} 440 ${x - 25 + l} 318H${x + 25 + l}C${x + 30 + l} 440 ${x + 34} 520 ${x + 62} 548Z`;
   xs.forEach((x, i) => g.push(`<clipPath id="shaft${i}"><path d="${shaft(x, lean[i])}"/></clipPath>`));
   g.push(`</defs>`);
   xs.forEach((x, i) => {
-    const l = lean[i], top = x + l, patches = [];
+    const l = lean[i], top = x + l, patches = [], rays = [];
     for (let k = 0; k < 5; k++) {
       patches.push(`<ellipse cx="${x - 30 + rand() * 60}" cy="${340 + k * 44 + rand() * 20}" rx="${22 + rand() * 20}" ry="${18 + rand() * 16}" fill="${k % 2 ? GREY : ROSE}"/>`);
     }
-    g.push(`<path d="${shaft(x, l)}" fill="${BONE}"/><g clip-path="url(#shaft${i})">${patches.join("")}</g>`);
-    g.push(`<path d="M${top - 23} 286L${top + 4} 196L${top + 23} 286Z" fill="${i % 2 ? ROSE : BONE}"/><circle cx="${top + 4}" cy="190" r="9" fill="${i % 2 ? SAGE : TERRACOTTA}"/>`);
-    const rays = [];
     for (let k = 0; k < 10; k++) {
       const a = (k / 10) * Math.PI * 2;
       rays.push(`M${top + Math.cos(a) * 5} ${302 + Math.sin(a) * 5}L${top + Math.cos(a) * 17} ${302 + Math.sin(a) * 17}`);
     }
-    g.push(`<path d="M${top - 45} 284Q${top} 274 ${top + 45} 284V320Q${top} 330 ${top - 45} 320Z" fill="${STONE}"/>
-      <circle cx="${top}" cy="302" r="21" fill="${BONE}"/><path d="${rays.join("")}" stroke="${i % 2 ? TERRACOTTA : SAGE}" stroke-width="4" stroke-linecap="round"/>`);
+    g.push(`<g class="pillar"><path d="${shaft(x, l)}" fill="${BONE}"/><g clip-path="url(#shaft${i})">${patches.join("")}</g>
+      <path d="M${top - 23} 286L${top + 4} 196L${top + 23} 286Z" fill="${i % 2 ? ROSE : BONE}"/><circle cx="${top + 4}" cy="190" r="9" fill="${i % 2 ? SAGE : TERRACOTTA}"/>
+      <path d="M${top - 45} 284Q${top} 274 ${top + 45} 284V320Q${top} 330 ${top - 45} 320Z" fill="${STONE}"/>
+      <circle cx="${top}" cy="302" r="21" fill="${BONE}"/><path d="${rays.join("")}" stroke="${i % 2 ? TERRACOTTA : SAGE}" stroke-width="4" stroke-linecap="round"/></g>`);
   });
   g.push(`<path d="M300 548Q666 536 1032 548" fill="none" stroke="${STONE}" stroke-width="2"/>`);
   $("#pillars").innerHTML = g.join("");
 })();
-const specLine = words($("#spec-line"), "time to create.");
+const PILLARS = [...document.querySelectorAll(".pillar")], FEET = [...document.querySelectorAll("#spec .foot")];
 
-// The grid is the Eixample seen from above: square blocks with cut corners
+// 4. The grid is the Eixample seen from above: square blocks with cut corners
 // and a courtyard, one avenue crossing on the diagonal. Each block is a
 // session, numbered with the digits of pi. We start inside one; the pull-back
 // shows the rest at work; each finished one takes a tile colour and opens a
@@ -249,16 +244,16 @@ CELLS.sort((a, b) => a.far - b.far);
 CELLS.forEach((cell, i) => {
   // Sessions start as the camera reaches them and take their own time to finish.
   cell.start = i === 0 ? 0 : 1.7 + cell.far * 0.75;
-  cell.end = i === 0 ? 4.6 : Math.min(7.25, cell.start + 0.9 + ((i * 37) % 11) * 0.16);
+  cell.end = i === 0 ? 4.6 : Math.min(7.0, cell.start + 0.9 + ((i * 37) % 11) * 0.16);
   cell.el = block(cell.c, cell.r, "", `<div class="n">${PI[i]}</div><div class="task"></div><div class="dot"></div>`);
   cell.el.style.setProperty("--tile", TILES[(i * 3) % TILES.length]);
-  if (i === 0) cell.type = words(cell.el.querySelector(".task"), TASKS[0]);
-  else cell.el.querySelector(".task").textContent = TASKS[i];
+  cell.task = cell.el.querySelector(".task");
+  if (i > 0) cell.task.textContent = TASKS[i];
 });
 world.insertAdjacentHTML("beforeend", `<div id="diagonal"></div>`);
-const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task">Time to<br>create.</div><img src="assets/mark.png">`);
+const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task"></div><img src="assets/mark.png">`);
 
-// Portrait cards: the plan and the facade.
+// 6. The plan card.
 (() => {
   const p = 62, g = [];
   for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
@@ -267,25 +262,46 @@ const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task">Time to<br>cre
   g.push(`<path d="M30 560L540 230" stroke="#f6f6f6" stroke-width="16"/>`);
   $("#plan").innerHTML = g.join("");
 })();
+const CARDS = ["#c-plan", "#c-batllo", "#c-roof", "#c-mark"];
 
+// 7. The vows.
 const VOWS = ["babysit a terminal", "wait on a spinner", "lose a session", "be locked in",
   "fight my tools", "work one thing at a time", "lose the thread", "rebuild my setup",
-  "watch a loading bar", "switch windows all day", "forget why I started", "ship junk",
-  "waste the afternoon"];
-$("#list .lines").innerHTML = VOWS.map((v) => `<div>I will not ${v}.</div>`).join("") +
-  `<div class="last">I will create.</div>`;
+  "watch a loading bar", "switch windows all day", "forget why I started", "waste the afternoon"];
+$("#list .lines").innerHTML = VOWS.map((v) => `<div>I will not ${v}.</div>`).join("") + `<div class="last"></div>`;
+const VOW_LINES = [...document.querySelectorAll("#list .lines div")];
 
-const APP_SHOTS = [
-  { until: 1.7, src: "../docs/assets/readme-hero-light.png", w: 1180, h: 721 },
-  { until: 2.7, src: "../docs/assets/showcase-terminal.png", w: 1180, h: 756 },
-  { until: 9, src: "../docs/assets/readme-hero-dark.png", w: 1180, h: 721 },
+// 5. The app, recorded from its own scripted demo (record-app.sh): an agent
+// adds dark mode to a settings page. Three lenses on one take: close on the
+// prompt, wide on the work, and then the app itself goes dark.
+const APP = [
+  { len: 3.2, name: "app_type", w: 1320, h: 440 },
+  { len: 3.6, name: "app_work", w: 1296, h: 810 },
+  { len: 3.2, name: "app_dark", w: 1296, h: 810 },
 ];
-APP_SHOTS.forEach((s) => { new Image().src = s.src; });
+const appFrames = APP.map((b) => live("app", b.name));
 
+// Scenes play in order; each has a length and draws from its own zero.
+const OPEN = "You started because\nyou love to build.";
+const SUBTRACT = "Subtract the waiting.";
+const SLAB = "What is left is time to create.";
+const VAULT = "Time for what matters.";
+const LAST = "Create.\nAnd keep creating.";
 const SCENES = [
-  { id: "bear", from: 0, draw: live("bear", "bear") },
-  { id: "spec", from: 5.8667, draw: (t) => specLine((t - 0.25) / 1.3) },
-  { id: "grid", from: 8.0, draw: (t) => {
+  { id: "open", len: 4.4, draw: (t) => type($("#open .big"), OPEN, pace(OPEN, 0.6, t), t) },
+  { id: "wait", len: 4.6, draw: (t) => {
+      const cut = t >= 2.9;
+      $("#wait .lines").style.visibility = cut ? "hidden" : "visible";
+      $("#wait .big").style.visibility = cut ? "visible" : "hidden";
+      type($("#wait .lines"), WAITS, pace(WAITS, 0.1, t, 110), t);
+      type($("#wait .big"), SUBTRACT, pace(SUBTRACT, 3.2, t), t);
+    } },
+  { id: "spec", len: 4.4, draw: (t) => {
+      PILLARS.forEach((p, i) => { p.style.visibility = t >= 0.3 + i * 0.32 ? "visible" : "hidden"; });
+      FEET.forEach((f, i) => { f.style.visibility = t >= 0.42 + i * 0.32 ? "visible" : "hidden"; });
+      type($("#spec .slab"), SLAB, pace(SLAB, 1.9, t), t, t >= 1.9);
+    } },
+  { id: "grid", len: 8.6, draw: (t) => {
       const k = ease((t - 1.6) / 5.0), s = Math.pow(3.4, 1 - k);
       const ax = FOCUS.c * P, ay = TOP + FOCUS.r * P, px = 400 + (ax - 400) * k, py = 150 + (ay - 150) * k;
       world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
@@ -293,41 +309,45 @@ const SCENES = [
         cell.el.classList.toggle("on", t >= cell.start);
         cell.el.classList.toggle("done", t >= cell.end);
       }
-      CELLS[0].type((t - 0.3) / 1.0);
-      yours.classList.toggle("on", t >= 7.45);
+      type(CELLS[0].task, TASKS[0], pace(TASKS[0], 0.3, t), t, t < 1.6);
+      yours.classList.toggle("on", t >= 7.1);
+      type(yours.querySelector(".task"), "Time to\ncreate.", pace("Time to\ncreate.", 7.15, t), t);
     } },
-  { id: "app", from: 16.3333, draw: (t) => {
-      const shot = APP_SHOTS.find((s) => t < s.until), win = $("#app .win"), img = $("#app img");
-      Object.assign(win.style, { width: shot.w + "px", height: shot.h + "px",
-        left: (1920 - shot.w) / 2 + "px", top: (1080 - shot.h) / 2 + "px" });
-      if (img.dataset.src !== shot.src) { img.dataset.src = shot.src; img.src = shot.src; pending.push(img.decode().catch(() => {})); }
+  { id: "app", len: APP.reduce((n, b) => n + b.len, 0), draw: (t) => {
+      let i = 0;
+      while (i < APP.length - 1 && t >= APP[i].len) { t -= APP[i].len; i++; }
+      const b = APP[i];
+      Object.assign($("#app .win").style, { width: b.w + "px", height: b.h + "px", left: (1920 - b.w) / 2 + "px", top: (1080 - b.h) / 2 + "px" });
+      appFrames[i](t);
     } },
-  { id: "cards", from: 21.0, draw: (t) => {
-      const i = t < 0.9333 ? 0 : t < 2.0333 ? 1 : 2;
-      ["#c-plan", "#c-batllo", "#c-mark"].forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
+  { id: "cards", len: 3.4, draw: (t) => {
+      const i = Math.min(CARDS.length - 1, Math.floor(t / 0.85));
+      CARDS.forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
     } },
-  { id: "list", from: 23.9333, draw: (t) => {
-      const k = 1 - Math.pow(1 - clamp(t / 0.55), 3);
-      $("#list .lines").style.transform = `translateY(${730 - (VOWS.length + 1) * 39 + (1 - k) * 330}px)`;
+  { id: "list", len: 4.0, draw: (t) => {
+      VOW_LINES.forEach((d, i) => d.classList.toggle("on", i === VOWS.length || t >= 0.15 + i * 0.13));
+      type(VOW_LINES[VOWS.length], "I will create.", pace("I will create.", 2.1, t), t, t >= 1.9);
     } },
-  { id: "page", from: 24.8667, draw: () => {} },
-  { id: "tree", from: 25.9333, draw: (t) => {
-      $("#tree img").style.transform = `scale(${1.02 + t * 0.014}) rotate(${t * 0.5}deg)`;
-      $("#tree .sub").textContent = t > 2.3 ? "Time for what matters." : "";
+  { id: "page", len: 1.2, draw: () => {} },
+  { id: "vault", len: 5.6, draw: (t) => {
+      $("#vault img").style.transform = `scale(${1.03 + t * 0.012}) rotate(${t * 0.45}deg)`;
+      type($("#vault .sub"), VAULT, pace(VAULT, 1.6, t), t, false);
     } },
-  { id: "man", from: 30.5, draw: (() => { const f = live("man", "man"); return (t) => {
-      f(t);
-      const sub = $("#man .sub");
-      sub.textContent = t < 2.0 ? "" : t < 4.0 ? "Create." : "Create. And keep creating.";
-      sub.style.opacity = 1 - clamp((t - 5.9) / 0.5);
-    }; })() },
-  { id: "end", from: 37.1, draw: (t) => {
-      $("#end img").style.visibility = t > 1.2 ? "visible" : "hidden";
-      $("#end div").style.visibility = t > 1.9 ? "visible" : "hidden";
+  // The last line is typed on white: one word, a breath, then the rest. The mark comes after.
+  { id: "end", len: 7.4, draw: (t) => {
+      const first = LAST.indexOf("\n"), restLen = LAST.length - first;
+      const n = first * clamp(pace("Create.", 0.8, t, 9)) + restLen * clamp(pace(LAST.slice(first), 2.4, t, 13));
+      const shown = t > 4.6;
+      type($("#end .big"), LAST, n / LAST.length, t, !shown);
+      $("#end img").style.visibility = shown ? "visible" : "hidden";
     } },
 ];
+let at = 0;
+for (const s of SCENES) { s.from = at; at += s.len; }
+const DURATION = Math.round(at * FPS) / FPS;
 
 window.DURATION = DURATION; window.FPS = FPS;
+window.SCENES = SCENES.map((s) => ({ id: s.id, from: s.from, len: s.len }));
 window.seek = async (t) => {
   let active = SCENES[0];
   for (const s of SCENES) if (t >= s.from - 1e-4) active = s;
