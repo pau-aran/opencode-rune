@@ -356,15 +356,16 @@ const NEW_ELS = [...document.querySelectorAll("#f-diff .new div")];
 // Terminal: the same session, picked up from the shell.
 const TERM_NOTE = "# start it here, finish it anywhere", TERM_CMD = "pi --session 4c1f9a2e";
 
-// Scenes play in order; each has a length and draws from its own zero.
-const OPEN = "You started because\nyou love to build.";
+// Scenes play in order; each has a length and draws from its own zero. The
+// lengths are cut to the speech (audio.sh): change one and move its clips too.
+const OPEN = "You started because\nyou love the craft.";
 const SUBTRACT = "Subtract the waiting.";
 const SLAB = "What is left is time to create.";
-const VAULT = "Time for what matters.";
+const VAULT = "If we get up early. Really early.";
 const LAST = "Create.\nAnd keep creating.";
 const SCENES = [
-  { id: "open", len: 4.4, draw: (t) => type($("#open .big"), OPEN, pace(OPEN, 0.6, t), t) },
-  { id: "wait", len: 4.6, draw: (t) => {
+  { id: "open", len: 9.0, draw: (t) => type($("#open .big"), OPEN, pace(OPEN, 3.5, t), t) },
+  { id: "wait", len: 6.6, draw: (t) => {
       const cut = t >= 2.9;
       $("#wait .lines").style.visibility = cut ? "hidden" : "visible";
       $("#wait .big").style.visibility = cut ? "visible" : "hidden";
@@ -439,13 +440,13 @@ const SCENES = [
   { id: "page", len: 1.2, draw: () => {} },
   { id: "vault", len: 5.6, draw: (t) => {
       $("#vault img").style.transform = `scale(${1.03 + t * 0.012}) rotate(${t * 0.45}deg)`;
-      type($("#vault .sub"), VAULT, pace(VAULT, 1.6, t), t, false);
+      type($("#vault .sub"), VAULT, pace(VAULT, 2.7, t, 14), t, false);
     } },
   // The last line is typed on white: one word, a breath, then the rest. The mark comes after.
-  { id: "end", len: 7.4, draw: (t) => {
+  { id: "end", len: 9.3, draw: (t) => {
       const first = LAST.indexOf("\n"), restLen = LAST.length - first;
-      const n = first * clamp(pace("Create.", 0.8, t, 9)) + restLen * clamp(pace(LAST.slice(first), 2.4, t, 13));
-      const shown = t > 4.6;
+      const n = first * clamp(pace("Create.", 2.2, t, 9)) + restLen * clamp(pace(LAST.slice(first), 3.86, t, 13));
+      const shown = t > 6.6;
       type($("#end .big"), LAST, n / LAST.length, t, !shown);
       $("#end img").style.visibility = shown ? "visible" : "hidden";
     } },

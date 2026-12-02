@@ -2,8 +2,8 @@
 // Renders animatic.html frame by frame into video/out/animatic.mp4.
 //   node video/render.cjs                 full render
 //   node video/render.cjs --still 12.5    one frame, to out/still-12.50.png
-//   node video/render.cjs --mute          no scratch audio
-// Needs: playwright (chromium), ffmpeg, and video/.cache from fetch-reference.sh.
+//   node video/render.cjs --mute          picture only
+// Needs: playwright (chromium), ffmpeg, and video/.cache (record-app.sh, audio.sh, photos).
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -11,7 +11,7 @@ const path = require("path");
 
 const dir = __dirname;
 const out = path.join(dir, "out");
-const audio = path.join(dir, ".cache", "ref-audio.m4a");
+const audio = path.join(dir, ".cache", "audio.wav");
 const args = process.argv.slice(2);
 const still = args.includes("--still") ? Number(args[args.indexOf("--still") + 1]) : null;
 const mute = args.includes("--mute") || !fs.existsSync(audio);
