@@ -43,6 +43,11 @@ export class EventBus {
     this.send({ id: this.eventId(), created: Date.now(), type, data });
   }
 
+  /** A plugin RPC's event (`rpc.<rpcID>.<name>`), which the protocol's union does not list. */
+  publishRaw(type: `rpc.${string}`, data: unknown): void {
+    this.send({ id: this.eventId(), created: Date.now(), type, data });
+  }
+
   /** Send `source()`'s events to each new connection, right after server.connected. */
   replayOnConnect(source: () => ExtensionEvent[]): void {
     this.replay = source;

@@ -80,7 +80,7 @@ const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     endpoint: "POST /api/rpc/experimental.browser/state",
     kind: "status",
     path: "$",
-    reason: "Bridge never attaches a browser tunnel, so state always returns 400 rpc.not_found instead of transitioning to 200 (contract/boot-requests.md).",
+    reason: "The replay skips the held attach, so a state for that connection answers 400 unavailable instead of 200 (src/browser/routes.ts).",
   },
 
   // Catalog projections (src/catalog/map.ts, PLAN.md §2)
@@ -700,6 +700,9 @@ describe("contract capture replay", () => {
             replayedCount += 1;
             continue;
           }
+
+          // A held call: it answers only when the desktop detaches (src/browser/routes.test.ts covers it).
+          if (h.method === "POST" && h.path === "/api/rpc/experimental.browser/attach") continue;
 
           if (activePromptWait && h.method === "GET" && /^\/api\/session\/ses_[^/]+$/.test(h.path)) {
             await activePromptWait;

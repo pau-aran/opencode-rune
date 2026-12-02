@@ -122,6 +122,14 @@ describe("catalog routes", () => {
     expect(probedDirs).toEqual([dir, process.cwd()]);
   });
 
+  test("accepts the switch to Pi's one agent and refuses any other", async () => {
+    const routes = createCatalogRoutes({ events: new EventBus(), catalog: new CatalogStore({ probe: async () => fixtureSnapshot }) });
+    expect((await dispatch(routes, "POST", "/api/session/ses_agent/agent", { agent: "pi" })).status).toBe(204);
+    const other = await dispatch(routes, "POST", "/api/session/ses_agent/agent", { agent: "build" });
+    expect(other.status).toBe(400);
+    expect(await other.json()).toEqual({ _tag: "InvalidRequestError", message: "Pi has one agent: pi" });
+  });
+
   test("switches model and thinking level on Pi and emits durable session.model.selected", async () => {
     const events = new EventBus();
     const reader = events.stream().body!.pipeThrough(new TextDecoderStream()).getReader();
