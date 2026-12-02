@@ -1,6 +1,6 @@
 // The Pi extension that gives Pi Rune's Pi processes the browser tools. The bridge starts every
 // Pi it spawns with `--extension <this file>` and three variables: PI_RUNE_URL (the bridge),
-// PI_RUNE_SESSION_ID and PI_RUNE_BROWSER_TOKEN (proof of that session, see `agent-routes.ts`).
+// PI_RUNE_SESSION_ID and PI_RUNE_BROWSER_TOKEN (proof of that session, see `routes.ts`).
 //
 // Each call goes to the bridge over loopback HTTP, which sends it to the session's attached
 // browser pane and answers with the result. As upstream does, the tools are offered only while the
