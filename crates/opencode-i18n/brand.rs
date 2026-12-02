@@ -63,6 +63,8 @@ const RULES: &[(&str, &str, &str)] = &[
     ("settings.general.row.keepServiceRunning.", "OpenCode", "Pi"),
     ("tips.browse.", "OpenCode", "Pi"),
     ("voice.assistant", "OpenCode", "Pi"),
+    // Pi keeps MCPs (`mcp.json`) and packages (`settings.json`) in its agent folder, not `opencode.json`.
+    ("settings.extensions.manageConfig", "opencode.json", "~/.pi/agent"),
     // The app.
     ("", "OpenCode", "Pi Rune"),
 ];
