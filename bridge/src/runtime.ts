@@ -206,7 +206,7 @@ export function createBridgeRuntime(
     if (existing) return existing.item.id === item.id ? { type: "accepted", item: existing.item } as const : { type: "busy" } as const;
     const run: Run = {
       item, session, phase: { type: "starting", wait: new AbortController() }, stream: { type: "idle" }, messageIDs: new Map(),
-      user: { type: "user", id: item.id, time: item.time, text: item.payload.text },
+      user: { type: "user", id: item.id, time: item.time, text: item.payload.text, files: item.payload.files },
     };
     runs.set(item.sessionID, run);
     stepLifecycle(item.sessionID, { type: "run-started", now: Date.now() });
@@ -234,7 +234,8 @@ export function createBridgeRuntime(
       void rpc.exited.then(() => {
         if (runs.get(sessionID) === run) void finishPrompt(run, processFailure);
       });
-      const { data } = await rpc.request({ type: "prompt", message: payload.text });
+      const images = payload.files?.map(file => ({ type: "image" as const, data: file.data, mimeType: file.mime }));
+      const { data } = await rpc.request({ type: "prompt", message: payload.text, images });
       if (payload.text.startsWith("/")) catalog.invalidate(directory);
       if (data.disposition !== "handled" || runs.get(sessionID) !== run) return;
       // A command can report "handled" and start its own agent run via the extension API.
