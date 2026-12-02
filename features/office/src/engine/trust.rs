@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 use super::installer::ENGINE_BUNDLE_NAME;
 use super::installer::{Distrust, Fault};
 use super::source::Trust;
