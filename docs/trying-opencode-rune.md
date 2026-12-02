@@ -1,4 +1,6 @@
-# Trying OpenCode (Rune)
+# Trying Pi Rune
+
+For Pi Rune builds, see the fork's [GitHub releases](https://github.com/pau-aran/pi-rune/releases). The `dev` and pull-request builds below are for upstream OpenCode (Rune), not Pi Rune.
 
 **OpenCode (Rune)** is the native desktop client for macOS, Windows, and Linux (`apps/desktop`) built on Rune. You can keep the `dev` build installed for daily work and install pull-request builds side by side whenever you want to test a change.
 
@@ -41,6 +43,6 @@ Scrawl records your screen, voice, cursor clicks, and drawn marks into a bundle 
    ```sh
    brew install --cask kitlangton/tap/scrawl
    ```
-2. Focus the **OpenCode (Rune)** window you are testing and press `⌥⇧S` to start recording (or hold `⌥⇧S` to pick a single window).
+2. Focus the app window you are testing and press `⌥⇧S` to start recording (or hold `⌥⇧S` to pick a single window).
 3. Show the issue, draw on the part that looks wrong, explain what you expected out loud, and press `⌥⇧S` again to finish.
 4. From Scrawl's review window, copy the capture or export an `.mp4`, then paste it on the PR thread or attach it to a GitHub issue with the PR number (shown on the Dock icon badge).
