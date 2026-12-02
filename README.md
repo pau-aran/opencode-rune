@@ -29,6 +29,21 @@ cargo build --profile dev-fast -p opencode-desktop --no-default-features --featu
 
 The app is `target/dev-fast/opencode-desktop`. `--profile release` builds an optimised app, which takes much longer ([docs/fast-builds.md](docs/fast-builds.md)).
 
+### Browser
+
+The embedded browser pane (`Ctrl+Alt+B`) installs its CEF sidecar (`apps/browser-engine`) from an index baked into the app at build time (`crates/browser-pane/src/source.rs`). On Linux the default trust is empty, and upstream's feed only serves its latest build, so build a local feed from this repo:
+
+```sh
+# Linux (needs curl, jq, tar, strip, zstd)
+scripts/browser-engine-feed.sh
+```
+
+This writes the archive and `index.json` into `${XDG_DATA_HOME:-~/.local/share}/pi-rune/browser-engine-feed` and prints the two environment variables (`OPENCODE_BROWSER_ENGINE_SOURCE` and `OPENCODE_BROWSER_ENGINE_TRUST=local`) to export before running `cargo build` (including `--profile release-quick` or `--profile release`). `scripts/install-local.sh` picks up that feed automatically when present.
+
+On Windows, run `pwsh scripts/browser-engine-feed.ps1` (writes to `%LOCALAPPDATA%\pi-rune\browser-engine-feed`) and build with the printed `$env:OPENCODE_BROWSER_ENGINE_SOURCE` and `$env:OPENCODE_BROWSER_ENGINE_TRUST`.
+
+Re-run the feed script after an upstream `ENGINE_REVISION` or CEF bump; the app verifies the archive's size and SHA-256 and installs the newer version beside the previous one.
+
 ## Run
 
 **Bridge as the app's server** (the app starts and stops it): point the app's sidecar at the bridge. The command is split on whitespace, so the path can't contain spaces.
