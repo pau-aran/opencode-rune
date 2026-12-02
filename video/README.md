@@ -18,8 +18,7 @@ Three passages of the speech, so the music has room; the rest is music and typin
 | Scene | Window | Words |
 |---|---|---|
 | Opening | Live: the chef's close-up from The Bear | he says: "I only claim one thing." |
-| | Live: flour falling in slow motion on a round of dough (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it." |
-| | Live: hands closing around a pot on the wheel | he says: "Believe me, I adore it." |
+| | Live: the tape that reads SUBTRACT, from The Bear (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it. Believe me, I adore it." |
 | Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
 | Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father." |
@@ -58,7 +57,7 @@ node video/render.cjs --mute
 `.cache/` and `out/` are ignored, because the borrowed material is not ours to publish:
 
 - `.cache/speech/` and `.cache/audio.wav`: TV3's recording of the speech (3cat.cat video 3678250).
-- `.cache/music/` and `.cache/footage/`: the score and four live shots from Mixkit under its free licence (personal use), and the opening shot, which is from The Bear by way of the reference film.
+- `.cache/music/` and `.cache/footage/`: the score and two aerial shots from Mixkit under its free licence (personal use), and the opening, which is two shots from The Bear by way of the reference film.
 - `.cache/photos/ceiling.jpg` (Sagrada Família vault, 16:9), `batllo.jpg` (Casa Batlló facade) and `chimneys.jpg` (the roof chimneys): three photos you place there by hand.
 - `.cache/app/` and `.cache/live/`: the app recording, rebuilt by `record-app.sh`.
 
