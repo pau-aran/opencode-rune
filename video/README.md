@@ -17,8 +17,8 @@ Three passages of the speech, so the music has room; the rest is music and typin
 
 | Scene | Window | Words |
 |---|---|---|
-| Opening | Live: flour falling in slow motion on a round of dough | he says: "I only claim one thing." |
-| | Live: a chef placing the last pieces on a plate (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it." |
+| Opening | Live: the chef's close-up from The Bear | he says: "I only claim one thing." |
+| | Live: flour falling in slow motion on a round of dough (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it." |
 | | Live: hands closing around a pot on the wheel | he says: "Believe me, I adore it." |
 | Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
@@ -41,7 +41,7 @@ The inbox, sessions, review and terminal scenes are drawn for the film in the ap
 
 ```sh
 video/record-app.sh           # records the app's scripted demo (dark) and cuts the two app shots
-video/footage.sh              # downloads the five live shots and cuts them
+video/footage.sh              # downloads the live shots and cuts them
 node video/audio.cjs          # downloads the speech, mixes it with the score into .cache/audio.wav
 node video/render.cjs         # writes video/out/animatic.mp4
 node video/render.cjs --still 12.5
@@ -58,7 +58,7 @@ node video/render.cjs --mute
 `.cache/` and `out/` are ignored, because the borrowed material is not ours to publish:
 
 - `.cache/speech/` and `.cache/audio.wav`: TV3's recording of the speech (3cat.cat video 3678250).
-- `.cache/music/` and `.cache/footage/`: the score and the five live shots, from Mixkit under its free licence (personal use).
+- `.cache/music/` and `.cache/footage/`: the score and four live shots from Mixkit under its free licence (personal use), and the opening shot, which is from The Bear by way of the reference film.
 - `.cache/photos/ceiling.jpg` (Sagrada Família vault, 16:9), `batllo.jpg` (Casa Batlló facade) and `chimneys.jpg` (the roof chimneys): three photos you place there by hand.
 - `.cache/app/` and `.cache/live/`: the app recording, rebuilt by `record-app.sh`.
 
