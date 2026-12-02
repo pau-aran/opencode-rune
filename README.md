@@ -1,4 +1,9 @@
-# Pi Rune
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-wordmark-dark.svg">
+    <img alt="Pi Rune" src="docs/assets/readme-wordmark-light.svg" width="420">
+  </picture>
+</h1>
 
 A fast, native desktop app for the [Pi](https://github.com/earendil-works/pi) coding agent, built in Rust on [Rune](https://github.com/anomalyco/rune).
 
