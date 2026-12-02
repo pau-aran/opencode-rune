@@ -17,8 +17,8 @@ Three passages of the speech, so the music has room; the rest is music and typin
 
 | Scene | Window | Words |
 |---|---|---|
-| Opening | Live: a chef placing the last pieces on a plate | he says: "I only claim one thing." |
-| | Live: flour falling in slow motion on a round of dough (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it." |
+| Opening | Live: flour falling in slow motion on a round of dough | he says: "I only claim one thing." |
+| | Live: a chef placing the last pieces on a plate (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it." |
 | | Live: hands closing around a pot on the wheel | he says: "Believe me, I adore it." |
 | Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |

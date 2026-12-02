@@ -7,8 +7,8 @@ mkdir -p .cache/footage .cache/live
 
 # name | Mixkit video id | quality | start | seconds
 shots=(
-  "live1|36545|720|1.0|4.4"    # a chef placing the last pieces on a plate
-  "live2|1669|1080|1.0|3.8"    # flour falling in slow motion on a round of dough
+  "live1|1669|1080|1.0|4.4"    # flour falling in slow motion on a round of dough
+  "live2|36545|720|1.0|3.8"    # a chef placing the last pieces on a plate
   "live3|32085|720|2.0|3.4"    # hands closing around a pot on the wheel
   "eix|30469|720|2.0|3.8"      # the Eixample from straight above
   "daisy|19506|720|4.0|8.0"    # a field of daisies, one in focus

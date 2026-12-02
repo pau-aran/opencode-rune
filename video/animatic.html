@@ -383,8 +383,8 @@ const liveA = live("live1", "live1"), liveB = live("live2", "live2"), liveC = li
 const liveE = live("eix", "eix"), liveD = live("daisy", "daisy");
 CLIPS.A.at = 1.0;
 const SCENES = [
-  // Opening, three crafts on one sentence: a chef plating ("I only claim one
-  // thing"), flour falling on dough ("I love my craft"), hands on a pot ("I adore it").
+  // Opening, three crafts on one sentence: flour falling on dough ("I only claim
+  // one thing"), a chef plating ("I love my craft"), hands on a pot ("I adore it").
   { id: "live1", len: CLIPS.A.at + word(CLIPS.A, 1), lock: true, draw: (t, T) => { liveA(t); spoken($("#live1 .sub"), CLIPS.A, T, false, 0, 0); } },
   { id: "live2", len: word(CLIPS.A, 3) - word(CLIPS.A, 1) - 0.12, lock: true, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 2); } },
   { id: "live3", len: 2.7, draw: (t, T) => { liveC(t); spoken($("#live3 .sub"), CLIPS.A, T, false, 3, 3); } },
