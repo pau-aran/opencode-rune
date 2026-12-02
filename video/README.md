@@ -23,14 +23,14 @@ Three passages of the speech, so the music has room; the rest is music and typin
 | Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
 | Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father." |
-| Eixample | Live: the real Eixample from straight above (the cut lands on "qualsevol persona") | he says: "Everyone has a moment in their craft." |
+| Eixample | Live: a few real Eixample blocks from straight above, close (the cut lands on "qualsevol persona") | he says: "Everyone has a moment in their craft." |
 | The app | Recorded, dark: close on the prompt, then the whole window at work | none |
 | Features | Drawn, dark: sessions with subsessions, the agents' inbox, a diff being typed, `pi --session` in the terminal | none |
 | Cards | Casa Batlló facade, the chimneys, the mark | none |
 | Vows | "I will not…" | ours: "I will create." |
 | Vault | Looking up into the Sagrada Família vault | he says: "And never forget: if we get up early, really early, early, early," |
 | White | (the cut lands on "i no hi ha retrets") | he says: "with no blame, no excuses, and we get to work," |
-| Barcelona | Live: Barcelona from above (the cut lands on "som un país imparable") | he says: "we are unstoppable. Believe me, we are unstoppable." |
+| Barcelona | Live: the Eixample grid from straight above, wide (the cut lands on "som un país imparable") | he says: "we are unstoppable. Believe me, we are unstoppable." |
 | End | White card, then the mark, then fade out | ours: "Create. And keep creating." |
 
 Scene times are computed in `animatic.html` (`window.SCENES`), since cuts snap to the music.
