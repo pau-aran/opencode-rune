@@ -4,6 +4,8 @@ A fast, native desktop app for the [Pi](https://github.com/earendil-works/pi) co
 
 Pi Rune gives Pi a GPU-accelerated desktop workspace — multi-session tabs, nested subsessions, side-by-side git diffs, an integrated terminal, and in-app provider and package management — while running your unmodified `pi` CLI underneath.
 
+**Website:** [pau-aran.github.io/pi-rune](https://pau-aran.github.io/pi-rune/) · **Download:** [GitHub Releases](https://github.com/pau-aran/pi-rune/releases)
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
