@@ -1,33 +1,37 @@
 # Pi Rune film: animatic
 
-A personal 87-second film about what the app is for: it does the waiting, so the time goes back to you and your craft. This folder holds the timed animatic.
+A personal film of about 80 seconds about what the app is for: it does the waiting, so the time goes back to you and your craft. This folder holds the timed animatic.
 
 ## Direction
 
 - **Canvas:** one flat grey canvas for the whole film, one centred window that changes shape with each scene. Every scene eases in from the canvas and back out to it.
-- **Voice:** Pep Guardiola, in Catalan, from his speech at the Parlament de Catalunya on 8 September 2011. Six passages about loving your craft and getting to work.
-- **Words on screen:** his words in English, typed as he says them. On footage and the dark app they are yellow subtitles; on white cards they are the card. Only the last line, "Create. And keep creating.", is ours, typed after he has finished.
+- **Voice:** Pep Guardiola, in Catalan, from his speech at the Parlament de Catalunya on 8 September 2011. Three passages about loving your craft and getting to work.
+- **Words on screen:** when he speaks, his words in English, typed as he says them: yellow subtitles on footage, large black type on white. When he is silent, a few lines of ours. Nothing is typed over the app.
 - **Music:** "Staring at the Night Sky" (Mixkit), a slow sustained piece close to the reference film's score. It runs under everything, dips while he speaks, and scene cuts snap to its pulse.
 - **Look:** type and base colours follow `docs/index.html`. Shapes and colours come from Barcelona: the Eixample's cut-corner blocks, the four tiled chimneys on the Casa Batlló roof, the sunbursts of the Sagrada Família vault. The palette is bone and sandstone, the chimneys' rose and grey, a little terracotta and one sage.
 - **The app:** shown in its dark theme, for contrast with the canvas.
 
 ## Flow
 
-| Time | Window | He says, typed in English |
+Three passages of the speech, so the music has room; the rest is music and typing.
+
+| Scene | Window | Words |
 |---|---|---|
-| 0.0–3.8 | Live: a potter turning a finished pot in his hand, looking it over | "I only claim one thing." |
-| 3.8–9.4 | Live: hands closing around a pot on the wheel (the cut lands on "Estimo") | "I love my craft. I have a passion for it. Believe me, I adore it." |
-| 9.4–16.2 | White card fills with everything we wait on, then cuts clean | "I learned that blame and excuses are worth absolutely nothing." |
-| 16.2–20.8 | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | "I say it for the passion I feel for my craft. The same, I imagine, you feel in yours." |
-| 20.8–29.5 | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father." |
-| 29.5–37.6 | The app, recorded: close on the prompt, then the whole window at work | "Everyone has a moment in their craft. And I stand up for the love of the craft." |
-| 37.6–50.1 | Drawn: sessions with subsessions, the agents' inbox, a diff being typed | "In the end, it all comes down to moments… There is always a moment that brings us joy." |
-| 50.1–57.2 | Drawn: `pi --session` in the terminal; then four portrait cards (Eixample plan, Casa Batlló facade, the chimneys, the mark) | (music) |
-| 57.2–62.3 | The vows | "I only want to do my craft, which I love so much, as well as I can." |
-| 62.3–67.9 | Looking up into the Sagrada Família vault | "And never forget: if we get up early, really early, early, early," |
-| 67.9–71.8 | White card (the cut lands on "i no hi ha retrets") | "with no blame, no excuses, and we get to work," |
-| 71.8–79.3 | Live: a field of daisies (the cut lands on "som un país imparable") | "we are unstoppable. Believe me, we are unstoppable." |
-| 79.3–87.4 | White card, then the mark, then fade out | ours: "Create. And keep creating." |
+| Opening | Live: flour falling in slow motion on a round of dough | he says: "I only claim one thing." |
+| | Live: hands closing around a pot on the wheel (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it. Believe me, I adore it." |
+| Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
+| Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
+| Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father. Everyone has a moment in their craft." |
+| The app | Recorded, dark: close on the prompt, then the whole window at work | none |
+| Features | Drawn, dark: sessions with subsessions, the agents' inbox, a diff being typed, `pi --session` in the terminal | none |
+| Cards | Eixample plan, Casa Batlló facade, the chimneys, the mark | none |
+| Vows | "I will not…" | ours: "I will create." |
+| Vault | Looking up into the Sagrada Família vault | he says: "And never forget: if we get up early, really early, early, early," |
+| White | (the cut lands on "i no hi ha retrets") | he says: "with no blame, no excuses, and we get to work," |
+| Daisies | Live: a field of daisies (the cut lands on "som un país imparable") | he says: "we are unstoppable. Believe me, we are unstoppable." |
+| End | White card, then the mark, then fade out | ours: "Create. And keep creating." |
+
+Scene times are computed in `animatic.html` (`window.SCENES`), since cuts snap to the music.
 
 The inbox, sessions, review and terminal scenes are drawn for the film in the app's dark colours; they are not recordings. The inbox in particular shows something the app does not have as a screen today.
 
