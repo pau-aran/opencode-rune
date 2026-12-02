@@ -27,12 +27,20 @@
   .caret { display: inline-block; width: 0; height: 1em; vertical-align: -0.14em; border-left: 0.07em solid currentColor; margin-right: -0.07em; }
   .caret.off { visibility: hidden; }
 
+  /* live footage, and the box his words are typed in over the white grid */
+  #live1 .win, #live2 .win, #daisy .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
+  #live1 img, #live2 img, #daisy img { object-fit: cover; }
+  .cap { position: absolute; left: 0; bottom: 0; background: var(--bg); padding: 16px 26px 18px; font-size: 32px; font-weight: 500; letter-spacing: -0.4px; white-space: pre; }
+  .cap:empty { display: none; }
+  .dark .sub { bottom: 26px; font-size: 30px; }
+  #app .sub { bottom: auto; top: 30px; font-size: 32px; }
+
   /* 2. the waiting */
   #wait .lines { position: absolute; left: 150px; top: 76px; font: 25px/41px var(--mono); color: var(--grey); white-space: pre; }
 
   /* 3. pillars */
   #spec svg { position: absolute; left: 0; top: 0; }
-  #spec .slab { position: absolute; left: 0; right: 0; top: 104px; text-align: center; font-size: 30px; white-space: pre; }
+  #spec .slab { position: absolute; left: 0; right: 0; top: 96px; text-align: center; font-size: 34px; font-weight: 500; letter-spacing: -0.4px; white-space: pre; }
   #spec .foot { position: absolute; top: 574px; width: 200px; text-align: center; visibility: hidden; }
   #spec .label { font-size: 13px; color: var(--grey); margin-bottom: 8px; }
   #spec .value { font-size: 22px; line-height: 30px; height: 30px; }
@@ -64,7 +72,7 @@
   /* 5b. features, drawn in the app's dark theme (docs/index.html dark tokens) */
   .dark { background: #0f0f10; color: #ececec; border-radius: 10px; --d-card: #18181a; --d-line: #2a2a2c; --d-muted: #a0a0a0; }
   .dark .tag { position: absolute; left: 28px; top: 22px; font: 13px/16px var(--mono); color: #6e6e6e; }
-  #f-sessions .win { left: 650px; top: 130px; width: 620px; height: 820px; }
+  #f-sessions .win { left: 560px; top: 130px; width: 800px; height: 820px; }
   #f-sessions .rows { position: absolute; left: 20px; right: 20px; top: 64px; }
   .row { display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 16px; border-radius: 8px; font-size: 23px; white-space: pre; color: var(--d-muted); }
   .row.sel { background: var(--d-card); color: #ececec; }
@@ -118,14 +126,15 @@
   #vault img { object-fit: cover; }
 
   /* 9. the last line, then the mark */
-  #end img { position: absolute; left: 150px; top: 452px; width: 56px; height: 56px; }
+  #end img { position: absolute; left: 152px; top: 462px; width: 56px; height: 56px; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div class="scene" id="open"><div class="win wide"><div class="big" style="top:262px"></div></div></div>
+  <div class="scene" id="live1"><div class="win"><img><div class="sub"></div></div></div>
+  <div class="scene" id="live2"><div class="win"><img><div class="sub"></div></div></div>
 
-  <div class="scene" id="wait"><div class="win wide"><div class="lines"></div><div class="big" style="top:322px"></div></div></div>
+  <div class="scene" id="wait"><div class="win wide"><div class="lines"></div><div class="big" style="top:284px"></div></div></div>
 
   <div class="scene" id="spec">
     <div class="win wide">
@@ -138,14 +147,14 @@
     </div>
   </div>
 
-  <div class="scene" id="grid"><div class="win full"><div id="world"></div></div></div>
+  <div class="scene" id="grid"><div class="win full"><div id="world"></div><div class="cap"></div></div></div>
 
-  <div class="scene" id="app"><div class="win"><img></div></div>
+  <div class="scene" id="app"><div class="win"><img><div class="sub"></div></div></div>
 
-  <div class="scene" id="f-sessions"><div class="win dark"><div class="tag">sessions</div><div class="rows"></div></div></div>
-  <div class="scene" id="f-inbox"><div class="win dark"><div class="tag">inbox</div><div class="msgs"></div></div></div>
+  <div class="scene" id="f-sessions"><div class="win dark"><div class="tag">sessions</div><div class="rows"></div><div class="sub"></div></div></div>
+  <div class="scene" id="f-inbox"><div class="win dark"><div class="tag">inbox</div><div class="msgs"></div><div class="sub"></div></div></div>
   <div class="scene" id="f-diff"><div class="win dark"><div class="tag">review</div>
-    <div class="file">src/theme/tokens.ts<span>+6</span><em>−1</em></div><pre class="old"></pre><pre class="new"></pre></div></div>
+    <div class="file">src/theme/tokens.ts<span>+6</span><em>−1</em></div><pre class="old"></pre><pre class="new"></pre><div class="sub"></div></div></div>
   <div class="scene" id="f-term"><div class="win dark"><div class="tag">terminal</div><pre><span class="c"></span>
 <span class="p">~/lumen ❯ </span><span class="cmd"></span></pre></div></div>
 
@@ -158,24 +167,15 @@
 
   <div class="scene" id="list"><div class="win full"><div class="lines"></div></div></div>
 
-  <div class="scene" id="page">
-    <div class="win full">
-      <div class="head">Pi Rune</div><img src="assets/mark.png">
-      <div class="body">
-        <p>The tools were meant to give time back. Somewhere along the way they started taking it.</p>
-        <p>Pi Rune is a native desktop for the Pi coding agent. Many sessions, side by side, each one doing its work.</p>
-        <p>It runs your pi, unmodified. Your sessions stay yours.</p>
-        <p>So the waiting is no longer yours to do. The time is. Spend it on what matters. Create.</p>
-      </div>
-    </div>
-  </div>
-
   <div class="scene" id="vault"><div class="win"><img src=".cache/photos/ceiling.jpg"><div class="sub"></div></div></div>
 
-  <div class="scene" id="end"><div class="win wide"><div class="big" style="top:300px"></div><img src="assets/mark.png"></div></div>
+  <div class="scene" id="say"><div class="win wide"><div class="big" style="top:284px"></div></div></div>
+  <div class="scene" id="daisy"><div class="win"><img><div class="sub"></div></div></div>
+  <div class="scene" id="end"><div class="win wide"><div class="big" style="top:268px"></div><img src="assets/mark.png"></div></div>
 </div>
 
 <script src=".cache/live/manifest.js"></script>
+<script src="music.js"></script>
 <script>
 const FPS = 30;
 const $ = (s) => document.querySelector(s);
@@ -356,28 +356,61 @@ const NEW_ELS = [...document.querySelectorAll("#f-diff .new div")];
 // Terminal: the same session, picked up from the shell.
 const TERM_NOTE = "# start it here, finish it anywhere", TERM_CMD = "pi --session 4c1f9a2e";
 
-// Scenes play in order; each has a length and draws from its own zero. The
-// lengths are cut to the speech (audio.sh): change one and move its clips too.
-const OPEN = "You started because\nyou love the craft.";
-const SUBTRACT = "Subtract the waiting.";
-const SLAB = "What is left is time to create.";
-const VAULT = "If we get up early. Really early.";
+// The voice: Pep Guardiola at the Parlament de Catalunya, 8 September 2011.
+// Each clip is a passage of the speech (from/to, in its own seconds) and his
+// words in English, each keyed to the moment he starts saying it. The typed
+// text on screen is always these words, at these moments.
+const CLIPS = {
+  A: { from: 141.42, to: 148.95, words: [[141.60, "I only claim one thing."], [144.24, "I love my craft."], [146.06, "I have a passion for it."], [147.58, "Believe me, I adore it."]] },
+  D: { from: 419.45, to: 423.00, words: [[419.48, "I learned that blame and excuses"], [420.98, "are worth absolutely nothing."]] },
+  C: { from: 288.56, to: 305.75, words: [[288.56, "I say it for the passion I feel for my craft."], [291.76, "The same, I imagine, you feel in yours."],
+       [294.52, "Everyone."], [295.20, "Doctors,"], [296.10, "bakers,"], [298.00, "schoolteachers,"], [299.76, "bricklayers, like my father."],
+       [300.78, "Everyone has a moment in their craft."], [304.08, "And I stand up for the love of the craft."]] },
+  B: { from: 157.00, to: 167.22, words: [[157.06, "In the end, it all comes down to moments."], [159.24, "In every one of our crafts,"], [161.44, "it all ends in one moment."],
+       [163.14, "There is always a moment"], [165.30, "that brings us joy."]] },
+  F: { from: 540.25, to: 543.20, words: [[540.28, "I only want to do my craft,"], [541.72, "which I love so much,"], [542.40, "as well as I can."]] },
+  E: { from: 615.15, to: 625.70, words: [[615.20, "And never forget:"], [616.34, "if we get up early,"], [617.84, "really early, early, early,"],
+       [619.22, "with no blame, no excuses,"], [621.42, "and we get to work,"], [623.08, "we are unstoppable."], [624.52, "Believe me, we are unstoppable."]] },
+};
+const word = (clip, i) => clip.words[i][0] - clip.from;  // seconds into the clip
+
+// His words, typed as he says them. T is film time. "replace" shows one phrase
+// at a time, like a subtitle; "stack" builds them up line by line.
+function spoken(el, clip, T, stack = false, first = 0, last = clip.words.length - 1, caret = false) {
+  const at = (i) => clip.at + clip.words[i][0] - clip.from;
+  const end = (i) => (i < clip.words.length - 1 ? at(i + 1) : clip.at + clip.to - clip.from);
+  let i = -1;
+  for (let k = first; k <= last; k++) if (T >= at(k)) i = k;
+  if (i < 0 || (!stack && T > end(last) + 0.9)) { el.textContent = ""; return; }
+  const text = clip.words[i][1], p = clamp((T - at(i)) / Math.min((end(i) - at(i)) * 0.8, text.length / 12));
+  if (!stack) { type(el, text, p, T, caret); return; }
+  const all = clip.words.slice(first, last + 1).map((w) => w[1]).join("\n");
+  const before = clip.words.slice(first, i).reduce((n, w) => n + w[1].length + 1, 0);
+  type(el, all, (before + p * text.length) / all.length, T, caret);
+}
+
+// Scenes play in order; each draws from its own zero (t) and knows film time
+// (T). Cuts snap to the music's pulse unless a scene is locked to a word.
 const LAST = "Create.\nAnd keep creating.";
+const liveA = live("live1", "live1"), liveB = live("live2", "live2"), liveD = live("daisy", "daisy");
+CLIPS.A.at = 1.0;
 const SCENES = [
-  { id: "open", len: 9.0, draw: (t) => type($("#open .big"), OPEN, pace(OPEN, 3.5, t), t) },
-  { id: "wait", len: 6.6, draw: (t) => {
-      const cut = t >= 2.9;
+  // Opening: a glassmaker at the flame; on "I love my craft", hands closing around a pot.
+  { id: "live1", len: CLIPS.A.at + word(CLIPS.A, 1), lock: true, draw: (t, T) => { liveA(t); spoken($("#live1 .sub"), CLIPS.A, T, false, 0, 0); } },
+  { id: "live2", len: 5.5, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 3); } },
+  { id: "wait", len: 6.9, clip: ["D", 3.0], draw: (t, T) => {
+      const cut = t >= 2.8;
       $("#wait .lines").style.visibility = cut ? "hidden" : "visible";
       $("#wait .big").style.visibility = cut ? "visible" : "hidden";
-      type($("#wait .lines"), WAITS, pace(WAITS, 0.1, t, 110), t);
-      type($("#wait .big"), SUBTRACT, pace(SUBTRACT, 3.2, t), t);
+      type($("#wait .lines"), WAITS, pace(WAITS, 0.1, t, 115), t);
+      spoken($("#wait .big"), CLIPS.D, T, true, 0, 1, true);
     } },
-  { id: "spec", len: 4.4, draw: (t) => {
+  { id: "spec", len: 4.6, clip: ["C", 0.35], draw: (t, T) => {
       PILLARS.forEach((p, i) => { p.style.visibility = t >= 0.3 + i * 0.32 ? "visible" : "hidden"; });
       FEET.forEach((f, i) => { f.style.visibility = t >= 0.42 + i * 0.32 ? "visible" : "hidden"; });
-      type($("#spec .slab"), SLAB, pace(SLAB, 1.9, t), t, t >= 1.9);
+      spoken($("#spec .slab"), CLIPS.C, T, false, 0, 1);
     } },
-  { id: "grid", len: 8.6, draw: (t) => {
+  { id: "grid", len: 8.6, draw: (t, T) => {
       const k = ease((t - 1.6) / 5.0), s = Math.pow(3.4, 1 - k);
       const ax = FOCUS.c * P, ay = TOP + FOCUS.r * P, px = 400 + (ax - 400) * k, py = 150 + (ay - 150) * k;
       world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
@@ -388,15 +421,17 @@ const SCENES = [
       type(CELLS[0].task, TASKS[0], pace(TASKS[0], 0.3, t), t, t < 1.6);
       yours.classList.toggle("on", t >= 7.1);
       type(yours.querySelector(".task"), "Time to\ncreate.", pace("Time to\ncreate.", 7.15, t), t);
+      spoken($("#grid .cap"), CLIPS.C, T, false, 1, 7);
     } },
-  { id: "app", len: APP.reduce((n, b) => n + b.len, 0), draw: (t) => {
+  { id: "app", len: APP.reduce((n, b) => n + b.len, 0), draw: (t, T) => {
       let i = 0;
       while (i < APP.length - 1 && t >= APP[i].len) { t -= APP[i].len; i++; }
       const b = APP[i];
       Object.assign($("#app .win").style, { width: b.w + "px", height: b.h + "px", left: (1920 - b.w) / 2 + "px", top: (1080 - b.h) / 2 + "px" });
       appFrames[i](t);
+      spoken($("#app .sub"), CLIPS.C, T, false, 7, 8);
     } },
-  { id: "f-sessions", len: 3.6, draw: (t) => {
+  { id: "f-sessions", len: 3.8, clip: ["B", 0.5], draw: (t, T) => {
       ROW_ELS.forEach((r, i) => {
         const child = SESSION_ROWS[i][3] === "child";
         r.classList.toggle("off", child && t < 1.25 + (i - 4) * 0.25);
@@ -404,8 +439,9 @@ const SCENES = [
         r.classList.toggle("ok", t >= SESSION_ROWS[i][2]);
       });
       type(ROW_ELS[3].querySelector("span"), NEW_SESSION, pace(NEW_SESSION, 0.2, t, 26), t, t < 1.3);
+      spoken($("#f-sessions .sub"), CLIPS.B, T, false, 0, 1);
     } },
-  { id: "f-inbox", len: 5.4, draw: (t) => {
+  { id: "f-inbox", len: 5.4, draw: (t, T) => {
       let start = 0.25;
       MSG_ELS.forEach((el, i) => {
         const text = MAIL[i][4], p = pace(text, start + 0.15, t, 44);
@@ -413,8 +449,9 @@ const SCENES = [
         type(el.querySelector(".say"), text, p, t, p < 1 && t >= start);
         start += 0.15 + text.length / 44 + 0.22;
       });
+      spoken($("#f-inbox .sub"), CLIPS.B, T, false, 1, 4);
     } },
-  { id: "f-diff", len: 3.8, draw: (t) => {
+  { id: "f-diff", len: 3.8, draw: (t, T) => {
       let start = 0.3;
       NEW_ELS.forEach((el, i) => {
         const typed = i === 0 || i > 3;
@@ -424,6 +461,7 @@ const SCENES = [
         el.classList.toggle("off", p <= 0);
         start += NEW[i].length / 34 + 0.12;
       });
+      spoken($("#f-diff .sub"), CLIPS.B, T, false, 3, 4);
     } },
   { id: "f-term", len: 3.6, draw: (t) => {
       type($("#f-term .c"), TERM_NOTE, pace(TERM_NOTE, 0.2, t, 26), t, t < 1.6);
@@ -433,27 +471,43 @@ const SCENES = [
       const i = Math.min(CARDS.length - 1, Math.floor(t / 0.85));
       CARDS.forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
     } },
-  { id: "list", len: 4.0, draw: (t) => {
-      VOW_LINES.forEach((d, i) => d.classList.toggle("on", i === VOWS.length || t >= 0.15 + i * 0.13));
-      type(VOW_LINES[VOWS.length], "I will create.", pace("I will create.", 2.1, t), t, t >= 1.9);
+  { id: "list", len: 5.2, clip: ["F", 1.9], draw: (t, T) => {
+      VOW_LINES.forEach((d, i) => d.classList.toggle("on", i === VOWS.length || t >= 0.15 + i * 0.12));
+      spoken(VOW_LINES[VOWS.length], CLIPS.F, T, true, 0, 2, true);
     } },
-  { id: "page", len: 1.2, draw: () => {} },
-  { id: "vault", len: 5.6, draw: (t) => {
+  // "…if we get up early" under the vault; the cut to white lands on "with no blame".
+  { id: "vault", len: 5.6, clip: ["E", null], draw: (t, T) => {
       $("#vault img").style.transform = `scale(${1.03 + t * 0.012}) rotate(${t * 0.45}deg)`;
-      type($("#vault .sub"), VAULT, pace(VAULT, 2.7, t, 14), t, false);
+      spoken($("#vault .sub"), CLIPS.E, T, false, 0, 2);
     } },
-  // The last line is typed on white: one word, a breath, then the rest. The mark comes after.
-  { id: "end", len: 9.3, draw: (t) => {
+  { id: "say", len: word(CLIPS.E, 5) - word(CLIPS.E, 3), lock: true, draw: (t, T) => spoken($("#say .big"), CLIPS.E, T, true, 3, 4, true) },
+  // "We are unstoppable" lands on the daisies.
+  { id: "daisy", len: 7.6, draw: (t, T) => { liveD(t); spoken($("#daisy .sub"), CLIPS.E, T, false, 5, 6); } },
+  // The last line is ours, typed on white after he has finished; then the mark.
+  { id: "end", len: 8.0, draw: (t) => {
       const first = LAST.indexOf("\n"), restLen = LAST.length - first;
-      const n = first * clamp(pace("Create.", 2.2, t, 9)) + restLen * clamp(pace(LAST.slice(first), 3.86, t, 13));
-      const shown = t > 6.6;
+      const n = first * clamp(pace("Create.", 0.9, t, 9)) + restLen * clamp(pace(LAST.slice(first), 2.2, t, 12));
+      const shown = t > 4.2;
       type($("#end .big"), LAST, n / LAST.length, t, !shown);
       $("#end img").style.visibility = shown ? "visible" : "hidden";
     } },
 ];
+// Lay the scenes out. A cut moves to the nearest beat when one is close,
+// unless the scene before it is locked to a spoken word.
+const BEATS = (window.MUSIC || {}).beats || [];
+const snap = (x) => BEATS.reduce((best, b) => (Math.abs(b - x) < Math.abs(best - x) ? b : best), x + 9) ;
 let at = 0;
-for (const s of SCENES) { s.from = at; at += s.len; }
+SCENES.forEach((s, i) => {
+  s.from = at;
+  let end = at + s.len;
+  const near = snap(end);
+  if (!s.lock && !(SCENES[i + 1] || {}).lock && Math.abs(near - end) < 0.3) end = near;
+  if (s.id === "vault") { CLIPS.E.at = end - word(CLIPS.E, 3); }
+  else if (s.clip) CLIPS[s.clip[0]].at = s.from + s.clip[1];
+  s.len = end - s.from; at = end;
+});
 const DURATION = Math.round(at * FPS) / FPS;
+window.CLIPS = CLIPS;
 
 window.DURATION = DURATION; window.FPS = FPS;
 window.SCENES = SCENES.map((s) => ({ id: s.id, from: s.from, len: s.len }));
@@ -461,7 +515,12 @@ window.seek = async (t) => {
   let active = SCENES[0];
   for (const s of SCENES) if (t >= s.from - 1e-4) active = s;
   for (const s of SCENES) $("#" + s.id).style.display = s === active ? "block" : "none";
-  active.draw(t - active.from);
+  // Every scene eases in from the canvas and back out to it; the film itself
+  // fades in and out more slowly.
+  const local = t - active.from, left = active.len - local;
+  const fadeIn = active === SCENES[0] ? 1.2 : 0.3, fadeOut = active === SCENES[SCENES.length - 1] ? 1.6 : 0.22;
+  $("#" + active.id).style.opacity = ease(Math.min(1, local / fadeIn, left / fadeOut));
+  active.draw(local, t);
   await Promise.all(pending.splice(0));
 };
 
