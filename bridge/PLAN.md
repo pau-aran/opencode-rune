@@ -84,7 +84,7 @@ Pi Rune (fork, nearly untouched) ──HTTP/SSE /api/*──▶ pi-rune bridge (
 - The few Pi Rune patches we need are generic (for example, "custom sidecar command for packaged builds"). They are good upstream PR candidates, and every patch that lands upstream is a patch we no longer have to carry. Only a fork makes those PRs easy.
 - Choose clone + private only if the Pi Rune side must stay private. You lose easy upstream PRs.
 
-**Branch model:** keep `dev` as a clean mirror of upstream and do all work on `pi`. Merge `upstream/dev` into `pi` on a regular schedule (do not rebase a published branch). Keep each Pi Rune patch a small, separate commit so it is easy to audit. Before publishing builds, also rebrand the product (OpenCode is a trademark).
+**Branch model:** keep `dev` as a clean mirror of upstream and do all work on `main`. Merge `upstream/dev` into `main` on a regular schedule (do not rebase a published branch). Keep each Pi Rune patch a small, separate commit so it is easy to audit. Before publishing builds, also rebrand the product (OpenCode is a trademark).
 
 ## 4. Phases
 
@@ -111,7 +111,7 @@ Pi Rune (fork, nearly untouched) ──HTTP/SSE /api/*──▶ pi-rune bridge (
 - Document the contract (`docs/extensions.md`).
 
 ### Phase 4: Pi Rune patches and stabilization
-- Smallest Pi Rune patches, each a separate commit on `pi` and offered upstream where generic: sidecar command override in packaged builds, branding and app ID, and any feature gates that "unsupported" responses do not already cover.
+- Smallest Pi Rune patches, each a separate commit on `main` and offered upstream where generic: sidecar command override in packaged builds, branding and app ID, and any feature gates that "unsupported" responses do not already cover.
 - Bridge contract tests replay the Phase 0 fixtures. These tests live in `pi-rune`; the app's no-tests policy stays intact.
 - Parity check: the same prompt in standalone `pi` and in Pi Rune should produce equivalent session JSONL.
 - Performance: time to first token versus the CLI, memory per pooled process, and SSE latency.
