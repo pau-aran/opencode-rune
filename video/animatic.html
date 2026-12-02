@@ -28,8 +28,8 @@
   .caret.off { visibility: hidden; }
 
   /* live footage, and the box his words are typed in over the white grid */
-  #live1 .win, #live2 .win, #daisy .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
-  #live1 img, #live2 img, #daisy img { object-fit: cover; }
+  #live1 .win, #live2 .win, #live3 .win, #eix .win, #daisy .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
+  #live1 img, #live2 img, #live3 img, #eix img, #daisy img { object-fit: cover; }
   .cap { position: absolute; left: 0; bottom: 0; background: var(--bg); padding: 16px 26px 18px; font-size: 32px; font-weight: 500; letter-spacing: -0.4px; white-space: pre; }
   .cap:empty { display: none; }
 
@@ -131,6 +131,7 @@
 <div id="stage">
   <div class="scene" id="live1"><div class="win"><img><div class="sub"></div></div></div>
   <div class="scene" id="live2"><div class="win"><img><div class="sub"></div></div></div>
+  <div class="scene" id="live3"><div class="win"><img><div class="sub"></div></div></div>
 
   <div class="scene" id="wait"><div class="win wide"><div class="lines"></div><div class="big" style="top:284px"></div></div></div>
 
@@ -147,6 +148,8 @@
 
   <div class="scene" id="grid"><div class="win full"><div id="world"></div><div class="cap"></div></div></div>
 
+  <div class="scene" id="eix"><div class="win"><img><div class="sub"></div></div></div>
+
   <div class="scene" id="app"><div class="win"><img></div></div>
 
   <div class="scene" id="f-sessions"><div class="win dark"><div class="tag">sessions</div><div class="rows"></div></div></div>
@@ -157,7 +160,6 @@
 <span class="p">~/lumen ❯ </span><span class="cmd"></span></pre></div></div>
 
   <div class="scene" id="cards">
-    <div class="win" id="c-plan"><svg id="plan" width="570" height="806"></svg><div class="cap">Eixample<br>Cerdà, 1859</div></div>
     <div class="win photo" id="c-batllo"><img src=".cache/photos/batllo.jpg" style="object-position:62% 50%"></div>
     <div class="win photo" id="c-roof"><img src=".cache/photos/chimneys.jpg"></div>
     <div class="win" id="c-mark"><img src="assets/mark.png"></div>
@@ -282,8 +284,8 @@ for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
 CELLS.sort((a, b) => a.far - b.far);
 CELLS.forEach((cell, i) => {
   // Sessions start as the camera reaches them and take their own time to finish.
-  cell.start = i === 0 ? 0 : 1.7 + cell.far * 0.75;
-  cell.end = i === 0 ? 4.6 : Math.min(7.0, cell.start + 0.9 + ((i * 37) % 11) * 0.16);
+  cell.start = i === 0 ? 0 : 1.3 + cell.far * 0.6;
+  cell.end = i === 0 ? 3.6 : Math.min(5.6, cell.start + 0.7 + ((i * 37) % 11) * 0.13);
   cell.el = block(cell.c, cell.r, "", `<div class="n">${PI[i]}</div><div class="task"></div><div class="dot"></div>`);
   cell.el.style.setProperty("--tile", TILES[(i * 3) % TILES.length]);
   cell.task = cell.el.querySelector(".task");
@@ -292,16 +294,7 @@ CELLS.forEach((cell, i) => {
 world.insertAdjacentHTML("beforeend", `<div id="diagonal"></div>`);
 const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task"></div><img src="assets/mark.png">`);
 
-// 6. The plan card.
-(() => {
-  const p = 62, g = [];
-  for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
-    g.push(`<path fill-rule="evenodd" d="${octagon(68 + c * p + 5, 110 + r * p + 5, p - 10, 7)}${octagon(68 + c * p + 17, 110 + r * p + 17, p - 34, 4)}" fill="none" stroke="#1a1a1a"/>`);
-  }
-  g.push(`<path d="M30 560L540 230" stroke="#f6f6f6" stroke-width="16"/>`);
-  $("#plan").innerHTML = g.join("");
-})();
-const CARDS = ["#c-plan", "#c-batllo", "#c-roof", "#c-mark"];
+const CARDS = ["#c-batllo", "#c-roof", "#c-mark"];
 
 // 7. The vows.
 const VOWS = ["babysit a terminal", "wait on a spinner", "lose a session", "be locked in",
@@ -386,12 +379,15 @@ function spoken(el, clip, T, stack = false, first = 0, last = clip.words.length 
 // (T). Cuts snap to the music's pulse unless a scene is locked to a word.
 const LAST = "Create.\nAnd keep creating.";
 const SUBTRACT = "Subtract the waiting.", SLAB = "What is left is time to create.";
-const liveA = live("live1", "live1"), liveB = live("live2", "live2"), liveD = live("daisy", "daisy");
+const liveA = live("live1", "live1"), liveB = live("live2", "live2"), liveC = live("live3", "live3");
+const liveE = live("eix", "eix"), liveD = live("daisy", "daisy");
 CLIPS.A.at = 1.0;
 const SCENES = [
-  // Opening: flour falling on a round of dough; on "I love my craft", hands closing around a pot.
+  // Opening, three crafts on one sentence: a chef plating ("I only claim one
+  // thing"), flour falling on dough ("I love my craft"), hands on a pot ("I adore it").
   { id: "live1", len: CLIPS.A.at + word(CLIPS.A, 1), lock: true, draw: (t, T) => { liveA(t); spoken($("#live1 .sub"), CLIPS.A, T, false, 0, 0); } },
-  { id: "live2", len: 5.5, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 3); } },
+  { id: "live2", len: word(CLIPS.A, 3) - word(CLIPS.A, 1) - 0.12, lock: true, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 2); } },
+  { id: "live3", len: 2.7, draw: (t, T) => { liveC(t); spoken($("#live3 .sub"), CLIPS.A, T, false, 3, 3); } },
   { id: "wait", len: 5.6, draw: (t) => {
       const cut = t >= 2.8;
       $("#wait .lines").style.visibility = cut ? "hidden" : "visible";
@@ -404,19 +400,21 @@ const SCENES = [
       FEET.forEach((f, i) => { f.style.visibility = t >= 0.42 + i * 0.32 ? "visible" : "hidden"; });
       type($("#spec .slab"), SLAB, pace(SLAB, 1.9, t), t, t >= 1.9);
     } },
-  { id: "grid", len: 10.0, clip: ["C", 0.5], draw: (t, T) => {
-      const k = ease((t - 1.6) / 5.0), s = Math.pow(3.4, 1 - k);
+  // The drawn Eixample; on "everyone has a moment in their craft" it cuts to the real one.
+  { id: "grid", len: 0.5 + word(CLIPS.C, 5), lock: true, clip: ["C", 0.5], draw: (t, T) => {
+      const k = ease((t - 1.2) / 4.4), s = Math.pow(3.4, 1 - k);
       const ax = FOCUS.c * P, ay = TOP + FOCUS.r * P, px = 400 + (ax - 400) * k, py = 150 + (ay - 150) * k;
       world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
       for (const cell of CELLS) {
         cell.el.classList.toggle("on", t >= cell.start);
         cell.el.classList.toggle("done", t >= cell.end);
       }
-      type(CELLS[0].task, TASKS[0], pace(TASKS[0], 0.3, t), t, t < 1.6);
-      yours.classList.toggle("on", t >= 7.1);
-      type(yours.querySelector(".task"), "Time to\ncreate.", pace("Time to\ncreate.", 7.15, t), t);
-      spoken($("#grid .cap"), CLIPS.C, T);
+      type(CELLS[0].task, TASKS[0], pace(TASKS[0], 0.25, t, 22), t, t < 1.2);
+      yours.classList.toggle("on", t >= 5.75);
+      type(yours.querySelector(".task"), "Time to\ncreate.", pace("Time to\ncreate.", 5.8, t, 24), t);
+      spoken($("#grid .cap"), CLIPS.C, T, false, 0, 4);
     } },
+  { id: "eix", len: 3.3, draw: (t, T) => { liveE(t); spoken($("#eix .sub"), CLIPS.C, T, false, 5, 5); } },
   { id: "app", len: APP.reduce((n, b) => n + b.len, 0), draw: (t, T) => {
       let i = 0;
       while (i < APP.length - 1 && t >= APP[i].len) { t -= APP[i].len; i++; }
@@ -457,7 +455,7 @@ const SCENES = [
       type($("#f-term .c"), TERM_NOTE, pace(TERM_NOTE, 0.2, t, 26), t, t < 1.6);
       type($("#f-term .cmd"), TERM_CMD, pace(TERM_CMD, 1.7, t, 14), t, t >= 1.6);
     } },
-  { id: "cards", len: 3.4, draw: (t) => {
+  { id: "cards", len: 2.7, draw: (t) => {
       const i = Math.min(CARDS.length - 1, Math.floor(t / 0.85));
       CARDS.forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
     } },
