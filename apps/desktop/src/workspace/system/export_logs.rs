@@ -337,7 +337,7 @@ mod native {
             "generated": crate::motion_log::iso(now as f64),
             "version": crate::updater::build_version(),
             "channel": crate::updater::build_channel(),
-            "name": "OpenCode (Rune)",
+            "name": "Pi Rune",
             "packaged": !cfg!(debug_assertions),
             "platform": platform(),
             "arch": arch(),
