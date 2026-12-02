@@ -1,79 +1,115 @@
 # Pi Rune
 
-Pi Rune is the [Rune](https://github.com/anomalyco/rune) desktop app from [OpenCode (Rune)](https://github.com/anomalyco/opencode-rune), driving an unmodified [Pi](https://github.com/earendil-works/pi) coding agent.
+A fast, native desktop app for the [Pi](https://github.com/earendil-works/pi) coding agent, built in Rust on [Rune](https://github.com/anomalyco/rune).
 
-```
-Pi Rune desktop  ──HTTP + SSE (OpenCode /api)──▶  bridge  ──JSON lines──▶  pi --mode rpc
-(apps/, crates/,                                   (bridge/,                (the pi on PATH,
- features/, plugins/)                              Bun + TypeScript)        unchanged)
-```
+Pi Rune gives Pi a GPU-accelerated desktop workspace — multi-session tabs, nested subsessions, side-by-side git diffs, an integrated terminal, and in-app provider and package management — while running your unmodified `pi` CLI underneath.
 
-- **Desktop app** (`apps/`, `crates/`, `features/`, `plugins/`): OpenCode (Rune), a native Rust app on Rune, merged regularly from upstream. Pi Rune changes only its name, app ID, mark and a few plugins (see [Differences from upstream](#differences-from-upstream)).
-- **Bridge** (`bridge/`): serves the OpenCode server API that the desktop app expects and runs Pi behind it. Sessions are Pi's own, so `pi --session <id>` opens a session started in the app. See [`bridge/PLAN.md`](bridge/PLAN.md) and [`bridge/HANDOFF.md`](bridge/HANDOFF.md).
-- **Pi**: the `pi` on your `PATH` (override with `PI_RUNE_PI_BIN`), unmodified. Its models, settings, extensions and skills apply as they do in the terminal.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-hero-light.png">
+    <img alt="Pi Rune workspace showing side tabs with nested subsessions, a session transcript, and a split git diff review panel" src="docs/assets/readme-hero-dark.png">
+  </picture>
+</p>
 
-Pi Rune has no release builds and no updater: build it from source.
+## Why Pi Rune
 
-## Requirements
+- **Native speed, zero Electron.** Built in Rust on Rune with GPU-accelerated rendering, crisp text, and low memory overhead.
+- **Your existing Pi setup, untouched.** Models, credentials, scoped models, extensions, skills, slash commands, and session history carry over automatically. Pi Rune never overwrites your Pi config files.
+- **Zero lock-in.** Sessions are Pi's own JSONL files. Start a session in Pi Rune and resume it in your terminal anytime with `pi --session <id>` — or open terminal sessions right in the app.
+- **Built for parallel work.** Keep multiple projects, git worktrees, and child subsessions open side by side with live status indicators.
 
-- Rust (the toolchain in `rust-toolchain.toml` installs itself through `rustup`).
-- [Bun](https://bun.sh) for the bridge.
-- Pi: `npm install -g @earendil-works/pi-coding-agent`, signed in to at least one model provider.
+## Features
 
-## Build
+- **Multi-session workspace & subsessions:** Organize sessions in side tabs (or top tabs) across projects and git worktrees, with live working, blocked, and done indicators. Delegate work to nested child sessions using the built-in `pi-rune session` CLI and skill.
+- **Review, files, terminal, and browser beside your chat:** Inspect changes in unified or split git diffs, browse project files with quick open, run commands in integrated terminal tabs, or open the embedded browser pane without leaving the window.
+- **Full Pi extension support:** Pi's interactive extension dialogs (`select`, `confirm`, `input`, `editor`) render as native forms, `notify` calls appear as toasts, and `setWidget` outputs display at the foot of the window.
+- **Providers, models, and Pi packages:** Manage API keys in **Settings → Providers**, choose which models appear in the picker under **Settings → Models**, and browse, install, or remove packages in **Settings → Pi packages**.
+- **Customizable native UI:** Follows your system appearance or switches between light and dark themes, with custom UI, code, and terminal fonts, zoom, and keyboard shortcuts.
 
-```sh
-cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs
-(cd bridge && bun install)
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-new-session-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-new-session-light.png">
+    <img alt="Pi Rune new session view with project and model pickers" src="docs/assets/readme-new-session-dark.png">
+  </picture>
+</p>
 
-The app is `target/dev-fast/opencode-desktop`. `--profile release` builds an optimised app, which takes much longer ([docs/fast-builds.md](docs/fast-builds.md)).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-settings-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-settings-light.png">
+    <img alt="Pi Rune Appearance settings showing theme, font, and Pi packages navigation" src="docs/assets/readme-settings-dark.png">
+  </picture>
+</p>
 
-## Run
+## How it works
 
-**Bridge as the app's server** (the app starts and stops it): point the app's sidecar at the bridge. The command is split on whitespace, so the path can't contain spaces.
-
-```sh
-OPENCODE_DESKTOP_SIDECAR_COMMAND="bun run $PWD/bridge/src/index.ts" target/dev-fast/opencode-desktop --live
-```
-
-**Bridge on its own**, for working on it:
-
-```sh
-(cd bridge && bun run src/index.ts serve --port 4310)
-target/dev-fast/opencode-desktop --live --server http://127.0.0.1:4310
-```
-
-Pi Rune keeps its settings in its own folder (`pi-rune`: `~/.local/share/pi-rune` on Linux, `~/Library/Application Support/pi-rune` on macOS, `%APPDATA%\pi-rune` on Windows; `pi-rune.debug` for a debug or `dev-fast` build), apart from OpenCode (Rune)'s. `RUNE_DIRS_ROOT=<folder>` moves every folder the app writes under `<folder>`, for a throwaway run.
-
-## Checks
-
-```sh
-scripts/guardrails.sh                        # the app: architecture, file size and table checks
-(cd bridge && bun run typecheck && bun test) # the bridge
+```text
+Pi Rune desktop  ──HTTP + SSE──▶  pi-rune-bridge  ──JSON lines──▶  pi --mode rpc
+(native Rust / Rune)              (bundled sidecar)                (your pi on PATH,
+                                                                    unmodified)
 ```
 
-The app has no automated tests by upstream policy ([AGENTS.md](AGENTS.md)); check a change by running it. The bridge's tests include a replay of recorded OpenCode traffic ([`bridge/docs/parity.md`](bridge/docs/parity.md)).
+- **Desktop app** starts and manages the bundled `pi-rune-bridge` sidecar automatically.
+- **Bridge (`bridge/`)** exposes a local HTTP/SSE workspace service (file browsing, git diffs, worktrees, PTY terminals, and session indexing) and maintains a pool of unmodified `pi --mode rpc` processes (up to 4 concurrent processes by default, evicting idle ones after 5 minutes).
+- **Pi (`pi`)** is the `pi` binary on your `PATH` (override with `PI_RUNE_PI_BIN`). Because the bridge reads and resumes Pi's own session files, `pi --session <id>` opens any session started in Pi Rune directly in the terminal.
 
-## Differences from upstream
+### What Pi Rune reads from your Pi setup
 
-Outside `bridge/`, Pi Rune changes as few lines as it can, because every changed line is a merge conflict with upstream:
+When you open Pi Rune on a machine where you already use Pi:
 
-- Name **Pi Rune** and app ID **`dev.pauaran.pi-rune`** (data folder `pi-rune`, URL scheme `pi-rune`).
-- No self-update: upstream's release feed ships OpenCode (Rune), which must not replace Pi Rune.
-- The pi mark, `OPENCODE_DESKTOP_SIDECAR_COMMAND`, and the `plugins/pi-toast` and `plugins/pi-widget` plugins for Pi's extension UI.
+- **Projects & sessions:** every existing directory in your Pi session history appears ordered by recent activity, and first launch opens your most recent project.
+- **Providers & credentials:** built-in providers, `models.json` entries, environment variables, and stored credentials work out of the box.
+- **Models & effort:** your default provider, default model, default thinking level, and scoped models (`enabledModels`) populate the composer and model picker.
+- **Extensions, skills & commands:** loaded directly by `pi --mode rpc`.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) describes the app's crates and how they fit together.
+Pi's TUI-specific settings (such as terminal keybindings and terminal layout options) are not imported; Pi Rune follows your OS color scheme by default.
 
-## Credits and licenses
+## Install
 
-Pi Rune builds on:
+### Requirements
 
-| Project | By | License |
+- **[Pi](https://github.com/earendil-works/pi)** installed and on your `PATH`:
+  ```sh
+  npm install -g @earendil-works/pi-coding-agent
+  ```
+- At least one configured model provider (save an API key in **Settings → Providers**, or run `pi auth login <provider>` in a terminal for OAuth and multi-field providers; extension-only providers use `/login` inside `pi`).
+
+### Download a release
+
+Prebuilt installers are published on [GitHub Releases](https://github.com/pau-aran/pi-rune/releases) and bundle `pi-rune-bridge`, so you do not need Rust or Bun installed.
+
+| Platform | Download | Notes |
 | --- | --- | --- |
-| [OpenCode (Rune)](https://github.com/anomalyco/opencode-rune): the desktop app this repository is forked from | Anomaly | MIT ([LICENSE](LICENSE)) |
-| [Rune](https://github.com/anomalyco/rune): the UI engine | Anomaly | MIT |
-| [OpenCode](https://github.com/anomalyco/opencode): the server API the bridge speaks, and the reference for the app's behaviour | Anomaly (opencode) | MIT |
-| [Pi](https://github.com/earendil-works/pi): the coding agent (`@earendil-works/pi-coding-agent`) | Earendil Works | MIT |
+| **macOS** (Apple Silicon) | `.dmg` | Drag **Pi Rune.app** to `/Applications`. Builds are ad-hoc signed; if Gatekeeper blocks first open, run `xattr -cr "/Applications/Pi Rune.app"`. |
+| **Linux** (x64) | `.AppImage`, `.deb`, `.rpm` | Set `chmod +x` before launching the AppImage. `.deb` and `.rpm` install the `pi-rune` command and desktop entry. |
+| **Windows** (x64) | `-setup.exe` | Builds are unsigned; if SmartScreen prompts, select **More info → Run anyway**. |
 
-The app's bundled third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Pi Rune is not affiliated with or endorsed by Anomaly, OpenCode or Earendil Works.
+Pi Rune releases do not auto-update — download the latest release from GitHub Releases to upgrade.
+
+### Build from source
+
+Building from source requires Rust (installed automatically from `rust-toolchain.toml` via `rustup`) and [Bun](https://bun.sh) (`>= 1.4.5` on Windows) in addition to Pi.
+
+On **Linux**, you can build and install `pi-rune`, its compiled bridge, desktop entry, and icons under `~/.local` with:
+
+```sh
+(cd bridge && bun install)
+scripts/install-local.sh
+```
+
+For full build instructions on **macOS, Windows, and Linux**, running development builds or the bridge standalone, packaging installers, and contributor checks, see **[`docs/building.md`](docs/building.md)**.
+
+## Configuration & data
+
+- **App data directory:** Pi Rune stores its own settings apart from Pi in `~/.local/share/pi-rune` (Linux), `~/Library/Application Support/pi-rune` (macOS), or `%APPDATA%\pi-rune` (Windows). Debug builds use `pi-rune.debug`.
+- **Throwaway profile:** set `RUNE_DIRS_ROOT=<folder>` to keep all app data under a single directory.
+- **Bridge options:**
+  - `PI_RUNE_PI_BIN` — path to the `pi` executable (defaults to `pi` on `PATH`).
+  - `PI_RUNE_MAX_PROCESSES` — max concurrent `pi --mode rpc` processes (default `4`).
+  - `PI_RUNE_IDLE_MS` — idle process eviction delay in milliseconds (default `300000`).
+
+## License
+
+MIT — see [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Attribution and credits are also available in the in-app **About** page.
