@@ -10,8 +10,12 @@
 <meta property="og:title" content="Pi Rune — native desktop app for the Pi coding agent">
 <meta property="og:description" content="A GPU-accelerated Rust desktop workspace for the Pi coding agent. Open source, MIT licensed.">
 <meta property="og:url" content="https://pau-aran.github.io/pi-rune/">
-<meta property="og:image" content="https://pau-aran.github.io/pi-rune/assets/readme-hero-dark.png">
+<meta property="og:image" content="https://pau-aran.github.io/pi-rune/assets/readme-hero-light.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fcfdfe">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -28,77 +32,353 @@
 }
 </script>
 <style>
-:root { --bg:#ffffff; --fg:#1a1a1a; --muted:#5c5c5c; --line:#e4e4e4; --accent:#1f6feb; --card:#f6f6f6; }
+:root {
+  --bg:#fcfdfe; --ink:#011627; --muted:#5e6877; --soft:#8a929e;
+  --line:#e6e9ee; --panel:#f2f4f7; --card:#ffffff; --hl:#eef3fb;
+  --accent:#2563eb; --btn:#011627; --btn-ink:#ffffff; --dot:1,22,39;
+}
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#0f0f10; --fg:#ececec; --muted:#a0a0a0; --line:#2a2a2c; --accent:#58a6ff; --card:#18181a; }
+  :root:not([data-theme="light"]) {
+    --bg:#0b0f14; --ink:#eef1f5; --muted:#9aa3af; --soft:#6b7380;
+    --line:#1f2630; --panel:#131920; --card:#10151b; --hl:#14202f;
+    --accent:#6ea8ff; --btn:#eef1f5; --btn-ink:#0b0f14; --dot:238,241,245;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0b0f14; --ink:#eef1f5; --muted:#9aa3af; --soft:#6b7380;
+  --line:#1f2630; --panel:#131920; --card:#10151b; --hl:#14202f;
+  --accent:#6ea8ff; --btn:#eef1f5; --btn-ink:#0b0f14; --dot:238,241,245;
 }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-main { max-width:960px; margin:0 auto; padding:48px 16px 64px; }
-h1 { font-size:2.4rem; line-height:1.15; margin:0 0 12px; }
-h2 { font-size:1.4rem; margin:48px 0 12px; }
-p.lead { font-size:1.15rem; color:var(--muted); max-width:46em; margin:0 0 24px; }
-a { color:var(--accent); }
-.actions { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:32px; }
-.btn { display:inline-block; padding:10px 18px; border-radius:8px; border:1px solid var(--line); text-decoration:none; color:var(--fg); background:var(--card); font-weight:600; }
-.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-img { max-width:100%; height:auto; border-radius:10px; border:1px solid var(--line); display:block; }
-ul { padding-left:1.2em; }
-li { margin:6px 0; }
-pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; overflow-x:auto; font-size:.9rem; }
-code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-footer { margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+html { -webkit-text-size-adjust:100%; }
+html, body { overflow-x:clip; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+a { color:inherit; }
+code, .mono { font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.wrap { max-width:1128px; margin:0 auto; padding:0 16px; }
+@media (min-width:720px) { .wrap { padding:0 32px; } }
+
+/* nav */
+nav { display:flex; align-items:center; gap:28px; height:72px; }
+.brand { display:flex; align-items:center; gap:10px; text-decoration:none; font-weight:600; letter-spacing:-.2px; }
+.mark { width:26px; height:26px; border-radius:7px; background:var(--ink); color:var(--bg); display:grid; place-items:center; font:600 13px "JetBrains Mono",monospace; }
+.navlinks { display:none; gap:26px; font-size:14px; }
+.navlinks a { text-decoration:none; color:var(--ink); opacity:.85; }
+.navlinks a:hover { opacity:1; }
+@media (min-width:860px) { .navlinks { display:flex; } }
+.navright { margin-left:auto; display:flex; gap:10px; align-items:center; }
+.pill { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 16px; border-radius:999px; font-size:14px; text-decoration:none; white-space:nowrap; border:1px solid transparent; cursor:pointer; transition:transform .15s ease, opacity .15s ease, background .15s ease; }
+.pill:hover { transform:translateY(-1px); }
+.pill.dark { background:var(--btn); color:var(--btn-ink); }
+.pill.ghost { background:var(--panel); color:var(--ink); }
+.pill.line { border-color:var(--line); background:var(--card); color:var(--ink); }
+.pill.lg { height:44px; padding:0 22px; font-size:15px; }
+.gh { display:none; }
+@media (min-width:560px) { .gh { display:inline-flex; } }
+
+/* hero */
+.hero { position:relative; padding:28px 0 96px; }
+#dots { position:absolute; right:-16px; top:-20px; width:60vw; height:300px; pointer-events:none; z-index:0; opacity:.55; }
+@media (min-width:960px) { #dots { right:-80px; top:-40px; width:min(760px,70vw); height:820px; opacity:1; } }
+.hero > * { position:relative; z-index:1; }
+.wordmark { font-family:"JetBrains Mono",monospace; font-weight:600; font-size:clamp(76px,17vw,224px); line-height:.9; letter-spacing:-.06em; margin:24px 0 56px; white-space:nowrap; }
+.wordmark span { margin-left:.12em; color:transparent; -webkit-text-stroke:2px var(--ink); }
+.eyebrow { font-size:13px; color:var(--muted); margin:0 0 14px; }
+h1 { font-size:clamp(36px,5.2vw,52px); font-weight:500; letter-spacing:-.045em; line-height:1.08; margin:0 0 22px; }
+.lede { font-size:17px; color:var(--muted); max-width:30em; margin:0 0 30px; line-height:1.6; }
+.cta { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.platforms { font-size:13px; color:var(--muted); }
+.platforms b { font-weight:400; color:var(--soft); padding:0 4px; }
+.hero-grid { display:grid; gap:40px; align-items:end; }
+.hero-grid > * { min-width:0; }
+@media (min-width:960px) { .hero-grid { grid-template-columns:1fr 440px; } }
+.quick { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 18px 16px; box-shadow:0 10px 30px rgba(1,22,39,.07); }
+.quick h3 { margin:0 0 4px; font-size:15px; font-weight:500; }
+.quick p { margin:0 0 14px; font-size:13px; color:var(--muted); }
+.cmd { display:flex; align-items:center; gap:10px; background:var(--panel); border-radius:10px; padding:8px 8px 8px 14px; }
+.cmd code { font-size:12.5px; flex:1; min-width:0; overflow-x:auto; white-space:nowrap; scrollbar-width:none; }
+.cmd code::-webkit-scrollbar { display:none; }
+.cmd button { flex:none; height:32px; padding:0 14px; border:0; border-radius:8px; background:var(--btn); color:var(--btn-ink); font:500 13px Inter,sans-serif; cursor:pointer; }
+
+/* sections */
+section { padding:72px 0; }
+.kicker { font-size:13px; color:var(--muted); margin:0 0 12px; }
+h2 { font-size:clamp(30px,4vw,40px); font-weight:500; letter-spacing:-.035em; line-height:1.15; margin:0 0 12px; }
+.sub { color:var(--muted); margin:0 0 40px; }
+
+/* product tabs */
+.tabs { display:grid; grid-template-columns:repeat(2,1fr); gap:0 24px; align-items:start; margin-bottom:28px; }
+@media (min-width:760px) { .tabs { grid-template-columns:repeat(4,1fr); } }
+.tab { display:block; text-align:left; background:none; border:0; border-top:2px solid var(--line); padding:16px 0 18px; color:var(--ink); font:inherit; cursor:pointer; }
+.tab strong { display:flex; align-items:center; gap:8px; font-size:17px; font-weight:500; letter-spacing:-.2px; margin-bottom:6px; }
+.tab span { display:block; font-size:13.5px; color:var(--muted); line-height:1.5; }
+.tab[aria-selected="true"] { border-top-color:var(--ink); }
+.tab:not([aria-selected="true"]) strong { opacity:.7; }
+.window { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 30px 60px -20px rgba(1,22,39,.18); }
+.chrome { display:flex; align-items:center; gap:7px; height:38px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+.chrome i { width:11px; height:11px; border-radius:50%; background:#ff5f57; }
+.chrome i:nth-child(2) { background:#febc2e; } .chrome i:nth-child(3) { background:#28c840; }
+.chrome em { margin-left:10px; font-style:normal; font-size:12.5px; color:var(--muted); }
+.window img { display:block; width:100%; height:auto; }
+.below { display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:center; margin-top:20px; font-size:14px; color:var(--muted); }
+.below .btns { display:flex; gap:10px; }
+
+/* table */
+.tablewrap { overflow-x:auto; }
+table { width:100%; border-collapse:separate; border-spacing:0; font-size:15px; min-width:560px; }
+th { text-align:left; font-size:12px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); padding:14px 16px; border-bottom:1px solid var(--line); }
+th.c, td.c { text-align:center; width:150px; }
+th.c.us { text-transform:none; letter-spacing:0; font-size:14px; color:var(--ink); font-weight:600; }
+td { padding:15px 16px; border-bottom:1px solid var(--line); }
+tr.hl td { background:var(--hl); font-weight:600; border-bottom-color:transparent; }
+tr.hl td:first-child { border-radius:10px 0 0 10px; } tr.hl td:last-child { border-radius:0 10px 10px 0; }
+.ok { display:inline-grid; place-items:center; width:20px; height:20px; border:1.5px solid var(--ink); border-radius:50%; }
+.ok svg { width:11px; height:11px; }
+.tick { color:var(--soft); }
+.dash { color:var(--soft); }
+.tag { display:inline-block; margin-left:8px; font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); background:var(--hl); padding:3px 7px; border-radius:5px; vertical-align:2px; }
+tr.hl .tag { background:var(--card); }
+.note { font-size:14px; color:var(--muted); padding:18px 16px 0; }
+.note a { color:var(--ink); }
+
+/* faq */
+.faq { display:grid; gap:0 48px; }
+@media (min-width:820px) { .faq { grid-template-columns:1fr 1fr; } }
+.faq div { border-top:1px solid var(--line); padding:22px 0 26px; }
+.faq h3 { font-size:17px; font-weight:500; margin:0 0 10px; letter-spacing:-.2px; }
+.faq p { margin:0; color:var(--muted); font-size:15px; line-height:1.65; }
+.faq code { font-size:13px; background:var(--panel); padding:1px 5px; border-radius:4px; color:var(--ink); }
+
+/* closing */
+.closing { background:var(--panel); border-radius:20px; padding:48px 28px; display:grid; gap:28px; align-items:center; }
+@media (min-width:860px) { .closing { grid-template-columns:1fr auto; padding:56px; } }
+.closing h2 { font-weight:400; margin-bottom:10px; }
+.closing p { margin:0; color:var(--muted); }
+.closing .right { display:flex; flex-direction:column; gap:12px; align-items:flex-start; }
+@media (min-width:860px) { .closing .right { align-items:flex-end; } }
+.closing small { font-size:12.5px; color:var(--muted); }
+
+footer { margin-top:72px; border-top:1px solid var(--line); padding:28px 0 48px; font-size:13.5px; color:var(--muted); }
+footer .links { display:flex; flex-wrap:wrap; gap:10px 28px; margin-bottom:14px; }
+footer a { text-decoration:none; } footer a:hover { color:var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { .pill { transition:none; } .pill:hover { transform:none; } }
 </style>
 </head>
 <body>
+<div class="wrap">
+  <nav aria-label="Main">
+    <a class="brand" href="#"><span class="mark">π</span>Pi Rune</a>
+    <div class="navlinks">
+      <a href="#product">Product</a>
+      <a href="#compare">Pi Rune vs terminal</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/pau-aran/pi-rune/blob/main/docs/building.md">Docs</a>
+    </div>
+    <div class="navright">
+      <a class="pill line gh" href="https://github.com/pau-aran/pi-rune">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        GitHub
+      </a>
+      <a class="pill dark" href="https://github.com/pau-aran/pi-rune/releases">Download</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <canvas id="dots" aria-hidden="true"></canvas>
+    <div class="wordmark" aria-hidden="true">Pi<span>Rune</span></div>
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow">A native desktop app for the Pi coding agent</p>
+        <h1>Your Pi agent.<br>In a real workspace.</h1>
+        <p class="lede">Multi-session tabs, nested subsessions, split git diffs and an integrated terminal — in a GPU-accelerated Rust app that runs your unmodified <code>pi</code> underneath.</p>
+        <div class="cta">
+          <a class="pill dark lg" href="https://github.com/pau-aran/pi-rune/releases">Download Pi Rune
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m0 0-3.5-3.5M8 11l3.5-3.5M3 14h10"/></svg></a>
+          <a class="pill ghost lg" href="https://github.com/pau-aran/pi-rune">View source</a>
+        </div>
+        <div class="platforms">Free &amp; open source<b>·</b>macOS<b>·</b>Windows<b>·</b>Linux</div>
+      </div>
+      <div class="quick">
+        <h3>New to Pi?</h3>
+        <p>Install the Pi coding agent first. Pi Rune picks up your models, keys and sessions automatically.</p>
+        <div class="cmd">
+          <code id="cmd">npm install -g @earendil-works/pi-coding-agent</code>
+          <button type="button" id="copy">Copy</button>
+        </div>
+      </div>
+    </div>
+  </header>
+</div>
+
 <main>
-  <h1>Pi Rune</h1>
-  <p class="lead">A fast, native desktop app for the <a href="https://github.com/earendil-works/pi">Pi</a> coding agent, built in Rust on <a href="https://github.com/anomalyco/rune">Rune</a>. Multi-session tabs, nested subsessions, side-by-side git diffs, an integrated terminal, and in-app provider and package management — all running your unmodified <code>pi</code> CLI underneath.</p>
-  <div class="actions">
-    <a class="btn primary" href="https://github.com/pau-aran/pi-rune/releases">Download</a>
-    <a class="btn" href="https://github.com/pau-aran/pi-rune">Source on GitHub</a>
-    <a class="btn" href="https://github.com/pau-aran/pi-rune/blob/main/docs/building.md">Build from source</a>
-  </div>
+  <section id="product">
+    <div class="wrap">
+      <p class="kicker">Product</p>
+      <h2>Everything Pi does.<br>Plus a place to work.</h2>
+      <p class="sub">Your existing Pi setup, untouched. Sessions stay Pi's own files.</p>
 
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="assets/readme-hero-light.png">
-    <img alt="Pi Rune workspace showing side tabs with nested subsessions, a session transcript, and a split git diff review panel" src="assets/readme-hero-dark.png">
-  </picture>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-shot="sessions">
+          <strong>Sessions</strong><span>Side tabs across projects and worktrees, with nested subsessions.</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-shot="review">
+          <strong>Review</strong><span>Unified or split git diffs beside the chat.</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-shot="terminal">
+          <strong>Terminal</strong><span>Integrated terminal tabs and an embedded browser pane.</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-shot="settings">
+          <strong>Settings</strong><span>Providers, models, Pi packages, themes and fonts.</span></button>
+      </div>
 
-  <h2>Why Pi Rune</h2>
-  <ul>
-    <li><strong>Native speed, zero Electron.</strong> Rust and Rune with GPU-accelerated rendering, crisp text, and low memory use.</li>
-    <li><strong>Your existing Pi setup, untouched.</strong> Models, credentials, scoped models, extensions, skills, slash commands, and session history carry over. Pi Rune never overwrites your Pi config.</li>
-    <li><strong>Zero lock-in.</strong> Sessions are Pi's own JSONL files — resume any of them in your terminal with <code>pi --session &lt;id&gt;</code>.</li>
-    <li><strong>Built for parallel work.</strong> Multiple projects, git worktrees, and child subsessions side by side with live status indicators.</li>
-  </ul>
+      <div class="window">
+        <div class="chrome"><i></i><i></i><i></i><em id="wtitle">Pi Rune — Sessions</em></div>
+        <picture id="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/readme-hero-dark.png">
+          <img src="assets/readme-hero-light.png" width="2880" height="1760" alt="Pi Rune workspace with side tabs, nested subsessions, a session transcript and a split git diff">
+        </picture>
+      </div>
+      <div class="below">
+        <span>Chat, review and run — on your own machine. No account needed.</span>
+        <span class="btns">
+          <a class="pill line" href="https://github.com/pau-aran/pi-rune#features">All features</a>
+          <a class="pill dark" href="https://github.com/pau-aran/pi-rune/releases">Download</a>
+        </span>
+      </div>
+    </div>
+  </section>
 
-  <h2>Features</h2>
-  <ul>
-    <li>Multi-session workspace with side or top tabs, git worktrees, and nested subsessions.</li>
-    <li>Unified and split git diffs, file browser with quick open, integrated terminal tabs, and an embedded browser pane.</li>
-    <li>Full Pi extension support: native dialogs, toasts, and widgets.</li>
-    <li>Providers, models, and Pi packages managed in Settings.</li>
-    <li>Light and dark themes, custom UI, code, and terminal fonts, zoom, and keyboard shortcuts.</li>
-  </ul>
+  <section id="compare">
+    <div class="wrap">
+      <p class="kicker">Pi Rune vs the Pi terminal UI</p>
+      <h2>Same agent. Zero lock-in.</h2>
+      <p class="sub">Pi Rune drives <code>pi --mode rpc</code>, so nothing about your agent changes.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Capability</th><th class="c us">Pi Rune</th><th class="c">pi in a terminal</th></tr></thead>
+          <tbody>
+            <tr><td>Your models, credentials and scoped models</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c tick">✓</td></tr>
+            <tr><td>Extensions, skills and slash commands</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c tick">✓</td></tr>
+            <tr><td>Extension dialogs, toasts and widgets</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c tick">✓</td></tr>
+            <tr><td>Sessions across projects and worktrees in tabs</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c dash">—</td></tr>
+            <tr><td>Nested subsessions with live status</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c dash">—</td></tr>
+            <tr><td>Split and unified git diff review</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c dash">—</td></tr>
+            <tr><td>File browser, terminal tabs and browser pane</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c dash">—</td></tr>
+            <tr><td>Manage providers, models and Pi packages in Settings</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c dash">—</td></tr>
+            <tr class="hl"><td>Resume any session with <code>pi --session &lt;id&gt;</code><span class="tag">Both ways</span></td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c tick">✓</td></tr>
+            <tr><td>Open source. Audit it, fork it, own it</td><td class="c"><span class="ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span></td><td class="c tick">✓</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Pi Rune never overwrites your Pi config files. <a href="https://github.com/pau-aran/pi-rune#what-pi-rune-reads-from-your-pi-setup">See what it reads</a></p>
+    </div>
+  </section>
 
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="assets/readme-new-session-light.png">
-    <img alt="Pi Rune new session view with project and model pickers" src="assets/readme-new-session-dark.png" loading="lazy">
-  </picture>
+  <section id="faq">
+    <div class="wrap">
+      <h2 style="margin-bottom:36px">Frequently asked questions</h2>
+      <div class="faq">
+        <div><h3>What is Pi Rune?</h3><p>A native desktop app for the Pi coding agent, written in Rust on the Rune UI framework. It gives Pi a GPU-accelerated workspace with tabs, subsessions, diffs and a terminal.</p></div>
+        <div><h3>Is Pi Rune free?</h3><p>Yes. It's open source under the MIT license, with prebuilt installers on GitHub Releases. You bring your own model provider keys, as with Pi.</p></div>
+        <div><h3>Does it replace Pi?</h3><p>No. Pi Rune runs the <code>pi</code> on your <code>PATH</code> through a bundled bridge. Your models, extensions, skills and session history carry over automatically.</p></div>
+        <div><h3>Can I go back to the terminal?</h3><p>Anytime. Sessions are Pi's own JSONL files, so <code>pi --session &lt;id&gt;</code> resumes any session started in Pi Rune.</p></div>
+        <div><h3>Which platforms are supported?</h3><p>macOS on Apple Silicon (<code>.dmg</code>), Linux x64 (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>) and Windows x64 (<code>-setup.exe</code>).</p></div>
+        <div><h3>Can I build it myself?</h3><p>Yes. You need Rust and Bun alongside Pi. See the <a href="https://github.com/pau-aran/pi-rune/blob/main/docs/building.md">build guide</a> for macOS, Windows and Linux.</p></div>
+      </div>
+    </div>
+  </section>
 
-  <h2>How it works</h2>
-<pre><code>Pi Rune desktop  ──HTTP + SSE──▶  pi-rune-bridge  ──JSON lines──▶  pi --mode rpc
-(native Rust / Rune)              (bundled sidecar)                (your pi on PATH)</code></pre>
-
-  <h2>Install</h2>
-  <p>Install Pi and put it on your <code>PATH</code>:</p>
-<pre><code>npm install -g @earendil-works/pi-coding-agent</code></pre>
-  <p>Then download the installer for macOS (<code>.dmg</code>), Linux (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>), or Windows (<code>-setup.exe</code>) from <a href="https://github.com/pau-aran/pi-rune/releases">GitHub Releases</a>.</p>
-
-  <footer>
-    Pi Rune is open source under the MIT license · <a href="https://github.com/pau-aran/pi-rune">github.com/pau-aran/pi-rune</a>
-  </footer>
+  <section>
+    <div class="wrap">
+      <div class="closing">
+        <div>
+          <h2>Give Pi a proper workspace.</h2>
+          <p>Native on macOS, Windows and Linux. Your agent, unchanged.</p>
+        </div>
+        <div class="right">
+          <span style="display:flex;gap:10px;flex-wrap:wrap">
+            <a class="pill dark lg" href="https://github.com/pau-aran/pi-rune/releases">Download Pi Rune</a>
+            <a class="pill line lg" href="https://github.com/pau-aran/pi-rune">Star on GitHub</a>
+          </span>
+          <small>MIT licensed · No account required</small>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
+
+<div class="wrap">
+  <footer>
+    <div class="links">
+      <a href="https://github.com/pau-aran/pi-rune/releases">Download</a>
+      <a href="https://github.com/pau-aran/pi-rune">Source</a>
+      <a href="https://github.com/pau-aran/pi-rune/blob/main/docs/building.md">Building</a>
+      <a href="https://github.com/pau-aran/pi-rune/blob/main/docs/external-plugins.md">Plugins</a>
+      <a href="https://github.com/pau-aran/pi-rune/issues">Issues</a>
+      <a href="https://github.com/earendil-works/pi">Pi</a>
+      <a href="https://github.com/anomalyco/rune">Rune</a>
+    </div>
+    <div>Pi Rune is open source under the MIT license.</div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  // Product tabs: swap the framed screenshot.
+  var shots = {
+    sessions: { t: "Sessions", l: "assets/readme-hero-light.png", d: "assets/readme-hero-dark.png", w: 2880, h: 1760,
+      a: "Pi Rune workspace with side tabs, nested subsessions, a session transcript and a split git diff" },
+    review: { t: "Review", l: "assets/app-hero-light.png", d: "assets/app-hero-dark.png", w: 2560, h: 1640,
+      a: "Pi Rune split git diff review beside a session" },
+    terminal: { t: "Terminal", l: "assets/showcase-terminal.png", d: "assets/showcase-terminal.png", w: 2560, h: 1640,
+      a: "Pi Rune session beside an integrated terminal tab" },
+    settings: { t: "Settings", l: "assets/readme-settings-light.png", d: "assets/readme-settings-dark.png", w: 2560, h: 1600,
+      a: "Pi Rune appearance settings with theme and font options" }
+  };
+  var pic = document.getElementById("shot"), src = pic.querySelector("source"), img = pic.querySelector("img");
+  var title = document.getElementById("wtitle"), tabs = document.querySelectorAll(".tab");
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      var s = shots[tab.dataset.shot];
+      tabs.forEach(function (t) { t.setAttribute("aria-selected", t === tab ? "true" : "false"); });
+      src.srcset = s.d; img.src = s.l; img.width = s.w; img.height = s.h; img.alt = s.a;
+      title.textContent = "Pi Rune — " + s.t;
+    });
+  });
+
+  // Copy the install command.
+  var btn = document.getElementById("copy");
+  btn.addEventListener("click", function () {
+    var text = document.getElementById("cmd").textContent;
+    var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+  });
+
+  // Halftone dot field behind the hero.
+  var c = document.getElementById("dots"), ctx = c.getContext("2d");
+  function draw() {
+    var r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c.width = r.width * dpr; c.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var rgb = getComputedStyle(document.documentElement).getPropertyValue("--dot").trim();
+    ctx.clearRect(0, 0, r.width, r.height);
+    var step = 9;
+    for (var y = 0; y < r.height; y += step) {
+      for (var x = 0; x < r.width; x += step) {
+        var u = x / r.width, v = y / r.height;
+        var f = Math.sin(u * 7.1 + v * 3.3) * Math.cos(v * 5.7 - u * 2.1) + Math.sin((u + v) * 11) * .35;
+        var edge = Math.min(1, u * 1.6) * Math.min(1, (1 - v) * 1.8) * Math.min(1, v * 4);
+        var k = Math.max(0, (f + .4) / 1.6) * edge;
+        if (k < .08) continue;
+        ctx.fillStyle = "rgba(" + rgb + "," + (0.12 + k * 0.5).toFixed(3) + ")";
+        ctx.beginPath(); ctx.arc(x, y, k * 2.6, 0, 6.2832); ctx.fill();
+      }
+    }
+  }
+  draw();
+  var t; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(draw, 120); });
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq.addEventListener) mq.addEventListener("change", draw);
+  }
+})();
+</script>
 </body>
 </html>
