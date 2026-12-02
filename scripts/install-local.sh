@@ -6,7 +6,8 @@
 #   <prefix>/bin/pi-rune                     the command (a symlink)
 #   <prefix>/share/applications/dev.pauaran.pi-rune.desktop
 #   <prefix>/share/icons/hicolor/<size>/apps/pi-rune.png
-# The prefix defaults to ~/.local. Without --binary it builds the dev-fast app first.
+# The prefix defaults to ~/.local. Without --binary it builds the dev-fast app first, using the
+# local browser-engine feed under ${XDG_DATA_HOME:-~/.local/share}/pi-rune/browser-engine-feed if present.
 set -euo pipefail
 
 usage() {
@@ -27,6 +28,14 @@ done
 [[ $(uname -s) == Linux ]] || { echo "install-local: Linux only" >&2; exit 1; }
 repo_root=$(realpath "$(dirname "$0")/..")
 if [[ -z $bin ]]; then
+  feed=${XDG_DATA_HOME:-$HOME/.local/share}/pi-rune/browser-engine-feed
+  if [[ -z ${OPENCODE_BROWSER_ENGINE_SOURCE:-} && -f $feed/index.json ]]; then
+    feed_index=$(realpath "$feed/index.json")
+    feed_uri=${feed_index//%/%25}
+    feed_uri=${feed_uri// /%20}
+    export OPENCODE_BROWSER_ENGINE_SOURCE="file://$feed_uri"
+    export OPENCODE_BROWSER_ENGINE_TRUST=local
+  fi
   (cd "$repo_root" && cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs)
   bin=${CARGO_TARGET_DIR:-$repo_root/target}/dev-fast/opencode-desktop
 fi
