@@ -14,6 +14,7 @@
 //! console's text, a diff's lines and their colours are worked out once per change, not once
 //! per commit.
 
+mod ansi;
 pub mod codemode;
 mod console;
 mod details;
@@ -505,7 +506,10 @@ fn title<S: TimelineHost>(s: &S, p: &Pal, t: &str, font: rune::TextStyle, d: Dis
     if d.busy() {
         return crate::working::shimmer(s, p, t, font, 0.0).key("title");
     }
-    text(t.to_owned()).key("title").font(font).color(p.muted)
+    // Pi Rune: the tool's name in the accent colour, red when it failed, as Pi's terminal
+    // colours it; official mutes it (`timeline-next.css`).
+    let ink = if d.phase == Phase::Errored { p.danger } else { p.accent };
+    text(t.to_owned()).key("title").font(font).color(ink)
 }
 
 /// Hover-only `</>` button that opens `ExecuteDetails` for the parent `execute` script of a

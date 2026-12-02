@@ -197,7 +197,8 @@ pub fn group<S: TimelineHost>(
 /// share one shrinking text run so a long secondary list never squeezes the headline before it.
 fn activity_words<S: TimelineHost>(s: &S, p: &Pal, key: &str, a: &activity::Activity) -> El {
     let mut r = row().key("words").gap(6.0).center_y().shrink().min_w(0.0)
-        .child(text(a.verb.clone()).key("verb").font(UI).color(p.muted));
+        // Pi Rune: the verb in the accent colour, as tool names are (`tools::title`).
+        .child(text(a.verb.clone()).key("verb").font(UI).color(p.accent));
     for ns in &a.chips {
         r = r.child(crate::tools::codemode::namespace_chip(p, ns));
     }
