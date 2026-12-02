@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-wordmark-dark.svg">
-    <img alt="Pi Rune" src="docs/assets/readme-wordmark-light.svg" width="740">
+    <img alt="Pi Rune" src="docs/assets/readme-wordmark-light.svg" width="820">
   </picture>
 </h1>
 
