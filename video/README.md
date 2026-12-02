@@ -21,7 +21,7 @@ Three passages of the speech, so the music has room; the rest is music and typin
 | | Live: the tape that reads SUBTRACT, from The Bear (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it. Believe me, I adore it." |
 | Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
-| Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father." |
+| Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father. Everyone has a moment in their craft." |
 | The app | Recorded, dark: close on the prompt, then the whole window at work | none |
 | Features | Drawn, dark: sessions with subsessions, the agents' inbox, a diff being typed, `pi --session` in the terminal | none |
 | Cards | Casa Batlló facade, the chimneys, the mark | none |

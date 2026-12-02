@@ -350,10 +350,11 @@ const TERM_NOTE = "# start it here, finish it anywhere", TERM_CMD = "pi --sessio
 // words in English, each keyed to the moment he starts saying it. The typed
 // text on screen is always these words, at these moments.
 const CLIPS = {
-  A: { from: 141.42, to: 148.95, words: [[141.60, "I only claim one thing."], [144.24, "I love my craft."], [146.06, "I have a passion for it."], [147.58, "Believe me, I adore it."]] },
-  C: { from: 294.45, to: 300.75, words: [[294.52, "Everyone."], [295.20, "Doctors,"], [296.10, "bakers,"], [298.00, "schoolteachers,"],
-       [299.76, "bricklayers, like my father."]] },
-  E: { from: 615.15, to: 625.70, words: [[615.20, "And never forget:"], [616.34, "if we get up early,"], [617.84, "really early, early, early,"],
+  A: { from: 141.42, to: 149.28, words: [[141.60, "I only claim one thing."], [144.24, "I love my craft."], [146.06, "I have a passion for it."], [147.58, "Believe me, I adore it."]] },
+  // He runs straight on from "pare" into the next phrase, so the passage ends at the breath after "ofici".
+  C: { from: 294.45, to: 303.95, words: [[294.52, "Everyone."], [295.20, "Doctors,"], [296.10, "bakers,"], [298.00, "schoolteachers,"],
+       [299.76, "bricklayers, like my father."], [300.78, "Everyone has a moment in their craft."]] },
+  E: { from: 615.15, to: 626.00, words: [[615.20, "And never forget:"], [616.34, "if we get up early,"], [617.84, "really early, early, early,"],
        [619.22, "with no blame, no excuses,"], [621.42, "and we get to work,"], [623.08, "we are unstoppable."], [624.52, "Believe me, we are unstoppable."]] },
 };
 const word = (clip, i) => clip.words[i][0] - clip.from;  // seconds into the clip
@@ -398,7 +399,7 @@ const SCENES = [
       type($("#spec .slab"), SLAB, pace(SLAB, 1.3, t, 20), t, t >= 1.3);
     } },
   // The drawn Eixample, with the middle passage of the speech starting almost at once.
-  { id: "grid", len: 7.0, clip: ["C", 0.15], draw: (t, T) => {
+  { id: "grid", len: 9.9, clip: ["C", 0.15], draw: (t, T) => {
       const k = ease((t - 1.2) / 4.4), s = Math.pow(3.4, 1 - k);
       const ax = FOCUS.c * P, ay = TOP + FOCUS.r * P, px = 400 + (ax - 400) * k, py = 150 + (ay - 150) * k;
       world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
@@ -409,7 +410,7 @@ const SCENES = [
       type(CELLS[0].task, TASKS[0], pace(TASKS[0], 0.25, t, 22), t, t < 1.2);
       yours.classList.toggle("on", t >= 5.75);
       type(yours.querySelector(".task"), "Time to\ncreate.", pace("Time to\ncreate.", 5.8, t, 24), t);
-      spoken($("#grid .cap"), CLIPS.C, T, false, 0, 4);
+      spoken($("#grid .cap"), CLIPS.C, T);
     } },
   { id: "app", len: APP.reduce((n, b) => n + b.len, 0), draw: (t, T) => {
       let i = 0;

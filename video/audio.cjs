@@ -29,7 +29,7 @@ const speechUrl = "https://mp4-down-high-int.3catvideos.cat/6/2/1315507962526.mp
   const parts = clips.map((c, i) => {
     const len = c.to - c.from;
     return `[0:a]atrim=${c.from}:${c.to},asetpts=PTS-STARTPTS,highpass=f=90,` +
-      `afade=t=in:d=0.08,afade=t=out:st=${(len - 0.25).toFixed(3)}:d=0.25,adelay=${Math.round(c.at * 1000)}:all=1[c${i}]`;
+      `afade=t=in:d=0.08,afade=t=out:st=${(len - 0.18).toFixed(3)}:d=0.18,adelay=${Math.round(c.at * 1000)}:all=1[c${i}]`;
   });
   const filter = [
     ...parts,
