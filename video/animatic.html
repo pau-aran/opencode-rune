@@ -45,8 +45,8 @@
   .block .in { position: absolute; left: 34px; right: 34px; top: 36px; }
   .block .n { font: 7px/9px var(--mono); color: var(--grey); }
   .block .task { margin-top: 3px; font-size: 10px; line-height: 13px; color: var(--muted); }
-  .block .dot { margin-top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-  .block.done .in { visibility: hidden; }
+  .block .dot { margin-top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #b8704f; }
+  .block.done .in { display: none; }
   .block.yours .in { left: 12px; right: 0; top: 36px; }
   .block.yours .task { color: var(--ink); font-size: 21px; line-height: 25px; font-weight: 600; letter-spacing: -0.3px; }
   .block.yours img { display: block; margin-top: 12px; width: 20px; height: 20px; }
@@ -55,7 +55,7 @@
   /* portrait cards */
   #cards .win { left: 675px; top: 137px; width: 570px; height: 806px; display: none; }
   #c-plan { background: var(--card); }
-  #c-batllo { background: linear-gradient(180deg, #24507a 0%, #2f7f93 55%, #5aa790 100%); color: #fff; }
+  #c-batllo { background: #d9c9ab; color: #1a1a1a; }
   #cards svg { position: absolute; left: 0; top: 0; }
   #cards .name { position: absolute; left: 44px; top: 40px; font-size: 40px; font-weight: 700; letter-spacing: -1px; }
   #cards .cap { position: absolute; left: 44px; bottom: 44px; font: 14px/20px var(--mono); }
@@ -170,8 +170,10 @@ function live(id, name) {
   };
 }
 
-// Casa Batlló's facade, roughly: sea blues and greens, with ochre and coral.
-const TILES = ["#24507a", "#2f7f93", "#4aa3b5", "#7fc4b0", "#5aa790", "#e9c46a", "#e8a25c", "#d9735b", "#8e6bb0", "#4b9fd0", "#f0968a", "#f2c35c"];
+// Barcelona street colours: Montjuïc sandstone first, then plaster, ochre,
+// terracotta and a little umber. Sandstone repeats so it carries most blocks.
+const SAND = "#d9c9ab", PLASTER = "#e8dfcd", OCHRE = "#c9a467", TERRACOTTA = "#b8704f", UMBER = "#7a5c45";
+const TILES = [SAND, PLASTER, SAND, OCHRE, SAND, PLASTER, TERRACOTTA, SAND, OCHRE, SAND, UMBER];
 let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const octagon = (x, y, w, c) => `M${x + c} ${y}H${x + w - c}L${x + w} ${y + c}V${y + w - c}L${x + w - c} ${y + w}H${x + c}L${x} ${y + w - c}V${y + c}Z`;
@@ -231,7 +233,7 @@ CELLS.forEach((cell, i) => {
   cell.start = i === 0 ? 0 : 1.7 + cell.far * 0.75;
   cell.end = i === 0 ? 4.6 : Math.min(7.25, cell.start + 0.9 + ((i * 37) % 11) * 0.16);
   cell.el = block(cell.c, cell.r, "", `<div class="n">${PI[i]}</div><div class="task"></div><div class="dot"></div>`);
-  cell.el.style.setProperty("--tile", TILES[(i * 5) % TILES.length]);
+  cell.el.style.setProperty("--tile", TILES[(i * 3) % TILES.length]);
   if (i === 0) cell.type = words(cell.el.querySelector(".task"), TASKS[0]);
   else cell.el.querySelector(".task").textContent = TASKS[i];
 });
@@ -247,9 +249,9 @@ const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task">Time to<br>cre
   g.push(`<path d="M30 560L540 230" stroke="#f6f6f6" stroke-width="16"/>`);
   $("#plan").innerHTML = g.join("");
   const d = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 90; i++) {
     const big = rand() < 0.16, y = 130 + rand() * 560;
-    d.push(`<circle cx="${40 + rand() * 490}" cy="${y}" r="${big ? 20 + rand() * 20 : 4 + rand() * 10}" fill="${TILES[3 + Math.floor(rand() * 9)]}" opacity="${0.75 + rand() * 0.25}"/>`);
+    d.push(`<circle cx="${40 + rand() * 490}" cy="${y}" r="${big ? 20 + rand() * 20 : 4 + rand() * 10}" fill="${[PLASTER, PLASTER, OCHRE, TERRACOTTA, UMBER][Math.floor(rand() * 5)]}"/>`);
   }
   $("#discs").innerHTML = d.join("");
 })();

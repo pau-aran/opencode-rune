@@ -2,7 +2,7 @@
 
 A personal 43-second film about what the app is for: it does the waiting, so the time goes back to you. This folder holds the timed animatic.
 
-The structure follows a reference film by Rauno Freiberg: one flat grey canvas for the whole film, one centred window that changes shape with each source, hard cuts, yellow subtitles for the human voice and small grey type with one phrase in black for ours. Type and base colours inside the window follow `docs/index.html`. The drawn scenes take their shapes from Barcelona: the Eixample's cut-corner blocks, the tile colours of Casa Batlló, and the columns that carry the Park Güell terrace.
+The structure follows a reference film by Rauno Freiberg: one flat grey canvas for the whole film, one centred window that changes shape with each source, hard cuts, yellow subtitles for the human voice and small grey type with one phrase in black for ours. Type and base colours inside the window follow `docs/index.html`. The drawn scenes take their shapes from Barcelona: the Eixample's cut-corner blocks, the broken tile of Casa Batlló, and the columns that carry the Park Güell terrace.
 
 ## Flow
 
@@ -10,7 +10,7 @@ The structure follows a reference film by Rauno Freiberg: one flat grey canvas f
 |---|---|---|
 | 0.0–5.9 | Live: a chef at work, then a strip of tape on steel | "That's how you do better." / tape: SUBTRACT |
 | 5.9–8.0 | Pillars card: three columns (the mark, Rust, your pi) carry a tiled terrace | on the terrace, typed: "time to create." |
-| 8.0–16.3 | Grid: the Eixample from above. We start inside one block, one session; the pull-back shows 39 of them, numbered with the digits of π, each turning to tile as it finishes. An avenue crosses on the diagonal. One block stays open, like a square. | in the open block, last: "Time to create." |
+| 8.0–16.3 | Grid: the Eixample from above. We start inside one block, one session; the pull-back shows 39 of them, numbered with the digits of π, each filling in with a street colour (sandstone, plaster, ochre, terracotta) as it finishes. An avenue crosses on the diagonal. One block stays open, like a square. | in the open block, last: "Time to create." |
 | 16.3–21.0 | The app: light, terminal, dark | none |
 | 21.0–23.9 | Three portrait cards: the Eixample plan, Casa Batlló in tile, the mark | none |
 | 23.9–24.9 | Vow list scrolls in | "I will not babysit a terminal…" ends on "I will create." |
