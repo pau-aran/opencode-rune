@@ -105,6 +105,17 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
         return new Response(null, { status: 204 });
       },
     },
+    {
+      // Pi Rune switches the agent before each prompt it sends now (`Server::apply_choice`). Pi has
+      // one agent, `pi`, so there is nothing to switch.
+      method: "POST",
+      pattern: new URLPattern({ pathname: "/api/session/:sessionID/agent" }),
+      handle: async (request) => {
+        const body = await request.json().catch(() => undefined) as { agent?: unknown } | undefined;
+        if (body?.agent !== "pi") return invalidRequest("Pi has one agent: pi");
+        return new Response(null, { status: 204 });
+      },
+    },
   ];
 }
 
