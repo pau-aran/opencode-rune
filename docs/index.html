@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Rune — native desktop app for the Pi coding agent</title>
+<meta name="description" content="Pi Rune is a fast, native Rust desktop app for the Pi coding agent: multi-session tabs, nested subsessions, side-by-side git diffs, an integrated terminal, and provider management, running your unmodified pi CLI underneath.">
+<link rel="canonical" href="https://pau-aran.github.io/pi-rune/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pi Rune — native desktop app for the Pi coding agent">
+<meta property="og:description" content="A GPU-accelerated Rust desktop workspace for the Pi coding agent. Open source, MIT licensed.">
+<meta property="og:url" content="https://pau-aran.github.io/pi-rune/">
+<meta property="og:image" content="https://pau-aran.github.io/pi-rune/assets/readme-hero-dark.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Pi Rune",
+  "description": "Fast, native Rust desktop app for the Pi coding agent.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "macOS, Linux, Windows",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://pau-aran.github.io/pi-rune/",
+  "codeRepository": "https://github.com/pau-aran/pi-rune",
+  "downloadUrl": "https://github.com/pau-aran/pi-rune/releases",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+:root { --bg:#ffffff; --fg:#1a1a1a; --muted:#5c5c5c; --line:#e4e4e4; --accent:#1f6feb; --card:#f6f6f6; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0f0f10; --fg:#ececec; --muted:#a0a0a0; --line:#2a2a2c; --accent:#58a6ff; --card:#18181a; }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { max-width:960px; margin:0 auto; padding:48px 16px 64px; }
+h1 { font-size:2.4rem; line-height:1.15; margin:0 0 12px; }
+h2 { font-size:1.4rem; margin:48px 0 12px; }
+p.lead { font-size:1.15rem; color:var(--muted); max-width:46em; margin:0 0 24px; }
+a { color:var(--accent); }
+.actions { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:32px; }
+.btn { display:inline-block; padding:10px 18px; border-radius:8px; border:1px solid var(--line); text-decoration:none; color:var(--fg); background:var(--card); font-weight:600; }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+img { max-width:100%; height:auto; border-radius:10px; border:1px solid var(--line); display:block; }
+ul { padding-left:1.2em; }
+li { margin:6px 0; }
+pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; overflow-x:auto; font-size:.9rem; }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+footer { margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pi Rune</h1>
+  <p class="lead">A fast, native desktop app for the <a href="https://github.com/earendil-works/pi">Pi</a> coding agent, built in Rust on <a href="https://github.com/anomalyco/rune">Rune</a>. Multi-session tabs, nested subsessions, side-by-side git diffs, an integrated terminal, and in-app provider and package management — all running your unmodified <code>pi</code> CLI underneath.</p>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/pau-aran/pi-rune/releases">Download</a>
+    <a class="btn" href="https://github.com/pau-aran/pi-rune">Source on GitHub</a>
+    <a class="btn" href="https://github.com/pau-aran/pi-rune/blob/main/docs/building.md">Build from source</a>
+  </div>
+
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme-hero-light.png">
+    <img alt="Pi Rune workspace showing side tabs with nested subsessions, a session transcript, and a split git diff review panel" src="assets/readme-hero-dark.png">
+  </picture>
+
+  <h2>Why Pi Rune</h2>
+  <ul>
+    <li><strong>Native speed, zero Electron.</strong> Rust and Rune with GPU-accelerated rendering, crisp text, and low memory use.</li>
+    <li><strong>Your existing Pi setup, untouched.</strong> Models, credentials, scoped models, extensions, skills, slash commands, and session history carry over. Pi Rune never overwrites your Pi config.</li>
+    <li><strong>Zero lock-in.</strong> Sessions are Pi's own JSONL files — resume any of them in your terminal with <code>pi --session &lt;id&gt;</code>.</li>
+    <li><strong>Built for parallel work.</strong> Multiple projects, git worktrees, and child subsessions side by side with live status indicators.</li>
+  </ul>
+
+  <h2>Features</h2>
+  <ul>
+    <li>Multi-session workspace with side or top tabs, git worktrees, and nested subsessions.</li>
+    <li>Unified and split git diffs, file browser with quick open, integrated terminal tabs, and an embedded browser pane.</li>
+    <li>Full Pi extension support: native dialogs, toasts, and widgets.</li>
+    <li>Providers, models, and Pi packages managed in Settings.</li>
+    <li>Light and dark themes, custom UI, code, and terminal fonts, zoom, and keyboard shortcuts.</li>
+  </ul>
+
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme-new-session-light.png">
+    <img alt="Pi Rune new session view with project and model pickers" src="assets/readme-new-session-dark.png" loading="lazy">
+  </picture>
+
+  <h2>How it works</h2>
+<pre><code>Pi Rune desktop  ──HTTP + SSE──▶  pi-rune-bridge  ──JSON lines──▶  pi --mode rpc
+(native Rust / Rune)              (bundled sidecar)                (your pi on PATH)</code></pre>
+
+  <h2>Install</h2>
+  <p>Install Pi and put it on your <code>PATH</code>:</p>
+<pre><code>npm install -g @earendil-works/pi-coding-agent</code></pre>
+  <p>Then download the installer for macOS (<code>.dmg</code>), Linux (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>), or Windows (<code>-setup.exe</code>) from <a href="https://github.com/pau-aran/pi-rune/releases">GitHub Releases</a>.</p>
+
+  <footer>
+    Pi Rune is open source under the MIT license · <a href="https://github.com/pau-aran/pi-rune">github.com/pau-aran/pi-rune</a>
+  </footer>
+</main>
+</body>
+</html>
