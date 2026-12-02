@@ -28,8 +28,8 @@
   .caret.off { visibility: hidden; }
 
   /* live footage, and the box his words are typed in over the white grid */
-  #live1 .win, #live2 .win, #live3 .win, #eix .win, #daisy .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
-  #live1 img, #live2 img, #live3 img, #eix img, #daisy img { object-fit: cover; }
+  #live1 .win, #live2 .win, #live3 .win, #eix .win, #bcn .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
+  #live1 img, #live2 img, #live3 img, #eix img, #bcn img { object-fit: cover; }
   .cap { position: absolute; left: 0; bottom: 0; background: var(--bg); padding: 16px 26px 18px; font-size: 32px; font-weight: 500; letter-spacing: -0.4px; white-space: pre; }
   .cap:empty { display: none; }
 
@@ -170,7 +170,7 @@
   <div class="scene" id="vault"><div class="win"><img src=".cache/photos/ceiling.jpg"><div class="sub"></div></div></div>
 
   <div class="scene" id="say"><div class="win wide"><div class="big" style="top:284px"></div></div></div>
-  <div class="scene" id="daisy"><div class="win"><img><div class="sub"></div></div></div>
+  <div class="scene" id="bcn"><div class="win"><img><div class="sub"></div></div></div>
   <div class="scene" id="end"><div class="win wide"><div class="big" style="top:268px"></div><img src="assets/mark.png"></div></div>
 </div>
 
@@ -380,7 +380,7 @@ function spoken(el, clip, T, stack = false, first = 0, last = clip.words.length 
 const LAST = "Create.\nAnd keep creating.";
 const SUBTRACT = "Subtract the waiting.", SLAB = "What is left is time to create.";
 const liveA = live("live1", "live1"), liveB = live("live2", "live2"), liveC = live("live3", "live3");
-const liveE = live("eix", "eix"), liveD = live("daisy", "daisy");
+const liveE = live("eix", "eix"), liveD = live("bcn", "bcn");
 CLIPS.A.at = 1.0;
 const SCENES = [
   // Opening, three crafts on one sentence: flour falling on dough ("I only claim
@@ -469,8 +469,8 @@ const SCENES = [
       spoken($("#vault .sub"), CLIPS.E, T, false, 0, 2);
     } },
   { id: "say", len: word(CLIPS.E, 5) - word(CLIPS.E, 3), lock: true, draw: (t, T) => spoken($("#say .big"), CLIPS.E, T, true, 3, 4, true) },
-  // "We are unstoppable" lands on the daisies.
-  { id: "daisy", len: 7.6, draw: (t, T) => { liveD(t); spoken($("#daisy .sub"), CLIPS.E, T, false, 5, 6); } },
+  // "We are unstoppable" lands on Barcelona from above.
+  { id: "bcn", len: 7.6, draw: (t, T) => { liveD(t); spoken($("#bcn .sub"), CLIPS.E, T, false, 5, 6); } },
   // The last line is ours, typed on white after he has finished; then the mark.
   { id: "end", len: 8.0, draw: (t) => {
       const first = LAST.indexOf("\n"), restLen = LAST.length - first;

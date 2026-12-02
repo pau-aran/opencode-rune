@@ -30,7 +30,7 @@ Three passages of the speech, so the music has room; the rest is music and typin
 | Vows | "I will not…" | ours: "I will create." |
 | Vault | Looking up into the Sagrada Família vault | he says: "And never forget: if we get up early, really early, early, early," |
 | White | (the cut lands on "i no hi ha retrets") | he says: "with no blame, no excuses, and we get to work," |
-| Daisies | Live: a field of daisies (the cut lands on "som un país imparable") | he says: "we are unstoppable. Believe me, we are unstoppable." |
+| Barcelona | Live: Barcelona from above (the cut lands on "som un país imparable") | he says: "we are unstoppable. Believe me, we are unstoppable." |
 | End | White card, then the mark, then fade out | ours: "Create. And keep creating." |
 
 Scene times are computed in `animatic.html` (`window.SCENES`), since cuts snap to the music.

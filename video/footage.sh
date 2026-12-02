@@ -11,7 +11,7 @@ shots=(
   "live2|36545|720|1.0|3.8"    # a chef placing the last pieces on a plate
   "live3|32085|720|2.0|3.4"    # hands closing around a pot on the wheel
   "eix|30469|720|2.0|3.8"      # the Eixample from straight above
-  "daisy|19506|720|4.0|8.0"    # a field of daisies, one in focus
+  "bcn|24947|720|6.0|8.0"      # Barcelona from above, drifting over the city
 )
 for shot in "${shots[@]}"; do
   IFS='|' read -r name id quality start seconds <<<"$shot"
