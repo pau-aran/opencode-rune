@@ -41,23 +41,6 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
         rune::Tracked::untracked(&s.composer),
     );
     rune::region_with("composer-dock", inputs, || {
-        // Child/subagent sessions hide the prompt composer, queue, and free-limit panel, showing
-        // only any active question/permission dock (mb-2) above the quiet `SubagentBar`
-        // (`packages/app/src/session/composer/session-composer-region.tsx:41,68-111`).
-        if let Route::Session { id, .. } = &*s.route
-            && s.session(id).is_some_and(|i| i.parent.is_some())
-        {
-            let dock = session_view::composer::request_dock(s, p).map(|el| el.mb(8.0));
-            let status = crate::subagents::reply::status_line(s, p, id);
-            return col()
-                .key("composer-dock")
-                .w_full()
-                .center()
-                .px(crate::view::DOCK_SIDE)
-                .pb(crate::view::DOCK_SIDE)
-                .children(dock)
-                .children(status);
-        }
         // A session whose folder is gone shows its card in the composer's place, and nothing
         // over it (`region.tsx`: `above` hides while `missing()`).
         let missing = crate::location_missing::replaces_composer(s);
@@ -65,6 +48,14 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
             Route::Session { id, .. } => {
                 (!missing).then(|| col().key("queue-room").w_full().items_center().child(crate::queue::panel(s, p, id, s.busy(id))))
             }
+            _ => None,
+        };
+        // Pi Rune: a subsession is a Pi session of its own, so it keeps its composer to steer it or
+        // answer its questions; official hides it for subagents
+        // (`packages/app/src/session/composer/session-composer-region.tsx:41,68-111`). The
+        // subagent bar stays below it as the way back to the parent.
+        let status = match &*s.route {
+            Route::Session { id, .. } => crate::subagents::reply::status_line(s, p, id),
             _ => None,
         };
         let body = if missing {
@@ -82,6 +73,7 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
             .pb(crate::view::DOCK_SIDE)
             .children(queue)
             .child(body)
+            .children(status)
     })
 }
 
@@ -316,9 +308,9 @@ impl ComposerHost for App {
             || self.suggest_key(ev, tx)
             || self.add_key(ev, tx)
             || self.draft_location_key(ev, tx)
-            || crate::subagents::reply::esc(self, ev, tx)
             || self.queue_edit_key(ev, tx)
             || crate::stop::key(self, ev, tx)
+            || crate::subagents::reply::esc(self, ev, tx)
         {
             return true;
         }

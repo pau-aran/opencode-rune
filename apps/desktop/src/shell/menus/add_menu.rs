@@ -170,11 +170,10 @@ impl AddMenu {
 }
 
 impl App {
-    /// The open page has a composer: a draft, or a session that isn't a subagent's.
+    /// The open page has a composer: a draft or a session, subsessions included (Pi Rune).
     pub fn has_composer(&self) -> bool {
         match &*self.route {
-            Route::Draft(_) => true,
-            Route::Session { id, .. } => self.session(id).is_none_or(|i| i.parent.is_none()),
+            Route::Draft(_) | Route::Session { .. } => true,
             Route::Home | Route::Automations => false,
         }
     }
