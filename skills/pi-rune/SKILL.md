@@ -5,7 +5,7 @@ description: Spawn, prompt, monitor, and read child Pi Rune sessions in tabs usi
 
 # Pi Rune sessions
 
-Control sessions on the running Pi Rune bridge through `pi-rune session ...`. Every command prints JSON on stdout (exit `0`), a JSON error on stderr on server/runtime/timeout failure (exit `1`), or a JSON error on stderr on invalid arguments (exit `2`).
+Control sessions on the running Pi bridge through `pi-rune session ...`. Every command prints JSON on stdout (exit `0`), a JSON error on stderr on server/runtime/timeout failure (exit `1`), or a JSON error on stderr on invalid arguments (exit `2`).
 
 ## Caller context
 
@@ -26,7 +26,7 @@ Each session is in one of four live states:
 - `idle`: ready for input, no unseen completion.
 - `working`: a prompt is actively running.
 - `blocked`: waiting on a user form/dialog (`pendingForms > 0`). Do not send another prompt while blocked; inspect `session get` and ask the user or wait for them to answer.
-- `done`: ready for input with an unseen completion (`unseen: true`, `outcome`: `succeeded` | `interrupted` | `failed`). `session read` does not clear `unseen`; focusing the session (`session open --focus` or viewing it in Rune) marks it `idle`.
+- `done`: ready for input with an unseen completion (`unseen: true`, `outcome`: `succeeded` | `interrupted` | `failed`). `session read` does not clear `unseen`; focusing the session (`session open --focus` or viewing it in Pi Rune) marks it `idle`.
 
 ## Spawn a child session and wait for its reply
 
