@@ -18,6 +18,12 @@ local panel = {}
 -- The new tab page lists this many of the newest visits.
 local RECENT = 5
 
+export type VideoNotice = {
+    text: string,
+    actionLabel: string?,
+    action: (() -> ())?,
+}
+
 export type Env = {
     device: ((View, BrowserTab, PanelProps) -> ui.Node?)?,
     deviceOpen: ((BrowserTab) -> boolean)?,
@@ -44,6 +50,7 @@ export type Env = {
     -- Active notices and find state per tab.
     refusalNotice: (tab: BrowserTab) -> refusal.Notice?,
     failureNotice: (tab: BrowserTab) -> failure.Notice?,
+    videoNotice: ((tab: BrowserTab) -> VideoNotice?)?,
     findView: (tab: BrowserTab) -> find.View?,
     -- Whether an agent just revealed `tab` within the 500 ms click-guard window.
     revealGuarded: (tab: BrowserTab) -> boolean,
@@ -429,14 +436,32 @@ local function marked(content: string, query: string, color: string, extra: { [s
     return ui.row(props :: any, items)
 end
 
-function panel.row(view: View, key: string, visit: history.Visit, query: string, width: number, suggestion: boolean, selected: boolean, open: () -> ()): ui.Node
+export type RowOpts = {
+    detail: string?,
+    fallbackIcon: string?,
+    leadingIcon: ui.Node?,
+}
+
+function panel.row(view: View, key: string, visit: history.Visit, query: string, width: number, suggestion: boolean, selected: boolean, open: () -> (), opts: RowOpts?): ui.Node
     local textW = math.max(0, width - 16 - 16 - 8)
+    local detail = if opts and opts.detail ~= nil then opts.detail else history.bare(visit.url)
+    local fallback = if opts and opts.fallbackIcon ~= nil and opts.fallbackIcon ~= "" then opts.fallbackIcon else "outline-globe"
     local items: { ui.Node } = {}
     if visit.title ~= "" then
         table.insert(items, marked(visit.title, query, "text-chrome", { maxW = textW * 0.6, truncate = true, shrink = true, minW = 0 }))
         table.insert(items, text("-", "text-chrome"))
     end
-    table.insert(items, marked(history.bare(visit.url), query, if suggestion then "text-chrome" else "text-muted", { grow = 1, truncate = true, shrink = true, minW = 0 }))
+    table.insert(items, marked(detail, query, if suggestion then "text-chrome" else "text-muted", { grow = 1, truncate = true, shrink = true, minW = 0 }))
+    local glyph: ui.Node
+    if opts and opts.leadingIcon ~= nil then
+        glyph = opts.leadingIcon
+    elseif visit.icon ~= nil and visit.icon ~= "" then
+        glyph = ui.image({ src = visit.icon, w = 16, h = 16 }, {
+            ui.icon(fallback, { size = 16, color = "icon-weak" }),
+        })
+    else
+        glyph = ui.icon(fallback, { size = 16, color = "icon-weak" })
+    end
     return ui.row({
         key = key,
         dir = "ltr",
@@ -455,11 +480,7 @@ function panel.row(view: View, key: string, visit: history.Visit, query: string,
             open()
         end),
     }, {
-        if visit.icon ~= nil and visit.icon ~= ""
-            then ui.image({ src = visit.icon, w = 16, h = 16 }, {
-                ui.icon("outline-globe", { size = 16, color = "icon-weak" }),
-            })
-            else ui.icon("outline-globe", { size = 16, color = "icon-weak" }),
+        glyph,
         ui.row({ grow = 1, shrink = true, minW = 0, gap = 4, align = "center" }, items),
     })
 end
@@ -751,7 +772,7 @@ function panel.render(env: Env, view: View, props: PanelProps): ui.Node
         chromeH += 44
     end
 
-    -- 2. Command / download failure bar
+    -- 2. Command / download failure bar, or proprietary-video codec notice
     local failNotice = env.failureNotice(tab)
     if failNotice ~= nil then
         table.insert(items, failure.renderBar(view, env.I18n, "browser-failure-bar", failNotice.text, failNotice.retry, function()
@@ -763,6 +784,22 @@ function panel.render(env: Env, view: View, props: PanelProps): ui.Node
         if dlBar ~= nil then
             table.insert(items, dlBar)
             chromeH += 40
+        elseif loadErr == nil and env.videoNotice ~= nil then
+            local vNotice = env.videoNotice(tab)
+            if vNotice ~= nil then
+                table.insert(items, failure.renderActionBar(
+                    view,
+                    env.I18n,
+                    "browser-video-codec-bar",
+                    vNotice.text,
+                    vNotice.actionLabel,
+                    vNotice.action,
+                    function()
+                        env.act("video.notice.dismiss", tab)
+                    end
+                ))
+                chromeH += 40
+            end
         end
     end
 
@@ -954,27 +991,97 @@ function panel.newTabBar(
     return ui.col({ key = "browser-bar-frame", w = "full" }, children)
 end
 
--- Recent browser pages below the side panel's New tab launchers (`new-tab.tsx:66-85`, opencode#66818).
-function panel.newTabRecent(env: Env, view: View, width: number, onOpen: (url: string) -> ()): ui.Node?
+local function prStatusIcon(status: string): ui.Node?
+    if status == "open" then
+        return ui.icon("pr-open", { size = 16, color = "status-success" })
+    elseif status == "draft" then
+        return ui.icon("pr-draft", { size = 16, color = "icon-weak" })
+    elseif status == "merged" then
+        return ui.icon("pr-merged", { size = 16, color = "avatar-purple" })
+    elseif status == "closed" then
+        return ui.icon("pr-closed", { size = 16, color = "status-danger" })
+    end
+    return nil
+end
+
+-- Links from the current session and recent browser pages below the side panel's New tab launchers
+-- (`new-tab.tsx:71-174`, opencode#66818, opencode#67580).
+function panel.newTabRecent(env: Env, view: View, sid: string?, width: number, onOpen: (url: string) -> ()): ui.Node?
     local list = env.visits()
-    if #list == 0 then
+    local browserAny: any = env.Browser
+    local fromSession: { any } = if sid ~= nil and sid ~= "" and type(browserAny.SessionLinks) == "function"
+        then browserAny:SessionLinks(sid, list)
+        else {}
+    local seen: { [string]: boolean } = {}
+    for _, item in fromSession do
+        if type(item.key) == "string" then
+            seen[item.key] = true
+        end
+    end
+    local recent: { history.Visit } = {}
+    for _, visit in list do
+        local key = if type(browserAny.SessionLinkKey) == "function"
+            then browserAny:SessionLinkKey(visit.url)
+            else visit.url
+        if not seen[key] then
+            table.insert(recent, visit)
+            if #recent >= address.SUGGESTIONS then
+                break
+            end
+        end
+    end
+    if #fromSession == 0 and #recent == 0 then
         return nil
     end
     local listW = math.max(120, math.min(560, width - 48))
-    local rows: { ui.Node } = {
-        ui.box({ px = 8, pb = 4 }, {
-            ui.text(env.I18n:T("home.recent"), { size = 13, weight = "regular", lineHeight = 16, color = "text-muted" }),
-        }),
-    }
-    for n, visit in list do
-        if n > address.SUGGESTIONS then
-            break
+    local sections: { ui.Node } = {}
+    if #fromSession > 0 then
+        local sessionRows: { ui.Node } = {
+            ui.box({ px = 8, pb = 4 }, {
+                ui.text(env.I18n:T("home.session"), { size = 13, weight = "regular", lineHeight = 16, color = "text-muted" }),
+            }),
+        }
+        for n, item in fromSession do
+            local leading: ui.Node? = nil
+            if type(item.prStatus) == "string" then
+                leading = prStatusIcon(item.prStatus)
+            elseif item.kind == "console" and (item.icon == nil or item.icon == "") then
+                leading = ui.icon("console-logo", { size = 16 })
+            end
+            local title = if type(item.prTitle) == "string" and item.prTitle ~= "" then item.prTitle else (item.title or "")
+            local visit: history.Visit = {
+                url = item.url,
+                title = title,
+                icon = if type(item.icon) == "string" and item.icon ~= "" then item.icon else nil,
+                lastVisited = 0,
+            }
+            table.insert(sessionRows, panel.row(view, `browser-new-tab-session-{n}`, visit, "", listW, false, false, function()
+                onOpen(item.url)
+            end, {
+                detail = item.detail,
+                fallbackIcon = item.fallbackIcon,
+                leadingIcon = leading,
+            }))
         end
-        table.insert(rows, panel.row(view, `browser-new-tab-recent-{n}`, visit, "", listW, false, false, function()
-            onOpen(visit.url)
-        end))
+        table.insert(sections, ui.col({ key = "browser-new-tab-session", w = "full", pt = 12, gap = 4 }, sessionRows))
     end
-    return ui.col({ key = "browser-new-tab-recent", w = "full", pt = 12, gap = 4 }, rows)
+    if #recent > 0 then
+        local recentRows: { ui.Node } = {
+            ui.box({ px = 8, pb = 4 }, {
+                ui.text(env.I18n:T("home.recent"), { size = 13, weight = "regular", lineHeight = 16, color = "text-muted" }),
+            }),
+        }
+        for n, visit in recent do
+            table.insert(recentRows, panel.row(view, `browser-new-tab-recent-{n}`, visit, "", listW, false, false, function()
+                onOpen(visit.url)
+            end))
+        end
+        table.insert(sections, ui.col({ key = "browser-new-tab-recent", w = "full", pt = 12, gap = 4 }, recentRows))
+    end
+    if #sections == 1 then
+        return sections[1]
+    end
+    return ui.col({ key = "browser-new-tab-lists", w = "full", gap = 12 }, sections)
 end
 
 return panel

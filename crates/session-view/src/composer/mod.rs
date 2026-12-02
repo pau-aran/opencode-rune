@@ -102,6 +102,12 @@ pub fn is_stop_shortcut(ev: &KeyEvent) -> bool {
     crate::keymap::Bind::Stop.matches(ev)
 }
 
+/// `is_stop_shortcut`, following keyboard layout and physical-key fallback on non-Latin layouts
+/// (`packages/app/src/shell/commands/keymap.ts`, `opencode#66179`).
+pub fn is_stop_shortcut_tx(ev: &KeyEvent, tx: &Tx) -> bool {
+    crate::keymap::Bind::Stop.matches_tx(ev, tx)
+}
+
 /// Ghost toolbar button shared by Desktop's agent/model/effort pickers.
 pub fn ghost(p: &Pal, key: &str, label: &str, chevron: bool, color: Color) -> El {
     ghost_with(p, key, text(label.to_owned()).font(UI).color(color).truncate_fade(), chevron, false)
@@ -435,18 +441,6 @@ pub fn stop_from_click<S: ComposerHost>(s: &mut S, tx: &mut Tx) {
     }
 }
 
-/// ↵ (⌘↵ too): sends, or stops the run when Send shows as Stop, as Desktop does. A held ↵'s
-/// repeats never stop it.
-pub fn submit_or_stop<S: ComposerHost>(s: &mut S, tx: &mut Tx) {
-    // A queued prompt open for an edit goes back to the queue, even blank (`model.ts:550-556`).
-    if !stopping(s) || s.composer_editing() {
-        return s.composer_send(tx);
-    }
-    if !tx.key_repeat() {
-        s.composer_stop(tx);
-    }
-}
-
 /// Desktop's composer submit (`editor.tsx:1483-1497`): `icon-button-v2` in the `submit`
 /// variant at `size-7 rounded-md`, as `submit.css` paints it. `bg-icon-button-contrast` under
 /// the top-lit `--submit-highlight` (white at 20%, 60% on dark's light fill), ringed and
@@ -694,7 +688,15 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                         .on_input_change(S::composer_on_change)
                                         .on_input_key(S::composer_on_key)
                                         .on_input_paste(attachments::paste::<S>)
-                                        .on_submit(submit_or_stop::<S>),
+                                        // Like the TUI and Desktop, blank Enter never interrupts
+                                        // (`packages/app/src/composer/machine.ts:405`, `opencode#60977`);
+                                        // only Stop, Escape and Ctrl+G do. Held Enter repeats are ignored
+                                        // (`editor.tsx:390`).
+                                        .on_submit(|s: &mut S, tx: &mut Tx| {
+                                            if !tx.key_repeat() {
+                                                s.composer_send(tx);
+                                            }
+                                        }),
                                     )
                                     .children(ghost_overlay)
                                 },
