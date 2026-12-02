@@ -1,4 +1,8 @@
-# Releasing OpenCode (Rune)
+# Releasing Pi Rune
+
+The fork's [Pi Rune Release workflow](../.github/workflows/pi-release.yml) publishes GitHub releases when a `v<major>.<minor>.<patch>` tag is pushed. The rest of this page describes upstream OpenCode (Rune)'s release workflows and download channels.
+
+## Upstream release workflow
 
 `.github/workflows/release.yml` builds, signs and publishes the desktop app to `https://anoma.ly/release` (app `opencode`, artifact `desktop-rune`: `opencode/desktop-rune/<channel>`).
 
@@ -52,7 +56,7 @@ Linux uses manual downloads; its packages are built on Ubuntu 24.04. Set the App
 
 Source: [official release workflow](https://github.com/anomalyco/opencode/blob/38bd73789a43bf043599d6196af96583228035d7/.github/workflows/release.yml) and [desktop publisher](https://github.com/anomalyco/opencode/blob/38bd73789a43bf043599d6196af96583228035d7/.github/release/publish-desktop.sh).
 
-| | Official | Rune |
+| | OpenCode Desktop | Upstream OpenCode (Rune) |
 | --- | --- | --- |
 | Cadence | Six-hour dev schedule; beta on push; dispatch from dev for latest | Six-hour dev schedule with app-change gate; dispatch for dev or check |
 | macOS | arm64 + x64 DMG and ZIP; legacy `.app.tar.gz` on latest | arm64 + x64 DMG and ZIP |
