@@ -22,7 +22,6 @@ Three passages of the speech, so the music has room; the rest is music and typin
 | Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
 | Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father." |
-| Eixample | Live: a few real Eixample blocks from straight above, close (the cut lands on "qualsevol persona") | he says: "Everyone has a moment in their craft." |
 | The app | Recorded, dark: close on the prompt, then the whole window at work | none |
 | Features | Drawn, dark: sessions with subsessions, the agents' inbox, a diff being typed, `pi --session` in the terminal | none |
 | Cards | Casa Batlló facade, the chimneys, the mark | none |
@@ -57,7 +56,7 @@ node video/render.cjs --mute
 `.cache/` and `out/` are ignored, because the borrowed material is not ours to publish:
 
 - `.cache/speech/` and `.cache/audio.wav`: TV3's recording of the speech (3cat.cat video 3678250).
-- `.cache/music/` and `.cache/footage/`: the score and two aerial shots from Mixkit under its free licence (personal use), and the opening, which is two shots from The Bear by way of the reference film.
+- `.cache/music/` and `.cache/footage/`: the score and the closing aerial from Mixkit under its free licence (personal use), and the opening, which is two shots from The Bear by way of the reference film.
 - `.cache/photos/ceiling.jpg` (Sagrada Família vault, 16:9), `batllo.jpg` (Casa Batlló facade) and `chimneys.jpg` (the roof chimneys): three photos you place there by hand.
 - `.cache/app/` and `.cache/live/`: the app recording, rebuilt by `record-app.sh`.
 

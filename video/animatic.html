@@ -28,8 +28,8 @@
   .caret.off { visibility: hidden; }
 
   /* live footage, and the box his words are typed in over the white grid */
-  #live1 .win, #live2 .win, #live3 .win, #eix .win, #bcn .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
-  #live1 img, #live2 img, #live3 img, #eix img, #bcn img { object-fit: cover; }
+  #live1 .win, #live2 .win, #bcn .win { left: 294px; top: 180px; width: 1332px; height: 720px; }
+  #live1 img, #live2 img, #bcn img { object-fit: cover; }
   #live1 .win, #live2 .win { top: 222px; height: 636px; }
   .cap { position: absolute; left: 0; bottom: 0; background: var(--bg); padding: 16px 26px 18px; font-size: 32px; font-weight: 500; letter-spacing: -0.4px; white-space: pre; }
   .cap:empty { display: none; }
@@ -147,8 +147,6 @@
   </div>
 
   <div class="scene" id="grid"><div class="win full"><div id="world"></div><div class="cap"></div></div></div>
-
-  <div class="scene" id="eix"><div class="win"><img><div class="sub"></div></div></div>
 
   <div class="scene" id="app"><div class="win"><img></div></div>
 
@@ -353,8 +351,8 @@ const TERM_NOTE = "# start it here, finish it anywhere", TERM_CMD = "pi --sessio
 // text on screen is always these words, at these moments.
 const CLIPS = {
   A: { from: 141.42, to: 148.95, words: [[141.60, "I only claim one thing."], [144.24, "I love my craft."], [146.06, "I have a passion for it."], [147.58, "Believe me, I adore it."]] },
-  C: { from: 294.45, to: 303.75, words: [[294.52, "Everyone."], [295.20, "Doctors,"], [296.10, "bakers,"], [298.00, "schoolteachers,"],
-       [299.76, "bricklayers, like my father."], [300.78, "Everyone has a moment in their craft."]] },
+  C: { from: 294.45, to: 300.75, words: [[294.52, "Everyone."], [295.20, "Doctors,"], [296.10, "bakers,"], [298.00, "schoolteachers,"],
+       [299.76, "bricklayers, like my father."]] },
   E: { from: 615.15, to: 625.70, words: [[615.20, "And never forget:"], [616.34, "if we get up early,"], [617.84, "really early, early, early,"],
        [619.22, "with no blame, no excuses,"], [621.42, "and we get to work,"], [623.08, "we are unstoppable."], [624.52, "Believe me, we are unstoppable."]] },
 };
@@ -380,27 +378,27 @@ function spoken(el, clip, T, stack = false, first = 0, last = clip.words.length 
 const LAST = "Create.\nAnd keep creating.";
 const SUBTRACT = "Subtract the waiting.", SLAB = "What is left is time to create.";
 const liveA = live("live1", "live1"), liveB = live("live2", "live2");
-const liveE = live("eix", "eix"), liveD = live("bcn", "bcn");
+const liveD = live("bcn", "bcn");
 CLIPS.A.at = 0.4;
 const SCENES = [
   // Opening: the two shots from The Bear. The chef's close-up ("I only claim one
   // thing"); on "I love my craft" the tape that reads SUBTRACT.
   { id: "live1", len: CLIPS.A.at + word(CLIPS.A, 1), lock: true, draw: (t, T) => { liveA(t); spoken($("#live1 .sub"), CLIPS.A, T, false, 0, 0); } },
   { id: "live2", len: 5.3, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 3); } },
-  { id: "wait", len: 5.6, draw: (t) => {
-      const cut = t >= 2.8;
+  { id: "wait", len: 4.7, draw: (t) => {
+      const cut = t >= 2.3;
       $("#wait .lines").style.visibility = cut ? "hidden" : "visible";
       $("#wait .big").style.visibility = cut ? "visible" : "hidden";
-      type($("#wait .lines"), WAITS, pace(WAITS, 0.1, t, 115), t);
-      type($("#wait .big"), SUBTRACT, pace(SUBTRACT, 3.1, t), t);
+      type($("#wait .lines"), WAITS, pace(WAITS, 0.1, t, 140), t);
+      type($("#wait .big"), SUBTRACT, pace(SUBTRACT, 2.5, t), t);
     } },
-  { id: "spec", len: 4.6, draw: (t) => {
-      PILLARS.forEach((p, i) => { p.style.visibility = t >= 0.3 + i * 0.32 ? "visible" : "hidden"; });
-      FEET.forEach((f, i) => { f.style.visibility = t >= 0.42 + i * 0.32 ? "visible" : "hidden"; });
-      type($("#spec .slab"), SLAB, pace(SLAB, 1.9, t), t, t >= 1.9);
+  { id: "spec", len: 3.7, draw: (t) => {
+      PILLARS.forEach((p, i) => { p.style.visibility = t >= 0.25 + i * 0.25 ? "visible" : "hidden"; });
+      FEET.forEach((f, i) => { f.style.visibility = t >= 0.35 + i * 0.25 ? "visible" : "hidden"; });
+      type($("#spec .slab"), SLAB, pace(SLAB, 1.3, t, 20), t, t >= 1.3);
     } },
-  // The drawn Eixample; on "everyone has a moment in their craft" it cuts to the real one.
-  { id: "grid", len: 0.5 + word(CLIPS.C, 5), lock: true, clip: ["C", 0.5], draw: (t, T) => {
+  // The drawn Eixample, with the middle passage of the speech starting almost at once.
+  { id: "grid", len: 7.0, clip: ["C", 0.15], draw: (t, T) => {
       const k = ease((t - 1.2) / 4.4), s = Math.pow(3.4, 1 - k);
       const ax = FOCUS.c * P, ay = TOP + FOCUS.r * P, px = 400 + (ax - 400) * k, py = 150 + (ay - 150) * k;
       world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
@@ -413,7 +411,6 @@ const SCENES = [
       type(yours.querySelector(".task"), "Time to\ncreate.", pace("Time to\ncreate.", 5.8, t, 24), t);
       spoken($("#grid .cap"), CLIPS.C, T, false, 0, 4);
     } },
-  { id: "eix", len: 3.3, draw: (t, T) => { liveE(t); spoken($("#eix .sub"), CLIPS.C, T, false, 5, 5); } },
   { id: "app", len: APP.reduce((n, b) => n + b.len, 0), draw: (t, T) => {
       let i = 0;
       while (i < APP.length - 1 && t >= APP[i].len) { t -= APP[i].len; i++; }
