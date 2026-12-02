@@ -1,7 +1,7 @@
 name: Pi Rune Release
 
-# Builds Pi Rune for Windows x64, Linux x64 and macOS arm64 on GitHub-hosted runners when a
-# `v<major>.<minor>.<patch>` tag is pushed, unsigned (macOS ad-hoc), and publishes them as a
+# Builds Pi Rune for Windows x64 and Linux x64 on GitHub-hosted runners when a
+# `v<major>.<minor>.<patch>` tag is pushed, unsigned, and publishes them as a
 # GitHub release named after the tag. release.yml needs Anomaly's blacksmith runners and signing
 # secrets, which this fork doesn't have.
 #
@@ -32,7 +32,6 @@ jobs:
         include:
           - { os: windows, host: windows-2025 }
           - { os: linux, host: ubuntu-24.04 }
-          - { os: macos, host: macos-15 }
     runs-on: ${{ matrix.host }}
     timeout-minutes: 180
     steps:
@@ -63,16 +62,6 @@ jobs:
         run: |
           cargo build --locked -p opencode-desktop --profile release-quick
           bash apps/desktop/scripts/package-linux.sh target/release-quick/opencode-desktop "$RUNNER_TEMP/out"
-      - if: matrix.os == 'macos'
-        name: Build macOS app
-        run: |
-          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out" "$RUNNER_TEMP/dmg-stage"
-          apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
-          /usr/bin/ditto "$RUNNER_TEMP/app/Pi Rune.app" "$RUNNER_TEMP/dmg-stage/Pi Rune.app"
-          ln -s /Applications "$RUNNER_TEMP/dmg-stage/Applications"
-          hdiutil create -quiet -fs APFS -format ULFO -volname "Pi Rune" \
-            -srcfolder "$RUNNER_TEMP/dmg-stage" \
-            "$RUNNER_TEMP/out/Pi-Rune-$OPENCODE_RUNE_VERSION-macos-arm64.dmg"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pi-rune-${{ matrix.os }}
