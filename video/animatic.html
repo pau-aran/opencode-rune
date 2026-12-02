@@ -7,7 +7,7 @@
   :root {
     /* Palette and type follow docs/index.html; the canvas is the film's own. */
     --canvas: #ebebeb; --bg: #ffffff; --ink: #1a1a1a; --muted: #5c5c5c; --grey: #b4b4b4;
-    --line: #e4e4e4; --accent: #1f6feb; --done: #1a7f37; --sub: #f6f61e;
+    --line: #e4e4e4; --accent: #1f6feb; --card: #f6f6f6; --sub: #f6f61e;
     --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
   }
   html, body { margin: 0; background: var(--canvas); overflow: hidden; }
@@ -27,38 +27,39 @@
   .w.on { visibility: visible; }
   .hi.on { color: var(--ink); }
 
-  /* specimen card */
-  #spec .row { position: absolute; left: 254px; top: 322px; display: flex; gap: 74px; }
-  #spec .label { font-size: 13px; color: var(--grey); margin-bottom: 14px; }
-  #spec .value { font-size: 24px; line-height: 34px; height: 34px; white-space: pre; }
-  #spec .value img { width: 34px; height: 34px; }
+  /* pillars card: three columns carry the terrace */
+  #spec svg { position: absolute; left: 0; top: 0; }
+  #spec .slab { position: absolute; left: 0; right: 0; top: 196px; text-align: center; font-size: 26px; white-space: pre; }
+  #spec .foot { position: absolute; top: 566px; width: 200px; text-align: center; }
+  #spec .label { font-size: 13px; color: var(--grey); margin-bottom: 8px; }
+  #spec .value { font-size: 22px; line-height: 30px; height: 30px; }
+  #spec .value img { width: 30px; height: 30px; }
 
-  /* grid card: every cell is a session */
+  /* grid card: the Eixample from above, every block a session */
   #world { position: absolute; left: 0; top: 0; width: 1402px; height: 900px; transform-origin: 0 0; }
-  #world .v, #world .h { position: absolute; background: var(--line); }
-  #world .v { top: 0; height: 900px; width: calc(1.5px / var(--s)); }
-  #world .h { left: 0; width: 1402px; height: calc(1.5px / var(--s)); }
-  .cell { position: absolute; box-sizing: border-box; padding: 14px 16px; visibility: hidden; }
-  .cell.on { visibility: visible; }
-  .cell .n { font: 10px/14px var(--mono); color: var(--grey); }
-  .cell .task { margin-top: 6px; font-size: 15px; line-height: 20px; color: var(--muted); }
-  .cell .dot { position: absolute; left: 16px; bottom: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-  .cell.done .task { color: var(--grey); }
-  .cell.done .dot { background: var(--done); }
-  .cell.yours .task { color: var(--ink); font-weight: 500; }
-  .cell.yours img { position: absolute; left: 16px; bottom: 14px; width: 18px; height: 18px; }
+  .block { position: absolute; visibility: hidden; }
+  .block.on { visibility: visible; }
+  .block svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .block path { fill: var(--card); stroke: #d4d4d4; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .block.done path { fill: var(--tile); stroke: none; }
+  .block .in { position: absolute; left: 34px; right: 34px; top: 36px; }
+  .block .n { font: 7px/9px var(--mono); color: var(--grey); }
+  .block .task { margin-top: 3px; font-size: 10px; line-height: 13px; color: var(--muted); }
+  .block .dot { margin-top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .block.done .in { visibility: hidden; }
+  .block.yours .in { left: 12px; right: 0; top: 36px; }
+  .block.yours .task { color: var(--ink); font-size: 21px; line-height: 25px; font-weight: 600; letter-spacing: -0.3px; }
+  .block.yours img { display: block; margin-top: 12px; width: 20px; height: 20px; }
+  #diagonal { position: absolute; background: var(--bg); height: 20px; width: 1900px; left: -250px; top: 440px; transform: rotate(-24deg); }
 
   /* portrait cards */
   #cards .win { left: 675px; top: 137px; width: 570px; height: 806px; display: none; }
-  #c-pi { background: #f6f6f6; }
-  #c-pi .glyph { position: absolute; left: 0; right: 0; top: 150px; text-align: center;
-    font-size: 380px; line-height: 1; font-weight: 300; }
-  #c-pi .digits { position: absolute; left: 48px; right: 48px; bottom: 52px;
-    font: 15px/22px var(--mono); color: var(--muted); word-break: break-all; }
-  #c-rune { background: var(--accent); color: #fff; }
-  #c-rune svg { position: absolute; left: 135px; top: 190px; }
-  #c-rune .cap { position: absolute; left: 48px; bottom: 52px; font-size: 17px; line-height: 24px; }
-  #c-rune .name { position: absolute; left: 48px; top: 46px; font-size: 44px; font-weight: 700; letter-spacing: -1px; }
+  #c-plan { background: var(--card); }
+  #c-batllo { background: linear-gradient(180deg, #24507a 0%, #2f7f93 55%, #5aa790 100%); color: #fff; }
+  #cards svg { position: absolute; left: 0; top: 0; }
+  #cards .name { position: absolute; left: 44px; top: 40px; font-size: 40px; font-weight: 700; letter-spacing: -1px; }
+  #cards .cap { position: absolute; left: 44px; bottom: 44px; font: 14px/20px var(--mono); }
+  #c-plan .cap { color: var(--muted); }
   #c-mark img { position: absolute; left: 245px; top: 363px; width: 80px; height: 80px; }
 
   /* list + manifesto */
@@ -81,18 +82,18 @@
   <!-- 1. live: The Bear close-up + SUBTRACT (subtitle baked into the footage) -->
   <div class="scene" id="bear"><div class="win" style="left:294px;top:180px;width:1332px;height:720px"><img></div></div>
 
-  <!-- 2. specimen card -->
+  <!-- 2. pillars card: what holds the terrace up -->
   <div class="scene" id="spec">
     <div class="win" style="left:294px;top:180px;width:1332px;height:720px">
-      <div class="row">
-        <div><div class="label">Mark</div><div class="value"><img src="assets/mark.png"></div></div>
-        <div><div class="label">Built in</div><div class="value">Rust</div></div>
-        <div><div class="label">Gives you</div><div class="value" id="spec-line"></div></div>
-      </div>
+      <svg id="pillars" width="1332" height="720" viewBox="0 0 1332 720"></svg>
+      <div class="slab" id="spec-line"></div>
+      <div class="foot" style="left:296px"><div class="label">Mark</div><div class="value"><img src="assets/mark.png"></div></div>
+      <div class="foot" style="left:566px"><div class="label">Built in</div><div class="value">Rust</div></div>
+      <div class="foot" style="left:836px"><div class="label">Runs</div><div class="value">your pi</div></div>
     </div>
   </div>
 
-  <!-- 3. grid card: one session, then the pull-back shows all of them -->
+  <!-- 3. grid card: one block, then the pull-back shows the whole Eixample -->
   <div class="scene" id="grid">
     <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
       <div id="world"></div>
@@ -102,16 +103,10 @@
   <!-- 4. the app (replaces the archive clip) -->
   <div class="scene" id="app"><div class="win"><img></div></div>
 
-  <!-- 5. three portrait cards: where the name comes from -->
+  <!-- 5. three portrait cards: the plan, the facade, the mark -->
   <div class="scene" id="cards">
-    <div class="win" id="c-pi"><div class="glyph">π</div><div class="digits">3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706798214808651328230664709384460955058223172535940812848111745028410270193852110555964462294895493038196…</div></div>
-    <div class="win" id="c-rune">
-      <div class="name">rune</div>
-      <svg width="300" height="400" viewBox="0 0 300 400" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="square" stroke-linejoin="miter">
-        <path d="M40 20V380M40 20L105 85L170 20M40 380L105 315L170 380"/><path d="M260 20V380"/>
-      </svg>
-      <div class="cap">ᛈ ᛁ<br>perthro, isa. P, I.</div>
-    </div>
+    <div class="win" id="c-plan"><svg id="plan" width="570" height="806"></svg><div class="cap">Eixample<br>Cerdà, 1859</div></div>
+    <div class="win" id="c-batllo"><svg id="discs" width="570" height="806"></svg><div class="name">Casa Batlló</div><div class="cap">trencadís<br>Gaudí, 1906</div></div>
     <div class="win" id="c-mark"><img src="assets/mark.png"></div>
   </div>
 
@@ -175,49 +170,89 @@ function live(id, name) {
   };
 }
 
+// Casa Batlló's facade, roughly: sea blues and greens, with ochre and coral.
+const TILES = ["#24507a", "#2f7f93", "#4aa3b5", "#7fc4b0", "#5aa790", "#e9c46a", "#e8a25c", "#d9735b", "#8e6bb0", "#4b9fd0", "#f0968a", "#f2c35c"];
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const octagon = (x, y, w, c) => `M${x + c} ${y}H${x + w - c}L${x + w} ${y + c}V${y + w - c}L${x + w - c} ${y + w}H${x + c}L${x} ${y + w - c}V${y + c}Z`;
+
+// Pillars card: Doric columns like the ones under the Park Güell terrace, the
+// outer two leaning in. A row of broken tile runs along the edge they carry.
+(() => {
+  const g = [];
+  for (let x = 300; x < 1032; x += 12) {
+    g.push(`<rect x="${x}" y="${244 + Math.sin(x / 38) * 5}" width="${7 + rand() * 4}" height="8" fill="${TILES[Math.floor(rand() * TILES.length)]}"/>`);
+  }
+  g.push(`<path d="M286 262H1046" stroke="#1a1a1a" stroke-width="1.5"/>`);
+  [[396, 9], [666, 0], [936, -9]].forEach(([x, lean]) => {
+    const top = x + lean, line = (dx) => `M${top + dx * 0.86} 292L${x + dx} 540`;
+    g.push(`<g fill="none" stroke="#1a1a1a" stroke-width="1.5">
+      <path d="M${top - 44} 262H${top + 44}V274H${top - 44}ZM${top - 44} 274Q${top - 40} 290 ${top - 30} 292H${top + 30}Q${top + 40} 290 ${top + 44} 274"/>
+      <path d="${line(-35)}${line(35)}M${x - 42} 540H${x + 42}"/>
+      <path stroke="#d4d4d4" d="${[-21, -7, 7, 21].map(line).join("")}"/></g>`);
+  });
+  $("#pillars").innerHTML = g.join("");
+})();
 const specLine = words($("#spec-line"), "time to create.");
 
-// The grid. Each cell is one session, numbered with the digits of pi. We start
-// inside the first one; the pull-back shows the rest working and finishing.
-// One cell never gets a task: that one is yours.
-const COLS = 6, ROWS = 5, CW = 1402 / COLS, RH = 900 / ROWS;
-const FOCUS = { c: 2, r: 1 }, YOURS = { c: 4, r: 3 };
-const TASKS = ["Fix flaky reconnect in the event stream", "Sidebar shows stale session", "Migrate the config loader",
-  "Add keyboard shortcuts", "Explain the tile cache", "Fix footnote numbering", "Retry uploads after a drop",
-  "Profile scroll jank", "Review the reconnect change", "Grep for reconnect callers", "Summarize backoff options",
-  "Map the old config keys", "Write the migration", "Split the diff view", "Tidy the worktree list",
-  "Rename the session store", "Draft the release notes", "Check the wasm build", "Trim the bundle",
-  "Port the settings page", "Sort the model picker", "Cache the file tree", "Fix the terminal resize",
-  "Update the locales", "Bisect the slow start", "Document the bridge", "Clean up old branches",
-  "Answer the review", "Rebase onto dev"];
-const PI = "31415926535897932384626433832";
+// The grid is the Eixample seen from above: square blocks with cut corners
+// and a courtyard, one avenue crossing on the diagonal. Each block is a
+// session, numbered with the digits of pi. We start inside one; the pull-back
+// shows the rest at work, and each turns to tile as it finishes. One block is
+// left open, like a square: that one is yours.
+const COLS = 8, ROWS = 5, P = 1402 / COLS, TOP = (900 - ROWS * P) / 2, STREET = 13, B = P - STREET * 2;
+const FOCUS = { c: 3, r: 1 }, YOURS = { c: 5, r: 3 };
+const TASKS = ["Fix flaky reconnect", "Stale sidebar", "Migrate config", "Add shortcuts", "Explain tile cache",
+  "Fix footnotes", "Retry uploads", "Profile scroll", "Review reconnect", "Grep callers", "Backoff options",
+  "Map config keys", "Write migration", "Split the diff", "Tidy worktrees", "Rename the store",
+  "Release notes", "Check wasm", "Trim the bundle", "Port settings", "Sort the picker", "Cache file tree",
+  "Terminal resize", "Update locales", "Bisect slow start", "Document bridge", "Old branches",
+  "Answer review", "Rebase onto dev", "Fix the icons", "Font fallback", "Theme tokens", "Zoom levels",
+  "Quick open", "Drag the tabs", "Quit cleanly", "Session index", "PTY cleanup", "Toast queue"];
+const PI = "314159265358979323846264338327950288419";
+const SHAPE = octagon(0, 0, B, 19) + octagon(30, 30, B - 60, 10);
 const world = $("#world");
-for (let i = 0; i <= COLS; i++) world.insertAdjacentHTML("beforeend", `<div class="v" style="left:${i * CW}px"></div>`);
-for (let i = 0; i <= ROWS; i++) world.insertAdjacentHTML("beforeend", `<div class="h" style="top:${i * RH}px"></div>`);
+const block = (c, r, cls, inner) => {
+  const el = document.createElement("div");
+  el.className = "block " + cls;
+  el.style.cssText = `left:${c * P + STREET}px;top:${TOP + r * P + STREET}px;width:${B}px;height:${B}px`;
+  el.innerHTML = (cls ? "" : `<svg width="${B}" height="${B}"><path fill-rule="evenodd" d="${SHAPE}"/></svg>`) + `<div class="in">${inner}</div>`;
+  world.append(el);
+  return el;
+};
 const CELLS = [];
 for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
   if (c === YOURS.c && r === YOURS.r) continue;
-  CELLS.push({ c, r, far: Math.hypot(c - FOCUS.c, (r - FOCUS.r) * 0.8) });
+  CELLS.push({ c, r, far: Math.hypot(c - FOCUS.c, r - FOCUS.r) });
 }
 CELLS.sort((a, b) => a.far - b.far);
 CELLS.forEach((cell, i) => {
   // Sessions start as the camera reaches them and take their own time to finish.
-  cell.start = i === 0 ? 0 : 1.9 + cell.far * 0.85;
-  cell.end = i === 0 ? 4.4 : Math.min(7.2, cell.start + 1.0 + ((i * 37) % 11) * 0.17);
-  const el = document.createElement("div");
-  el.className = "cell";
-  el.style.cssText = `left:${cell.c * CW}px;top:${cell.r * RH}px;width:${CW}px;height:${RH}px`;
-  el.innerHTML = `<div class="n">${PI[i]}</div><div class="task"></div><div class="dot"></div>`;
-  world.append(el);
-  cell.el = el;
-  if (i === 0) cell.type = words(el.querySelector(".task"), TASKS[0]);
-  else el.querySelector(".task").textContent = TASKS[i];
+  cell.start = i === 0 ? 0 : 1.7 + cell.far * 0.75;
+  cell.end = i === 0 ? 4.6 : Math.min(7.25, cell.start + 0.9 + ((i * 37) % 11) * 0.16);
+  cell.el = block(cell.c, cell.r, "", `<div class="n">${PI[i]}</div><div class="task"></div><div class="dot"></div>`);
+  cell.el.style.setProperty("--tile", TILES[(i * 5) % TILES.length]);
+  if (i === 0) cell.type = words(cell.el.querySelector(".task"), TASKS[0]);
+  else cell.el.querySelector(".task").textContent = TASKS[i];
 });
-const yours = document.createElement("div");
-yours.className = "cell yours";
-yours.style.cssText = `left:${YOURS.c * CW}px;top:${YOURS.r * RH}px;width:${CW}px;height:${RH}px`;
-yours.innerHTML = `<div class="n">π</div><div class="task">Time to create.</div><img src="assets/mark.png">`;
-world.append(yours);
+world.insertAdjacentHTML("beforeend", `<div id="diagonal"></div>`);
+const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task">Time to<br>create.</div><img src="assets/mark.png">`);
+
+// Portrait cards: the plan and the facade.
+(() => {
+  const p = 62, g = [];
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
+    g.push(`<path fill-rule="evenodd" d="${octagon(68 + c * p + 5, 110 + r * p + 5, p - 10, 7)}${octagon(68 + c * p + 17, 110 + r * p + 17, p - 34, 4)}" fill="none" stroke="#1a1a1a"/>`);
+  }
+  g.push(`<path d="M30 560L540 230" stroke="#f6f6f6" stroke-width="16"/>`);
+  $("#plan").innerHTML = g.join("");
+  const d = [];
+  for (let i = 0; i < 150; i++) {
+    const big = rand() < 0.16, y = 130 + rand() * 560;
+    d.push(`<circle cx="${40 + rand() * 490}" cy="${y}" r="${big ? 20 + rand() * 20 : 4 + rand() * 10}" fill="${TILES[3 + Math.floor(rand() * 9)]}" opacity="${0.75 + rand() * 0.25}"/>`);
+  }
+  $("#discs").innerHTML = d.join("");
+})();
 
 const VOWS = ["babysit a terminal", "wait on a spinner", "lose a session", "be locked in",
   "fight my tools", "work one thing at a time", "lose the thread", "rebuild my setup",
@@ -237,15 +272,14 @@ const SCENES = [
   { id: "bear", from: 0, draw: live("bear", "bear") },
   { id: "spec", from: 5.8667, draw: (t) => specLine((t - 0.25) / 1.3) },
   { id: "grid", from: 8.0, draw: (t) => {
-      const k = ease((t - 1.7) / 5.0), s = Math.pow(3, 1 - k);
-      const ax = FOCUS.c * CW, ay = FOCUS.r * RH, px = 350 + (ax - 350) * k, py = 180 + (ay - 180) * k;
-      world.style.setProperty("--s", s);
+      const k = ease((t - 1.6) / 5.0), s = Math.pow(3.4, 1 - k);
+      const ax = FOCUS.c * P, ay = TOP + FOCUS.r * P, px = 400 + (ax - 400) * k, py = 150 + (ay - 150) * k;
       world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
       for (const cell of CELLS) {
         cell.el.classList.toggle("on", t >= cell.start);
         cell.el.classList.toggle("done", t >= cell.end);
       }
-      CELLS[0].type((t - 0.3) / 1.3);
+      CELLS[0].type((t - 0.3) / 1.0);
       yours.classList.toggle("on", t >= 7.45);
     } },
   { id: "app", from: 16.3333, draw: (t) => {
@@ -256,7 +290,7 @@ const SCENES = [
     } },
   { id: "cards", from: 21.0, draw: (t) => {
       const i = t < 0.9333 ? 0 : t < 2.0333 ? 1 : 2;
-      ["#c-pi", "#c-rune", "#c-mark"].forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
+      ["#c-plan", "#c-batllo", "#c-mark"].forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
     } },
   { id: "list", from: 23.9333, draw: (t) => {
       const k = 1 - Math.pow(1 - clamp(t / 0.55), 3);
