@@ -13,7 +13,7 @@ This folder (`bridge/`) is a bridge that serves OpenCode's `/api` to the Pi Rune
 ## Working in a task branch
 
 - Your brief is `tasks/<branch>.md`. It names the files you own. Other agents work in parallel on the rest; put anything you need from them in your final report.
-- Commit in small work units and `git push` your branch after each. `pi` belongs to the orchestrator.
+- Commit in small work units and `git push` your branch after each. `main` belongs to the orchestrator.
 - Done means: `bun run typecheck` and `bun test` pass, the brief's completion criteria are met, and the branch is pushed.
 
 ## Running Pi Rune
