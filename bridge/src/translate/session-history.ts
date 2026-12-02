@@ -77,6 +77,13 @@ export function piContentText(content: string | readonly ({ type: "text"; text: 
   return typeof content === "string" ? content : content.flatMap(block => block.type === "text" ? [block.text] : []).join("\n");
 }
 
+/** Project a user's Pi image blocks to the inline files OpenCode stores for a prompt. */
+function openCodeUserFiles(content: string | readonly ({ type: "text" } | { type: "image"; data: string; mimeType: string })[]): Schemas["Prompt.FileAttachment"][] | undefined {
+  if (typeof content === "string") return;
+  const files = content.flatMap(block => block.type === "image" ? [{ data: block.data, mime: block.mimeType, source: { type: "inline" as const } }] : []);
+  return files.length ? files : undefined;
+}
+
 /** Represent textual Pi tool output in the nonempty OpenCode content shape. */
 export function openCodeToolOutput(output: string): ToolContent {
   return [{ type: "text", text: output }];
@@ -142,7 +149,7 @@ export function toOpenCodeMessages(entries: readonly SessionEntry[], alias: (ent
     const message = entry.message;
     switch (message.role) {
       case "toolResult": results.set(message.toolCallId, message); break;
-      case "user": messages.push({ type: "user", id, time: { created: message.timestamp }, text: piContentText(message.content) }); break;
+      case "user": messages.push({ type: "user", id, time: { created: message.timestamp }, text: piContentText(message.content), files: openCodeUserFiles(message.content) }); break;
       case "assistant": {
         const projected = completedAssistant(id, message, created, results);
         if (projected.finish !== "tool-calls") messages.push({

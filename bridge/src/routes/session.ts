@@ -122,14 +122,18 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     }),
     sessionRoute("POST", "/prompt", async (session, request) => {
       const raw: unknown = await request.json().catch(() => undefined);
-      if (!isObject(raw) || typeof raw.text !== "string" || !raw.text.trim()) return invalidSessionRequest("Prompt text must not be empty");
-      if ([raw.files, raw.agents, raw.skills].some(value => Array.isArray(value) && value.length)) return unsupportedSessionRequest("Only text prompts are supported");
+      if (!isObject(raw) || typeof raw.text !== "string") return invalidSessionRequest("Prompt text must not be empty");
+      if ([raw.agents, raw.skills].some(value => Array.isArray(value) && value.length)) return unsupportedSessionRequest("Only text and image prompts are supported");
+      const attached: unknown[] = Array.isArray(raw.files) ? raw.files : [];
+      const files = attached.flatMap(file => imageAttachment(file) ?? []);
+      if (files.length !== attached.length) return unsupportedSessionRequest("Only image attachments are supported");
+      if (!raw.text.trim() && !files.length) return invalidSessionRequest("Prompt text must not be empty");
       if (raw.resume === false || raw.delivery === "queue") return unsupportedSessionRequest("Queued prompts are not supported");
       if (raw.id != null && (typeof raw.id !== "string" || !/^msg_[A-Za-z0-9_-]+$/.test(raw.id))) return invalidSessionRequest("Invalid prompt message ID");
       const time = { created: Date.now() };
       const id = typeof raw.id === "string" ? raw.id : newBridgeMessageId(time.created);
       const metadata = isObject(raw.metadata) ? raw.metadata : undefined;
-      const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text, metadata }, delivery: "steer" };
+      const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text, files: files.length ? files : undefined, metadata }, delivery: "steer" };
       const result = runtime.submitPrompt(session, item);
       if (result.type === "busy") return sessionBusy();
       return Response.json({ data: result.item } satisfies Json200<"/api/session/{sessionID}/prompt", "post">);
@@ -171,6 +175,16 @@ function parseSessionCursor(encoded: string) {
 
 function invalidSessionCursor(): Response {
   return Response.json({ _tag: "InvalidCursorError", message: "Invalid Pi session cursor or order" } satisfies Schemas["InvalidCursorErrorEncoded"], { status: 400 });
+}
+
+// packages/core/src/session/prompt.ts: an inline `data:` URL is stored as base64 `data` with an `inline` source.
+// Pi takes only images (`ImageContent`), so other files and `file:`/`media:` refs are refused.
+function imageAttachment(input: unknown): Schemas["Prompt.FileAttachment"] | undefined {
+  if (!isObject(input) || typeof input.uri !== "string") return;
+  const [, mime, data] = /^data:(image\/[\w.+-]+)(?:;[^,]*)?;base64,(.+)$/s.exec(input.uri) ?? [];
+  if (!mime || !data) return;
+  const name = typeof input.name === "string" ? input.name : undefined;
+  return { data, mime, source: { type: "inline" }, name };
 }
 
 function isObject(input: unknown): input is Record<string, unknown> {

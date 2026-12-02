@@ -11,7 +11,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Pi Rune 
 
 | Pi message or entry | OpenCode projection |
 |---|---|
-| `user` | `user` with top-level `text`. Image blocks are dropped. |
+| `user` | `user` with top-level `text`. Image blocks become inline `files` (`data`, `mime`, `source: inline`), so Pi Rune shows the user's images. |
 | `assistant` | `assistant`, with the Pi catalog's `pi` agent and actual provider/model/effort. `text` becomes text, `thinking` becomes reasoning, `toolCall` becomes a tool part. Provider signatures and hidden thinking are not forwarded. |
 | `toolResult` | Folded into the matching assistant tool's completed or error state. Text results are preserved. For a successful `edit`, Pi's unified patch becomes OpenCode's `metadata.files` in both the success event and the saved message, so Pi Rune shows the file and its diff. Other implementation-specific details, image blocks and nested calls are not forwarded. |
 | `bashExecution` | `shell` with command, text output, exit code, and truncation/cancel state. This is different from an assistant's `bash` tool. |
@@ -23,7 +23,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Pi Rune 
 
 ## Stream
 
-`POST /prompt` acknowledges the inbox item before starting Pi. The bridge emits `session.inbox.enqueued`, `session.execution.started`, `session.instructions.updated` (empty delta; Pi manages its own instructions), then `session.inbox.delivered` when Pi starts the user message. As in the official reducer, text and reasoning ordinals count separately, even when both use the same ordinal in one assistant. The bridge does not fabricate OpenCode snapshots or tool jobs.
+`POST /prompt` acknowledges the inbox item before starting Pi. Inline image `files` (`data:image/…;base64,` URIs) go to Pi's `prompt` as `images`; any other file, agent or skill attachment is refused with `501`. Text may be empty when an image is attached. The bridge emits `session.inbox.enqueued`, `session.execution.started`, `session.instructions.updated` (empty delta; Pi manages its own instructions), then `session.inbox.delivered` when Pi starts the user message. As in the official reducer, text and reasoning ordinals count separately, even when both use the same ordinal in one assistant. The bridge does not fabricate OpenCode snapshots or tool jobs.
 
 | Pi JSON/RPC event | OpenCode projection |
 |---|---|
