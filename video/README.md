@@ -15,7 +15,7 @@ A personal 87-second film about what the app is for: it does the waiting, so the
 
 | Time | Window | He says, typed in English |
 |---|---|---|
-| 0.0–3.8 | Live: a glassmaker shaping a figure at the flame | "I only claim one thing." |
+| 0.0–3.8 | Live: a potter turning a finished pot in his hand, looking it over | "I only claim one thing." |
 | 3.8–9.4 | Live: hands closing around a pot on the wheel (the cut lands on "Estimo") | "I love my craft. I have a passion for it. Believe me, I adore it." |
 | 9.4–16.2 | White card fills with everything we wait on, then cuts clean | "I learned that blame and excuses are worth absolutely nothing." |
 | 16.2–20.8 | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | "I say it for the passion I feel for my craft. The same, I imagine, you feel in yours." |

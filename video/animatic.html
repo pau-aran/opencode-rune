@@ -395,7 +395,7 @@ const LAST = "Create.\nAnd keep creating.";
 const liveA = live("live1", "live1"), liveB = live("live2", "live2"), liveD = live("daisy", "daisy");
 CLIPS.A.at = 1.0;
 const SCENES = [
-  // Opening: a glassmaker at the flame; on "I love my craft", hands closing around a pot.
+  // Opening: a potter looks over a finished pot; on "I love my craft", hands closing around a new one.
   { id: "live1", len: CLIPS.A.at + word(CLIPS.A, 1), lock: true, draw: (t, T) => { liveA(t); spoken($("#live1 .sub"), CLIPS.A, T, false, 0, 0); } },
   { id: "live2", len: 5.5, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 3); } },
   { id: "wait", len: 6.9, clip: ["D", 3.0], draw: (t, T) => {
