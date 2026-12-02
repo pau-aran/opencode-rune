@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pi Rune animatic</title>
+<style>
+  :root {
+    /* Palette and type follow docs/index.html; the canvas is the film's own. */
+    --canvas: #ebebeb; --bg: #ffffff; --ink: #1a1a1a; --muted: #5c5c5c; --grey: #b4b4b4;
+    --line: #e4e4e4; --accent: #1f6feb; --done: #1a7f37; --sub: #f6f61e;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  html, body { margin: 0; background: var(--canvas); overflow: hidden; }
+  #stage {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--canvas); transform-origin: 0 0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+  }
+  .scene { position: absolute; inset: 0; display: none; }
+  .win { position: absolute; overflow: hidden; background: var(--bg); }
+  .win img { display: block; width: 100%; height: 100%; }
+  .sub {
+    position: absolute; left: 0; right: 0; bottom: 34px; text-align: center;
+    font-size: 38px; color: var(--sub); white-space: pre;
+  }
+  .w { visibility: hidden; }
+  .w.on { visibility: visible; }
+  .hi.on { color: var(--ink); }
+
+  /* specimen card */
+  #spec .row { position: absolute; left: 254px; top: 322px; display: flex; gap: 74px; }
+  #spec .label { font-size: 13px; color: var(--grey); margin-bottom: 14px; }
+  #spec .value { font-size: 24px; line-height: 34px; height: 34px; white-space: pre; }
+  #spec .value img { width: 34px; height: 34px; }
+
+  /* grid card: every cell is a session */
+  #world { position: absolute; left: 0; top: 0; width: 1402px; height: 900px; transform-origin: 0 0; }
+  #world .v, #world .h { position: absolute; background: var(--line); }
+  #world .v { top: 0; height: 900px; width: calc(1.5px / var(--s)); }
+  #world .h { left: 0; width: 1402px; height: calc(1.5px / var(--s)); }
+  .cell { position: absolute; box-sizing: border-box; padding: 14px 16px; visibility: hidden; }
+  .cell.on { visibility: visible; }
+  .cell .n { font: 10px/14px var(--mono); color: var(--grey); }
+  .cell .task { margin-top: 6px; font-size: 15px; line-height: 20px; color: var(--muted); }
+  .cell .dot { position: absolute; left: 16px; bottom: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .cell.done .task { color: var(--grey); }
+  .cell.done .dot { background: var(--done); }
+  .cell.yours .task { color: var(--ink); font-weight: 500; }
+  .cell.yours img { position: absolute; left: 16px; bottom: 14px; width: 18px; height: 18px; }
+
+  /* portrait cards */
+  #cards .win { left: 675px; top: 137px; width: 570px; height: 806px; display: none; }
+  #c-pi { background: #f6f6f6; }
+  #c-pi .glyph { position: absolute; left: 0; right: 0; top: 150px; text-align: center;
+    font-size: 380px; line-height: 1; font-weight: 300; }
+  #c-pi .digits { position: absolute; left: 48px; right: 48px; bottom: 52px;
+    font: 15px/22px var(--mono); color: var(--muted); word-break: break-all; }
+  #c-rune { background: var(--accent); color: #fff; }
+  #c-rune svg { position: absolute; left: 135px; top: 190px; }
+  #c-rune .cap { position: absolute; left: 48px; bottom: 52px; font-size: 17px; line-height: 24px; }
+  #c-rune .name { position: absolute; left: 48px; top: 46px; font-size: 44px; font-weight: 700; letter-spacing: -1px; }
+  #c-mark img { position: absolute; left: 245px; top: 363px; width: 80px; height: 80px; }
+
+  /* list + manifesto */
+  #list .lines { position: absolute; left: 150px; top: 0; font-size: 31px; line-height: 39px; color: var(--grey); }
+  #list .last { color: var(--ink); }
+  #list img { position: absolute; left: 150px; top: 790px; width: 36px; height: 36px; }
+  #page .head { position: absolute; left: 168px; top: 96px; font-size: 13px; color: var(--grey); }
+  #page img { position: absolute; left: 820px; top: 90px; width: 24px; height: 24px; }
+  #page .body { position: absolute; left: 168px; top: 258px; width: 640px; font-size: 25px; line-height: 33px; }
+  #page p { margin: 0 0 30px; }
+
+  /* end card */
+  #end img { position: absolute; left: 930px; top: 478px; width: 60px; height: 60px; }
+  #end div { position: absolute; left: 0; right: 0; top: 566px; text-align: center; font-size: 22px; color: var(--muted); }
+  #app .win { border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 1. live: The Bear close-up + SUBTRACT (subtitle baked into the footage) -->
+  <div class="scene" id="bear"><div class="win" style="left:294px;top:180px;width:1332px;height:720px"><img></div></div>
+
+  <!-- 2. specimen card -->
+  <div class="scene" id="spec">
+    <div class="win" style="left:294px;top:180px;width:1332px;height:720px">
+      <div class="row">
+        <div><div class="label">Mark</div><div class="value"><img src="assets/mark.png"></div></div>
+        <div><div class="label">Built in</div><div class="value">Rust</div></div>
+        <div><div class="label">Gives you</div><div class="value" id="spec-line"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. grid card: one session, then the pull-back shows all of them -->
+  <div class="scene" id="grid">
+    <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
+      <div id="world"></div>
+    </div>
+  </div>
+
+  <!-- 4. the app (replaces the archive clip) -->
+  <div class="scene" id="app"><div class="win"><img></div></div>
+
+  <!-- 5. three portrait cards: where the name comes from -->
+  <div class="scene" id="cards">
+    <div class="win" id="c-pi"><div class="glyph">π</div><div class="digits">3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706798214808651328230664709384460955058223172535940812848111745028410270193852110555964462294895493038196…</div></div>
+    <div class="win" id="c-rune">
+      <div class="name">rune</div>
+      <svg width="300" height="400" viewBox="0 0 300 400" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="square" stroke-linejoin="miter">
+        <path d="M40 20V380M40 20L105 85L170 20M40 380L105 315L170 380"/><path d="M260 20V380"/>
+      </svg>
+      <div class="cap">ᛈ ᛁ<br>perthro, isa. P, I.</div>
+    </div>
+    <div class="win" id="c-mark"><img src="assets/mark.png"></div>
+  </div>
+
+  <!-- 6. the vow list -->
+  <div class="scene" id="list">
+    <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
+      <div class="lines"></div><img src="assets/mark.png">
+    </div>
+  </div>
+
+  <!-- 7. the manifesto page, on screen for a second -->
+  <div class="scene" id="page">
+    <div class="win" style="left:259px;top:90px;width:1402px;height:900px">
+      <div class="head">Pi Rune</div><img src="assets/mark.png">
+      <div class="body">
+        <p>The tools were meant to give time back. Somewhere along the way they started taking it.</p>
+        <p>Pi Rune is a native desktop for the Pi coding agent. Many sessions, side by side, each one doing its work.</p>
+        <p>It runs your pi, unmodified. Your sessions stay yours.</p>
+        <p>So the waiting is no longer yours to do. The time is. Spend it on what matters. Create.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. live: tree canopy, then the walk -->
+  <div class="scene" id="tree"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img><div class="sub"></div></div></div>
+  <div class="scene" id="man"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img><div class="sub"></div></div></div>
+
+  <!-- 9. end card -->
+  <div class="scene" id="end"><img src="assets/mark.png"><div>Pi Rune</div></div>
+</div>
+
+<script src=".cache/live/manifest.js"></script>
+<script>
+// Timeline. Cut times are the reference video's own, so its
+// audio stays in sync as a scratch track.
+const FPS = 30, DURATION = 43.4;
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const LIVE = window.LIVE || {};
+const pending = [];
+
+// Words appear whole, one at a time, and reserve their space from the start.
+function words(el, text, hi) {
+  el.innerHTML = text.split(/( |\n)/).map((w) =>
+    w === "\n" ? "<br>" : w === " " ? " " :
+    `<span class="w${hi && hi.includes(w.replace(/[.,]/g, "")) ? " hi" : ""}">${w}</span>`).join("");
+  const spans = [...el.querySelectorAll(".w")];
+  return (p) => spans.forEach((s, i) => s.classList.toggle("on", i < Math.round(clamp(p) * spans.length) || p >= 1));
+}
+
+function live(id, name) {
+  const img = $(`#${id} img`);
+  return (t) => {
+    const n = clamp(Math.floor(t * FPS) + 1, 1, LIVE[name] || 1);
+    const src = `.cache/live/${name}/${String(n).padStart(4, "0")}.jpg`;
+    if (img.dataset.src !== src) {
+      img.dataset.src = src; img.src = src;
+      pending.push(img.decode().catch(() => {}));
+    }
+  };
+}
+
+const specLine = words($("#spec-line"), "time to create.");
+
+// The grid. Each cell is one session, numbered with the digits of pi. We start
+// inside the first one; the pull-back shows the rest working and finishing.
+// One cell never gets a task: that one is yours.
+const COLS = 6, ROWS = 5, CW = 1402 / COLS, RH = 900 / ROWS;
+const FOCUS = { c: 2, r: 1 }, YOURS = { c: 4, r: 3 };
+const TASKS = ["Fix flaky reconnect in the event stream", "Sidebar shows stale session", "Migrate the config loader",
+  "Add keyboard shortcuts", "Explain the tile cache", "Fix footnote numbering", "Retry uploads after a drop",
+  "Profile scroll jank", "Review the reconnect change", "Grep for reconnect callers", "Summarize backoff options",
+  "Map the old config keys", "Write the migration", "Split the diff view", "Tidy the worktree list",
+  "Rename the session store", "Draft the release notes", "Check the wasm build", "Trim the bundle",
+  "Port the settings page", "Sort the model picker", "Cache the file tree", "Fix the terminal resize",
+  "Update the locales", "Bisect the slow start", "Document the bridge", "Clean up old branches",
+  "Answer the review", "Rebase onto dev"];
+const PI = "31415926535897932384626433832";
+const world = $("#world");
+for (let i = 0; i <= COLS; i++) world.insertAdjacentHTML("beforeend", `<div class="v" style="left:${i * CW}px"></div>`);
+for (let i = 0; i <= ROWS; i++) world.insertAdjacentHTML("beforeend", `<div class="h" style="top:${i * RH}px"></div>`);
+const CELLS = [];
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  if (c === YOURS.c && r === YOURS.r) continue;
+  CELLS.push({ c, r, far: Math.hypot(c - FOCUS.c, (r - FOCUS.r) * 0.8) });
+}
+CELLS.sort((a, b) => a.far - b.far);
+CELLS.forEach((cell, i) => {
+  // Sessions start as the camera reaches them and take their own time to finish.
+  cell.start = i === 0 ? 0 : 1.9 + cell.far * 0.85;
+  cell.end = i === 0 ? 4.4 : Math.min(7.2, cell.start + 1.0 + ((i * 37) % 11) * 0.17);
+  const el = document.createElement("div");
+  el.className = "cell";
+  el.style.cssText = `left:${cell.c * CW}px;top:${cell.r * RH}px;width:${CW}px;height:${RH}px`;
+  el.innerHTML = `<div class="n">${PI[i]}</div><div class="task"></div><div class="dot"></div>`;
+  world.append(el);
+  cell.el = el;
+  if (i === 0) cell.type = words(el.querySelector(".task"), TASKS[0]);
+  else el.querySelector(".task").textContent = TASKS[i];
+});
+const yours = document.createElement("div");
+yours.className = "cell yours";
+yours.style.cssText = `left:${YOURS.c * CW}px;top:${YOURS.r * RH}px;width:${CW}px;height:${RH}px`;
+yours.innerHTML = `<div class="n">π</div><div class="task">Time to create.</div><img src="assets/mark.png">`;
+world.append(yours);
+
+const VOWS = ["babysit a terminal", "wait on a spinner", "lose a session", "be locked in",
+  "fight my tools", "work one thing at a time", "lose the thread", "rebuild my setup",
+  "watch a loading bar", "switch windows all day", "forget why I started", "ship junk",
+  "waste the afternoon"];
+$("#list .lines").innerHTML = VOWS.map((v) => `<div>I will not ${v}.</div>`).join("") +
+  `<div class="last">I will create.</div>`;
+
+const APP_SHOTS = [
+  { until: 1.7, src: "../docs/assets/readme-hero-light.png", w: 1180, h: 721 },
+  { until: 2.7, src: "../docs/assets/showcase-terminal.png", w: 1180, h: 756 },
+  { until: 9, src: "../docs/assets/readme-hero-dark.png", w: 1180, h: 721 },
+];
+APP_SHOTS.forEach((s) => { new Image().src = s.src; });
+
+const SCENES = [
+  { id: "bear", from: 0, draw: live("bear", "bear") },
+  { id: "spec", from: 5.8667, draw: (t) => specLine((t - 0.25) / 1.3) },
+  { id: "grid", from: 8.0, draw: (t) => {
+      const k = ease((t - 1.7) / 5.0), s = Math.pow(3, 1 - k);
+      const ax = FOCUS.c * CW, ay = FOCUS.r * RH, px = 350 + (ax - 350) * k, py = 180 + (ay - 180) * k;
+      world.style.setProperty("--s", s);
+      world.style.transform = `translate(${px - ax * s}px, ${py - ay * s}px) scale(${s})`;
+      for (const cell of CELLS) {
+        cell.el.classList.toggle("on", t >= cell.start);
+        cell.el.classList.toggle("done", t >= cell.end);
+      }
+      CELLS[0].type((t - 0.3) / 1.3);
+      yours.classList.toggle("on", t >= 7.45);
+    } },
+  { id: "app", from: 16.3333, draw: (t) => {
+      const shot = APP_SHOTS.find((s) => t < s.until), win = $("#app .win"), img = $("#app img");
+      Object.assign(win.style, { width: shot.w + "px", height: shot.h + "px",
+        left: (1920 - shot.w) / 2 + "px", top: (1080 - shot.h) / 2 + "px" });
+      if (img.dataset.src !== shot.src) { img.dataset.src = shot.src; img.src = shot.src; pending.push(img.decode().catch(() => {})); }
+    } },
+  { id: "cards", from: 21.0, draw: (t) => {
+      const i = t < 0.9333 ? 0 : t < 2.0333 ? 1 : 2;
+      ["#c-pi", "#c-rune", "#c-mark"].forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
+    } },
+  { id: "list", from: 23.9333, draw: (t) => {
+      const k = 1 - Math.pow(1 - clamp(t / 0.55), 3);
+      $("#list .lines").style.transform = `translateY(${730 - (VOWS.length + 1) * 39 + (1 - k) * 330}px)`;
+    } },
+  { id: "page", from: 24.8667, draw: () => {} },
+  { id: "tree", from: 25.9333, draw: (() => { const f = live("tree", "tree"); return (t) => {
+      f(t); $("#tree .sub").textContent = t > 2.3 ? "Time for what matters." : "";
+    }; })() },
+  { id: "man", from: 30.5, draw: (() => { const f = live("man", "man"); return (t) => {
+      f(t);
+      const sub = $("#man .sub");
+      sub.textContent = t < 2.0 ? "" : t < 4.0 ? "Create." : "Create. And keep creating.";
+      sub.style.opacity = 1 - clamp((t - 5.9) / 0.5);
+    }; })() },
+  { id: "end", from: 37.1, draw: (t) => {
+      $("#end img").style.visibility = t > 1.2 ? "visible" : "hidden";
+      $("#end div").style.visibility = t > 1.9 ? "visible" : "hidden";
+    } },
+];
+
+window.DURATION = DURATION; window.FPS = FPS;
+window.seek = async (t) => {
+  let active = SCENES[0];
+  for (const s of SCENES) if (t >= s.from - 1e-4) active = s;
+  for (const s of SCENES) $("#" + s.id).style.display = s === active ? "block" : "none";
+  active.draw(t - active.from);
+  await Promise.all(pending.splice(0));
+};
+
+// Opened by hand: fit to the window and play on a loop. Space pauses, arrows scrub.
+if (!navigator.webdriver) {
+  const fit = () => { $("#stage").style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`; };
+  addEventListener("resize", fit); fit();
+  let t = 0, last = performance.now(), playing = true;
+  addEventListener("keydown", (e) => {
+    if (e.key === " ") playing = !playing;
+    if (e.key === "ArrowRight") t = Math.min(DURATION, t + 1);
+    if (e.key === "ArrowLeft") t = Math.max(0, t - 1);
+  });
+  const tick = (now) => {
+    if (playing) t = (t + (now - last) / 1000) % DURATION;
+    last = now; window.seek(t); requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+} else {
+  window.seek(0);
+}
+</script>
+</body>
+</html>
