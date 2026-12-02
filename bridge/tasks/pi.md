@@ -19,7 +19,7 @@ A typed, tested layer the bridge can call to run Pi sessions and list them, with
    - Cached per file by path, mtime and size: a relist with nothing changed reads no file bodies.
    - Finds the file for a given session id.
 3. **`src/pi/pool.ts`: live processes.**
-   - `acquire(sessionId, cwd)` returns the live process for that session, starting one when needed: `--session <file>` for a session that exists on disk, `--session-id <id>` for a new one (Pi accepts Rune's `ses_...` ids and writes the file on the first message).
+   - `acquire(sessionId, cwd)` returns the live process for that session, starting one when needed: `--session <file>` for a session that exists on disk, `--session-id <id>` for a new one (Pi accepts Pi Rune's `ses_...` ids and writes the file on the first message).
    - At most 8 live processes. A process idle for 10 minutes is shut down. A process with a run in flight (between `agent_start` and `agent_settled`) is never evicted. Both limits are constructor options.
    - When the pool is full of busy processes, `acquire` fails with a typed error.
 

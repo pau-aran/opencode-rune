@@ -1,6 +1,6 @@
 # Parity, performance, and upstream sync runbook
 
-Measurements and regression checks verifying that Rune through `bridge/` is a faithful front end for unmodified `pi` 1.7.0, and the procedure to re-verify after merging `upstream/dev`.
+Measurements and regression checks verifying that Pi Rune through `bridge/` is a faithful front end for unmodified `pi` 1.7.0, and the procedure to re-verify after merging `upstream/dev`.
 
 All scripts live in `tools/parity/`; the automated contract check lives in `src/contract.test.ts` and runs under `bun test`.
 
@@ -18,7 +18,7 @@ All scripts live in `tools/parity/`; the automated contract check lives in `src/
 
 Beyond the documented differences in `contract/boot-requests.md` and `docs/translation.md`, replay surfaced three minor differences worth tracking:
 
-1. **`SSE server.connected` (`src/events.ts`):** Bridge emits `{ id, created, type: "server.connected", data: {} }`, whereas OpenCode's recording omits `created` and sends `data: { stream: "<uuid>" }` (`contract/endpoints.md`). Rune accepts both.
+1. **`SSE server.connected` (`src/events.ts`):** Bridge emits `{ id, created, type: "server.connected", data: {} }`, whereas OpenCode's recording omits `created` and sends `data: { stream: "<uuid>" }` (`contract/endpoints.md`). Pi Rune accepts both.
 2. **`GET /api/session/{id}` `time.busy` (`src/runtime.ts`):** Bridge sets `time.busy` while running and replaces it with `time.idle` once settled; OpenCode retains both `time.busy` and `time.idle` on settled sessions.
 3. **`POST /api/experimental/session/{id}/terminal` `foregroundProcess` (`src/local/pty.ts`):** Bridge sets `foregroundProcess` to the shell basename immediately on create (`string`), whereas OpenCode initially returns `null` until `snapshot`. Both match the schema (`string | null`).
 
@@ -48,7 +48,7 @@ Two identical temporary git repositories (`calc.py` with `add`/`sub`, `README.md
 | Dimension | Standalone `pi -p` | Bridge HTTP | Match |
 | --- | --- | --- | --- |
 | Header `type` / `version` / `cwd` / `timestamp` | `session` / `3` / present / ISO | `session` / `3` / present / ISO | Exact |
-| Session ID format | UUID (`01a23033-...`) | Rune-prefixed (`ses_...`) | Expected (`docs/translation.md`) |
+| Session ID format | UUID (`01a23033-...`) | Client-prefixed (`ses_...`) | Expected (`docs/translation.md`) |
 | Entry type sequence (8 entries) | `model_change`, `thinking_level_change`, 6× `message` | `model_change`, `thinking_level_change`, 6× `message` | Exact |
 | Entry & message top-level key sets (lines 0–8) | Identical on all 9 lines | Identical on all 9 lines | Exact |
 | `parentId` chain integrity | Single valid chain from `null` | Single valid chain from `null` | Exact |
@@ -140,7 +140,7 @@ Measured with `PI_RUNE_PI_BIN=tools/parity/fake-pi-rpc.js` embedding cross-proce
 
 Run these steps after merging `upstream/dev` (`anomalyco/opencode-rune`) into `pi`.
 
-### Step 1: Merge upstream and verify Rune
+### Step 1: Merge upstream and verify Pi Rune
 
 From the repository root:
 
@@ -152,7 +152,7 @@ git merge upstream/dev
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs
 
-# Run Rune's repo guardrails (must exit 0)
+# Run Pi Rune's repo guardrails (must exit 0)
 scripts/guardrails.sh
 ```
 
@@ -180,7 +180,7 @@ Inspect `git diff bridge/contract/opencode-openapi.json` and `git diff bridge/sr
 
 ### Step 3: Re-record traffic with `tools/capture.sh`
 
-Re-record whenever Rune's client (`crates/opencode-kit`, `apps/desktop`, `features/*`, `plugins/*`) changed endpoints, query parameters, request bodies, or boot sequence.
+Re-record whenever Pi Rune's client (`crates/opencode-kit`, `apps/desktop`, `features/*`, `plugins/*`) changed endpoints, query parameters, request bodies, or boot sequence.
 
 Open two terminals (or background processes) for the oracle stack:
 
@@ -237,7 +237,7 @@ bun test
 
 Any new endpoint, status code, or response key in the new recordings will fail `src/contract.test.ts` with the exact `[kind] endpoint path` diff:
 - If the bridge should implement it, add the route/field in `bridge/src/`.
-- If Pi intentionally declines or omits it, verify Rune's client handling, document it in `contract/boot-requests.md` or `docs/translation.md`, and add one row to `DELIBERATE_DIFFERENCES` in `src/contract.test.ts`.
+- If Pi intentionally declines or omits it, verify Pi Rune's client handling, document it in `contract/boot-requests.md` or `docs/translation.md`, and add one row to `DELIBERATE_DIFFERENCES` in `src/contract.test.ts`.
 - If a previously deliberate difference no longer occurs, `staleAllowances` will fail so you remember to remove the obsolete row.
 
 ### Step 5: Spot-check session parity and performance (optional on routine syncs)

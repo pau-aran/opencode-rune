@@ -12,7 +12,7 @@ Repo root and bridge. Follow the root `AGENTS.md` and `tasks/_wave4-common.md`. 
 
 ## Work
 1. **Bridge on Windows:** `bun install`, `bun run typecheck`, `bun test` with Windows Bun. Fix Windows-only failures in the bridge (paths, process spawning, `Bun.Terminal`/ConPTY, line endings) in the bridge itself.
-2. **Rune on Windows:** `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs` in the Windows checkout. Fix only Windows build breaks in our own edits; report upstream ones.
+2. **Pi Rune on Windows:** `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs` in the Windows checkout. Fix only Windows build breaks in our own edits; report upstream ones.
 3. **End to end:** Rune.exe with `RUNE_DIRS_ROOT` under `C:\Users\PauAranMiguel\AppData\Local\Temp\pi-rune-windows`, the bridge as sidecar through `OPENCODE_DESKTOP_SIDECAR_COMMAND` (isolated mode, port `3084`, check it is free; `sidecar-quoting` may use it in WSL, which shares localhost) and in direct mode on port `4316`. A real prompt streams; a terminal tab opens a shell and runs a command.
 
 ## Done when

@@ -4,5 +4,5 @@
 
 - The user runs the app daily as **Pi Rune** (rebrand merged: `README.md`, `dirs.rs`, `boot.rs`, `app_menu.rs`). Read the rebrand commit `2c4a46cb` to see the style of change already made.
 - **Merge cost is the main constraint.** Upstream (`anomalyco/opencode-rune`) is merged regularly. Prefer one seam that changes many things over many edits; prefer files we own (new files, `plugins/pi-*`, `bridge/`) over upstream files. Count and report the upstream lines you change.
-- Start long Rune runs with `setsid` so killing them cannot kill your shell. Never `pkill -f opencode-desktop` or `pkill -f pi-rune`: the user's own app is running. Kill only PIDs you started.
+- Start long Pi Rune runs with `setsid` so killing them cannot kill your shell. Never `pkill -f opencode-desktop` or `pkill -f pi-rune`: the user's own app is running. Kill only PIDs you started.
 - Port 3084 belongs to the user's running app. Use only your brief's port.

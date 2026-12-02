@@ -153,7 +153,7 @@ The gates in the two `mod.rs` files can also be offered upstream as plain option
 | Don't register a `Feature` (`kernel.rs`) | no | partly: commands and polls go, buttons that call the module stay | 1 line each | low, but the overlay and system ordering against the missing ids panics at start (`egg.poll`, `dialog.mcp`) |
 | **Default-on Cargo feature + stub in `pruned/`** | yes | yes | a few `cfg` lines per item | **lowest for Rust.** Stubs can break at compile time when upstream adds a call; the fix stays in our file. |
 | Plugin drop list: filter `sources::builtins()` by a list in a file we own | no Rust; embedded bytecode only | yes | ≈2 lines in `apps/desktop/src/plugin_host/runtime/sources.rs` | **lowest overall.** One seam covers every plugin; disk and embedded built-ins both go through `builtins()`. |
-| Bridge answers | no | only where Rune already hides a feature on 501 or empty | 0 | none; already done for everything it can hide (`contract/boot-requests.md`) |
+| Bridge answers | no | only where Pi Rune already hides a feature on 501 or empty | 0 | none; already done for everything it can hide (`contract/boot-requests.md`) |
 
 ## 5. Recommended plan, in order
 
