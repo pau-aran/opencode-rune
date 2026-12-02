@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import skillMarkdown from "../../skills/pi-rune/SKILL.md" with { type: "text" };
+import browserExtensionSource from "./browser/extension.ts" with { type: "text" };
 import type { PiPoolOptions } from "./pi/index";
 import { openCodeSessionId } from "./translate/session-history";
 
@@ -31,6 +32,17 @@ export function resolvePiRuneSkillDirectory(stateDirectory?: string, env: NodeJS
   return targetDir;
 }
 
+/** The browser tools' Pi extension (`browser/extension.ts`), written to the state directory in a compiled bridge. */
+export function resolveBrowserExtension(stateDirectory?: string): string | undefined {
+  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "browser", "extension.ts");
+  if (!stateDirectory) return undefined;
+  const targetDir = join(stateDirectory, "extensions");
+  const targetFile = join(targetDir, "pi-rune-browser.ts");
+  // SAFETY: Bun's text import returns source, but TypeScript checks the module's normal export.
+  writeFileIfChanged(targetDir, targetFile, browserExtensionSource as unknown as string, 0o644);
+  return targetFile;
+}
+
 /** Materialize a `pi-rune` CLI shim in `<stateDirectory>/bin` pointing at the running bridge entrypoint. */
 export function ensurePiRuneCliShim(stateDirectory?: string): string | undefined {
   if (!stateDirectory) return undefined;
@@ -57,9 +69,12 @@ export function ensurePiRuneCliShim(stateDirectory?: string): string | undefined
 export function createBridgeSpawnOptions(options: {
   stateDirectory?: string;
   endpoint: BridgeEndpointRef;
+  /** The browser tools' variables for a session (`browser/routes.ts`). */
+  browserEnv?: (sessionID: string) => Record<string, string>;
   custom?: PiPoolOptions["spawnOptions"];
 }): PiPoolOptions["spawnOptions"] {
   const skillDir = resolvePiRuneSkillDirectory(options.stateDirectory);
+  const browserExtension = options.browserEnv ? resolveBrowserExtension(options.stateDirectory) : undefined;
   const binDir = ensurePiRuneCliShim(options.stateDirectory);
 
   return (piId, cwd) => {
@@ -68,6 +83,7 @@ export function createBridgeSpawnOptions(options: {
     const inheritedPath = extra?.env?.[basePathKey] ?? process.env[basePathKey] ?? "";
     const env: NodeJS.ProcessEnv = {
       PI_RUNE_SESSION_ID: openCodeSessionId(piId),
+      ...(browserExtension ? options.browserEnv?.(openCodeSessionId(piId)) : {}),
       ...(options.endpoint.url ? { PI_RUNE_URL: options.endpoint.url } : {}),
       ...(options.endpoint.serviceFile ? { PI_RUNE_SERVICE_FILE: options.endpoint.serviceFile } : {}),
       ...extra?.env,
@@ -75,6 +91,7 @@ export function createBridgeSpawnOptions(options: {
     };
     const args: string[] = [
       ...(skillDir ? ["--skill", skillDir] : []),
+      ...(browserExtension ? ["--extension", browserExtension] : []),
       ...(extra?.args ?? []),
     ];
     return { env, args };

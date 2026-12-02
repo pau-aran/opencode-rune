@@ -70,7 +70,7 @@ describe("declined routes", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  test("answers opencode.goal/get with null output and declines all other RPCs with rpc.not_found", async () => {
+  test("answers opencode.goal/get with null output and declines other plugins' RPCs with rpc.not_found", async () => {
     const base = startTestServer();
     const errorSpy = spyOn(console, "error");
     cleanups.push(() => errorSpy.mockRestore());
@@ -84,9 +84,6 @@ describe("declined routes", () => {
     expect(await goal.json()).toEqual({ output: null });
 
     const notFoundCases = [
-      ["experimental.browser", "state", { input: {} }],
-      ["experimental.browser", "attach", { input: { sessionID: "ses_123", connectionID: "c1", version: 4 } }],
-      ["experimental.browser", "tunnel.ticket", { input: {} }],
       ["opencode.goal", "set", { input: {} }],
       ["custom.plugin", "ping", { input: {} }],
     ] as const;
