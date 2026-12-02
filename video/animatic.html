@@ -305,8 +305,8 @@ const VOW_LINES = [...document.querySelectorAll("#list .lines div")];
 // (record-app.sh): an agent adds dark mode to a settings page. Close on the
 // prompt, then wide on the work.
 const APP = [
-  { len: 3.4, name: "app_type", w: 1320, h: 440 },
-  { len: 4.6, name: "app_work", w: 1296, h: 810 },
+  { len: 2.8, name: "app_type", w: 1320, h: 440 },
+  { len: 3.6, name: "app_work", w: 1296, h: 810 },
 ];
 const appFrames = APP.map((b) => live("app", b.name));
 
@@ -374,6 +374,8 @@ function spoken(el, clip, T, stack = false, first = 0, last = clip.words.length 
   type(el, all, (before + p * text.length) / all.length, T, caret);
 }
 
+// The one-minute cut. The waiting card, the diff, the terminal, the photo cards
+// and the vows are set up above but not in this list.
 // Scenes play in order; each draws from its own zero (t) and knows film time
 // (T). Cuts snap to the music's pulse unless a scene is locked to a word.
 const LAST = "Create.\nAnd keep creating.";
@@ -386,13 +388,6 @@ const SCENES = [
   // thing"); on "I love my craft" the tape that reads SUBTRACT.
   { id: "live1", len: CLIPS.A.at + word(CLIPS.A, 1), lock: true, draw: (t, T) => { liveA(t); spoken($("#live1 .sub"), CLIPS.A, T, false, 0, 0); } },
   { id: "live2", len: 5.3, draw: (t, T) => { liveB(t); spoken($("#live2 .sub"), CLIPS.A, T, false, 1, 3); } },
-  { id: "wait", len: 4.7, draw: (t) => {
-      const cut = t >= 2.3;
-      $("#wait .lines").style.visibility = cut ? "hidden" : "visible";
-      $("#wait .big").style.visibility = cut ? "visible" : "hidden";
-      type($("#wait .lines"), WAITS, pace(WAITS, 0.1, t, 140), t);
-      type($("#wait .big"), SUBTRACT, pace(SUBTRACT, 2.5, t), t);
-    } },
   { id: "spec", len: 3.7, draw: (t) => {
       PILLARS.forEach((p, i) => { p.style.visibility = t >= 0.25 + i * 0.25 ? "visible" : "hidden"; });
       FEET.forEach((f, i) => { f.style.visibility = t >= 0.35 + i * 0.25 ? "visible" : "hidden"; });
@@ -437,29 +432,6 @@ const SCENES = [
         start += 0.15 + text.length / 44 + 0.22;
       });
     } },
-  { id: "f-diff", len: 3.8, draw: (t, T) => {
-      let start = 0.3;
-      NEW_ELS.forEach((el, i) => {
-        const typed = i === 0 || i > 3;
-        if (!typed) { el.textContent = NEW[i]; return; }
-        const p = pace(NEW[i], start, t, 34);
-        type(el, NEW[i], p, t, p > 0 && p < 1);
-        el.classList.toggle("off", p <= 0);
-        start += NEW[i].length / 34 + 0.12;
-      });
-    } },
-  { id: "f-term", len: 3.6, draw: (t) => {
-      type($("#f-term .c"), TERM_NOTE, pace(TERM_NOTE, 0.2, t, 26), t, t < 1.6);
-      type($("#f-term .cmd"), TERM_CMD, pace(TERM_CMD, 1.7, t, 14), t, t >= 1.6);
-    } },
-  { id: "cards", len: 2.7, draw: (t) => {
-      const i = Math.min(CARDS.length - 1, Math.floor(t / 0.85));
-      CARDS.forEach((c, j) => { $(c).style.display = i === j ? "block" : "none"; });
-    } },
-  { id: "list", len: 4.4, draw: (t) => {
-      VOW_LINES.forEach((d, i) => d.classList.toggle("on", i === VOWS.length || t >= 0.15 + i * 0.12));
-      type(VOW_LINES[VOWS.length], "I will create.", pace("I will create.", 2.1, t), t, t >= 1.9);
-    } },
   // "…if we get up early" under the vault; the cut to white lands on "with no blame".
   { id: "vault", len: 5.6, clip: ["E", null], draw: (t, T) => {
       $("#vault img").style.transform = `scale(${1.03 + t * 0.012}) rotate(${t * 0.45}deg)`;
@@ -467,12 +439,12 @@ const SCENES = [
     } },
   { id: "say", len: word(CLIPS.E, 5) - word(CLIPS.E, 3), lock: true, draw: (t, T) => spoken($("#say .big"), CLIPS.E, T, true, 3, 4, true) },
   // "We are unstoppable" lands on the Eixample grid, wide, from straight above.
-  { id: "bcn", len: 7.6, draw: (t, T) => { liveD(t); spoken($("#bcn .sub"), CLIPS.E, T, false, 5, 6); } },
+  { id: "bcn", len: 5.0, draw: (t, T) => { liveD(t); spoken($("#bcn .sub"), CLIPS.E, T, false, 5, 6); } },
   // The last line is ours, typed on white after he has finished; then the mark.
-  { id: "end", len: 8.0, draw: (t) => {
+  { id: "end", len: 6.4, draw: (t) => {
       const first = LAST.indexOf("\n"), restLen = LAST.length - first;
-      const n = first * clamp(pace("Create.", 0.9, t, 9)) + restLen * clamp(pace(LAST.slice(first), 2.2, t, 12));
-      const shown = t > 4.2;
+      const n = first * clamp(pace("Create.", 0.5, t, 9)) + restLen * clamp(pace(LAST.slice(first), 1.6, t, 13));
+      const shown = t > 3.3;
       type($("#end .big"), LAST, n / LAST.length, t, !shown);
       $("#end img").style.visibility = shown ? "visible" : "hidden";
     } },

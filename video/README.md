@@ -1,6 +1,6 @@
 # Pi Rune film: animatic
 
-A personal film of about 80 seconds about what the app is for: it does the waiting, so the time goes back to you and your craft. This folder holds the timed animatic.
+A personal film of just under a minute about what the app is for: it does the waiting, so the time goes back to you and your craft. This folder holds the timed animatic.
 
 ## Direction
 
@@ -13,19 +13,16 @@ A personal film of about 80 seconds about what the app is for: it does the waiti
 
 ## Flow
 
-Three passages of the speech, so the music has room; the rest is music and typing.
+The one-minute cut (58 seconds). Three passages of the speech; the rest is music and typing.
 
 | Scene | Window | Words |
 |---|---|---|
 | Opening | Live: the chef's close-up from The Bear | he says: "I only claim one thing." |
 | | Live: the tape that reads SUBTRACT, from The Bear (the cut lands on "Estimo") | he says: "I love my craft. I have a passion for it. Believe me, I adore it." |
-| Waiting | White card fills with everything we wait on, then cuts clean | ours: "Subtract the waiting." |
 | Pillars | The four Casa Batlló chimneys: the mark, Rust, your pi, your sessions | ours: "What is left is time to create." |
 | Grid | The Eixample from above: one block, one session; the pull-back shows 39, each taking a tile colour and a sunburst as it finishes. One block stays open: "Time to create." | he says: "Everyone. Doctors, bakers, schoolteachers, bricklayers, like my father. Everyone has a moment in their craft." |
 | The app | Recorded, dark: close on the prompt, then the whole window at work | none |
-| Features | Drawn, dark: sessions with subsessions, the agents' inbox, a diff being typed, `pi --session` in the terminal | none |
-| Cards | Casa Batlló facade, the chimneys, the mark | none |
-| Vows | "I will not…" | ours: "I will create." |
+| Features | Drawn, dark: sessions with subsessions, then the agents' inbox | none |
 | Vault | Looking up into the Sagrada Família vault | he says: "And never forget: if we get up early, really early, early, early," |
 | White | (the cut lands on "i no hi ha retrets") | he says: "with no blame, no excuses, and we get to work," |
 | Barcelona | Live: the Eixample grid from straight above, wide (the cut lands on "som un país imparable") | he says: "we are unstoppable. Believe me, we are unstoppable." |
@@ -33,7 +30,9 @@ Three passages of the speech, so the music has room; the rest is music and typin
 
 Scene times are computed in `animatic.html` (`window.SCENES`), since cuts snap to the music.
 
-The inbox, sessions, review and terminal scenes are drawn for the film in the app's dark colours; they are not recordings. The inbox in particular shows something the app does not have as a screen today.
+Cut for length, still set up in `animatic.html` and easy to put back into `SCENES`: the waiting card ("Subtract the waiting."), the typed diff, the terminal, the photo cards and the vows.
+
+The sessions and inbox scenes are drawn for the film in the app's dark colours; they are not recordings. The inbox in particular shows something the app does not have as a screen today.
 
 ## Build
 

@@ -19,8 +19,8 @@ done
 
 # name | take | from | to (seconds of the demo) | length in the film | filter
 shots=(
-  "app_type|dark|1.0|8.4|3.4|crop=1140:380:590:836,scale=1320:440"
-  "app_work|dark|9.0|34.0|4.6|scale=1296:810"
+  "app_type|dark|1.0|8.4|2.8|crop=1140:380:590:836,scale=1320:440"
+  "app_work|dark|9.0|34.0|3.6|scale=1296:810"
 )
 for shot in "${shots[@]}"; do
   IFS='|' read -r name take from to len filter <<<"$shot"
