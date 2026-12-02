@@ -6,6 +6,7 @@ import { EventBus } from "./events";
 import type { components } from "./opencode-api";
 import { applyModelSwitch, type ModelSwitch } from "./routes/catalog";
 import { PiProcessPool, type PiPoolOptions, type PiRpc, type PiRpcEvent, type PiSessionSummary } from "./pi/index";
+import { initialRunInbox, stepRunInbox, type RunInbox, type RunInboxEffect, type RunInboxEvent } from "./run-inbox";
 import { SessionMetadataStore } from "./session-meta";
 import {
   DEFAULT_SETTLED_STATUSES, initialSessionLifecycle, projectSessionStatus, stepSessionLifecycle,
@@ -29,7 +30,9 @@ type RunPhase = { type: "starting"; wait: AbortController } | { type: "stopping-
   | { type: "running"; rpc: PiRpc; path?: string } | { type: "stopping"; rpc: PiRpc; path?: string }
   | { type: "finishing"; path?: string };
 type Run = {
-  item: InboxUser; session: RuntimeSession; phase: RunPhase; stream: SessionStreamState;
+  item: InboxUser; session: RuntimeSession; phase: RunPhase; stream: SessionStreamState; inbox: RunInbox;
+  // Pi runs RPC commands concurrently: settlement waits for these so `clear_queue` can't overtake a steer.
+  steerRequests: Promise<unknown>;
   messageIDs: Map<string, string>; user: Extract<Message, { type: "user" }>;
 };
 
@@ -201,17 +204,77 @@ export function createBridgeRuntime(
     return { ...info, time: { ...info.time, ...execution } };
   }
 
+  /** Starts a run with `item`, or steers the session's run with it (Pi's `steer`); a resent ID is accepted once. */
   function submitPrompt(session: RuntimeSession, item: InboxUser) {
     const existing = runs.get(item.sessionID);
-    if (existing) return existing.item.id === item.id ? { type: "accepted", item: existing.item } as const : { type: "busy" } as const;
+    if (existing) {
+      const known = existing.inbox.find(input => input.item.id === item.id)?.item
+        ?? (existing.item.id === item.id ? existing.item : undefined)
+        ?? ([...existing.messageIDs.values()].includes(item.id) ? item : undefined);
+      if (known) return { type: "accepted", item: known } as const;
+      stepInbox(existing, { type: "steered", item, piRunning: existing.phase.type === "running" });
+      return { type: "accepted", item } as const;
+    }
     const run: Run = {
-      item, session, phase: { type: "starting", wait: new AbortController() }, stream: { type: "idle" }, messageIDs: new Map(),
+      item, session, phase: { type: "starting", wait: new AbortController() }, stream: { type: "idle" }, inbox: initialRunInbox(item), steerRequests: Promise.resolve(), messageIDs: new Map(),
       user: { type: "user", id: item.id, time: item.time, text: item.payload.text, files: item.payload.files },
     };
     runs.set(item.sessionID, run);
     stepLifecycle(item.sessionID, { type: "run-started", now: Date.now() });
     setTimeout(() => void startPrompt(run), 0);
     return { type: "accepted", item } as const;
+  }
+
+  function stepInbox(run: Run, event: RunInboxEvent, rpc = run.phase.type === "running" ? run.phase.rpc : undefined) {
+    const result = stepRunInbox(run.inbox, event);
+    run.inbox = result.inbox;
+    return result.effects.flatMap(effect => runInboxEffect(run, effect, rpc));
+  }
+
+  /** Runs one inbox effect; hands back the items to resubmit once the run is gone. */
+  function runInboxEffect(run: Run, effect: RunInboxEffect, rpc: PiRpc | undefined): InboxUser[] {
+    const { sessionID } = run.item;
+    const { location } = run.session.info;
+    switch (effect.type) {
+      case "enqueued": {
+        const { id: inboxID, type, payload, delivery } = effect.item;
+        events.publish("session.inbox.enqueued", { sessionID, inboxID, item: { type, payload, delivery } }, sessionID, location);
+        return [];
+      }
+      case "send-steer": {
+        const { id: inboxID, payload } = effect.item;
+        if (!rpc) return [];
+        const dropped = () => void stepInbox(run, { type: "steer-dropped", inboxID });
+        const request = rpc.request({ type: "steer", message: payload.text, images: piImages(payload.files) }).then(
+          ({ data }) => data.disposition === "handled" && dropped(),
+          (error: unknown) => {
+            console.error(`Pi steer failed for ${sessionID}:`, error instanceof Error ? error.name : "unknown error");
+            dropped();
+          },
+        );
+        run.steerRequests = Promise.all([run.steerRequests, request]);
+        return [];
+      }
+      case "delivered": {
+        run.messageIDs.set(effect.key, effect.item.id);
+        events.publish("session.inbox.delivered", { sessionID, inboxID: effect.item.id }, sessionID, location);
+        const title = effect.item.payload.text.trim().replace(/\s+/g, " ").slice(0, 80);
+        if (effect.prompt && run.session.type === "draft" && !run.session.info.title && title) {
+          run.session.info.title = title;
+          events.publish("session.renamed", { sessionID, title }, sessionID, location);
+        }
+        return [];
+      }
+      case "cancelled":
+        events.publish("session.inbox.cancelled", { sessionID, inboxID: effect.item.id }, sessionID, location);
+        return [];
+      case "clear-pi-queue":
+        // Written before any resubmitted prompt, so Pi drops these steers before it could deliver them twice.
+        void rpc?.request({ type: "clear_queue" }).catch(() => undefined);
+        return [];
+      case "resubmit":
+        return [...effect.items];
+    }
   }
 
   async function startPrompt(run: Run) {
@@ -234,8 +297,10 @@ export function createBridgeRuntime(
       void rpc.exited.then(() => {
         if (runs.get(sessionID) === run) void finishPrompt(run, processFailure);
       });
-      const images = payload.files?.map(file => ({ type: "image" as const, data: file.data, mimeType: file.mime }));
-      const { data } = await rpc.request({ type: "prompt", message: payload.text, images });
+      const prompted = rpc.request({ type: "prompt", message: payload.text, images: piImages(payload.files) });
+      // Steers sent while Pi started follow the prompt; Pi delivers them before its first model call.
+      stepInbox(run, { type: "pi-running" });
+      const { data } = await prompted;
       if (payload.text.startsWith("/")) catalog.invalidate(directory);
       if (data.disposition !== "handled" || runs.get(sessionID) !== run) return;
       // A command can report "handled" and start its own agent run via the extension API.
@@ -272,13 +337,7 @@ export function createBridgeRuntime(
     if (event.type === "message_start" && event.message.role === "user") {
       const key = streamedMessageKey(event.message);
       if (run.messageIDs.has(key)) return;
-      run.messageIDs.set(key, run.item.id);
-      events.publish("session.inbox.delivered", { sessionID, inboxID: run.item.id }, sessionID, run.session.info.location);
-      const title = run.item.payload.text.trim().replace(/\s+/g, " ").slice(0, 80);
-      if (run.session.type === "draft" && !run.session.info.title && title) {
-        run.session.info.title = title;
-        events.publish("session.renamed", { sessionID, title }, sessionID, run.session.info.location);
-      }
+      stepInbox(run, { type: "user-message-started", key });
     }
     if (event.type === "message_start" && event.message.role === "assistant") {
       const nextAssistantID = newBridgeMessageId(now);
@@ -318,8 +377,10 @@ export function createBridgeRuntime(
   async function finishPrompt(run: Run, input: SessionStreamInput) {
     if (run.phase.type === "finishing") return;
     const path = "path" in run.phase ? run.phase.path : undefined;
+    const rpc = "rpc" in run.phase ? run.phase.rpc : undefined;
     run.phase = { type: "finishing", path };
     extensionUI.cancelSessionForms(run.item.sessionID);
+    await run.steerRequests;
     if (path) {
       try {
         if (await saveMessageAliases(path, run.messageIDs)) drafts.delete(run.item.sessionID);
@@ -328,8 +389,10 @@ export function createBridgeRuntime(
       }
     }
     const outcome = transition(run, input) ?? (input.type === "aborted" ? "interrupted" : input.type === "unavailable" ? "failed" : "succeeded");
+    const carried = stepInbox(run, { type: "settled", outcome }, rpc);
     runs.delete(run.item.sessionID);
     stepLifecycle(run.item.sessionID, { type: "run-finished", outcome, now: Date.now() });
+    for (const item of carried) submitPrompt(run.session, item);
   }
 
   async function interruptSession(sessionID: string): Promise<boolean> {
@@ -458,6 +521,7 @@ export function createBridgeRuntime(
     createSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
     markSessionViewed, sessionStatus, waitForSessionStatus, openSessionTab, close,
     sessionIsActive: (id: string) => runs.has(id),
+    pendingInbox: (id: string): InboxUser[] => runs.get(id)?.inbox.map(input => input.item) ?? [],
     activeSessions: () => Object.fromEntries([...runs.keys()].map(id => [id, { type: "running" }] satisfies [string, Schemas["SessionActive"]])),
   };
 }
@@ -466,6 +530,10 @@ export function createBridgeRuntime(
 export type BridgeRuntime = ReturnType<typeof createBridgeRuntime>;
 
 const processFailure = { type: "unavailable", error: { type: "pi.unavailable", message: "Pi could not complete the run" } } as const;
+
+function piImages(files: InboxUser["payload"]["files"]) {
+  return files?.map(file => ({ type: "image" as const, data: file.data, mimeType: file.mime }));
+}
 
 function isStopping(run: Run) {
   return run.phase.type === "stopping" || run.phase.type === "stopping-start";

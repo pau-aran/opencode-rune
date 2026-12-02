@@ -25,11 +25,21 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Pi Rune 
 
 `POST /prompt` acknowledges the inbox item before starting Pi. Inline image `files` (`data:image/…;base64,` URIs) go to Pi's `prompt` as `images`; any other file, agent or skill attachment is refused with `501`. Text may be empty when an image is attached. The bridge emits `session.inbox.enqueued`, `session.execution.started`, `session.instructions.updated` (empty delta; Pi manages its own instructions), then `session.inbox.delivered` when Pi starts the user message. As in the official reducer, text and reasoning ordinals count separately, even when both use the same ordinal in one assistant. The bridge does not fabricate OpenCode snapshots or tool jobs.
 
+### Steering
+
+A `POST /prompt` to a session that is already running steers it, as official's default `delivery: "steer"` does (`packages/core/src/session/prompt.ts`). Queued delivery (`delivery: "queue"`, `resume: false`) is still refused with `501`. Each run keeps its undelivered inputs in order in an explicit inbox (`src/run-inbox.ts`): the run's prompt, then steers that are `waiting` (Pi is starting, stopping or settling) or `sent` (Pi took them).
+
+- The bridge emits `session.inbox.enqueued` for the steer at once. `GET /api/session/{id}/inbox` lists the run's undelivered inputs.
+- Once Pi runs, each steer goes to Pi's `steer` command with its text and images. Pi delivers it after the current turn's tool calls, before its next model call.
+- Pi delivers inputs in the order it got them, so each Pi user `message_start` delivers the oldest input. The bridge emits `session.inbox.delivered` and binds the inbox ID to that message, so the steer keeps its ID after reload (`.rune-ids.json`). A user message with no input given to Pi (from an extension) binds no ID.
+- If Pi's input handler consumes the steer, or Pi refuses it (an extension command such as `/name`), the bridge emits `session.inbox.cancelled`.
+- At settlement, Pi keeps any steers it did not deliver in its queue for its next run. The bridge clears that queue. After a successful run, it starts a new run with the leftover steers: Pi can settle just before a steer reaches it. After a stop or failure, steers Pi already held are cancelled; official's interrupt also takes the pending wakes (`packages/core/src/session/run-coordinator.ts`). Steers sent after the stop began start a new run.
+
 | Pi JSON/RPC event | OpenCode projection |
 |---|---|
 | `agent_start`, `turn_start` | No direct event; the bridge has already admitted the execution and waits for an assistant header to start a step. |
 | `message_start` (assistant) | `session.step.started`. |
-| `message_start` (prompt user) | Marks the inbox item delivered and binds the prompt ID. Other roles have no live event. |
+| `message_start` (user) | Marks the oldest undelivered prompt or steer delivered and binds its ID. Other roles have no live event. |
 | `message_update`: `text_start`, `text_delta`, `text_end` | `session.text.started`, `session.text.delta`, `session.text.ended`. First content also emits `session.step.first-token`. |
 | `message_update`: `thinking_start`, `thinking_delta`, `thinking_end` | `session.reasoning.started`, `session.reasoning.delta`, `session.reasoning.ended`; first content has the same first-token behavior. |
 | `message_update`: `toolcall_start`, `toolcall_delta`, `toolcall_end` | `session.tool.input.started` (real name), `session.tool.input.delta`, `session.tool.input.ended` then `session.tool.called` (parsed input, `executed: true`). |
@@ -46,7 +56,7 @@ Pi 1.7 JSONL and RPC are the source of truth for history and execution. Pi Rune 
 | `summarization_retry_scheduled`, `summarization_retry_attempt_start`, `summarization_retry_finished` | Dropped; the bridge reports compaction's final outcome instead. |
 | `session_info_changed` | In a run, `session.renamed` when Pi has a name; a rename requested through the HTTP route also emits it. |
 | `thinking_level_changed` | Invalidates the directory's catalogue during a run. The HTTP model route emits `session.model.selected` and invalidates the same catalogue. |
-| `queue_update`, `entry_appended` | No live projection. Only one admitted prompt runs per session at a time; attached/queued prompts and extension context cards are not supported. |
+| `queue_update`, `entry_appended` | No live projection. Steers are tracked from the bridge's own inbox (see Steering); queued prompts and extension context cards are not supported. |
 | `bash_execution_update`, `extension_error` | Not projected. The bridge does not drive the direct RPC `bash` command. |
 | `extension_ui_request` (`select`, `confirm`, `input`, `editor`) | `form.created`: a single string choice, yes/no, or free-text field. The form stays in `GET /api/session/{id}/form` until answered or cancelled. Pi Rune's question dock ignores input placeholders and editor prefill, though the bridge includes both in the form. |
 | `extension_ui_request` (`notify`) | `tui.toast.show`, using Pi's `info`, `warning` or `error` severity. The [`pi-toast` plugin](../../plugins/pi-toast/) displays it in Pi Rune. |

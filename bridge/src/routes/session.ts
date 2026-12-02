@@ -98,7 +98,7 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       return Response.json({ _tag: "MessageNotFoundError", sessionID: session.info.id, messageID: messageID ?? "", message: "Pi message not found" } satisfies Schemas["MessageNotFoundErrorEncoded"], { status: 404 });
     }),
     // These are view reads even when Pi has no corresponding feature; see contract/endpoints.md.
-    sessionRoute("GET", "/inbox", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/inbox", "get">)),
+    sessionRoute("GET", "/inbox", session => Response.json({ data: runtime.pendingInbox(session.info.id) } satisfies Json200<"/api/session/{sessionID}/inbox", "get">)),
     sessionRoute("GET", "/form", session => Response.json({ data: runtime.extensionUI.pendingForms(session.info.id) } satisfies Json200<"/api/session/{sessionID}/form", "get">)),
     sessionRoute("GET", "/permission", () => Response.json({ data: [] } satisfies Json200<"/api/session/{sessionID}/permission", "get">)),
     sessionRoute("PATCH", "", async (session, request) => {
@@ -134,8 +134,8 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
       const id = typeof raw.id === "string" ? raw.id : newBridgeMessageId(time.created);
       const metadata = isObject(raw.metadata) ? raw.metadata : undefined;
       const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text, files: files.length ? files : undefined, metadata }, delivery: "steer" };
+      // A prompt to a working session steers it (packages/core/src/session/prompt.ts: sending defaults to steer).
       const result = runtime.submitPrompt(session, item);
-      if (result.type === "busy") return sessionBusy();
       return Response.json({ data: result.item } satisfies Json200<"/api/session/{sessionID}/prompt", "post">);
     }),
     sessionRoute("POST", "/interrupt", async session => Response.json({ interrupted: await runtime.interruptSession(session.info.id) } satisfies Json200<"/api/session/{sessionID}/interrupt", "post">)),
