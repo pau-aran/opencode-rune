@@ -3,12 +3,12 @@
 Bridge (TypeScript), plus Rust only if unavoidable. Read `tasks/_wave7-common.md` first.
 
 ## Goal
-A user who already uses Pi opens Pi Rune for the first time and finds their setup: no onboarding that asks for what Pi already knows, their default model and thinking level selected, their scoped models (`enabledModels` in Pi `settings.json`) as the visible models, their projects (folders that have Pi sessions, `~/.pi/agent/sessions/--<path>--/`) in the sidebar/Home with their Pi sessions, and Pi's theme preference (dark/light) if Pi has one. Later edits in Pi keep flowing in; Rune never writes Pi's files.
+A user who already uses Pi opens Pi Rune for the first time and finds their setup: no onboarding that asks for what Pi already knows, their default model and thinking level selected, their scoped models (`enabledModels` in Pi `settings.json`) as the visible models, their projects (folders that have Pi sessions, `~/.pi/agent/sessions/--<path>--/`) in the sidebar/Home with their Pi sessions, and Pi's theme preference (dark/light) if Pi has one. Later edits in Pi keep flowing in; Pi Rune never writes Pi's files.
 
 ## Build
 1. **Audit** a fresh profile against the user's real Pi (read-only): `RUNE_DIRS_ROOT=/tmp/pi-rune-pi-config` + bridge with the user's real `~/.pi/agent` **read-only** (do not prompt, log in or change settings with it; for anything that writes, copy it to `/tmp/pi-rune-pi-config/pi-agent` first). List every first-run screen, empty list, or default that ignores Pi. Write it in `bridge/docs/pi-config.md`.
 2. **Projects**: the bridge's project list includes folders from Pi's session history (existing ones only), most recent first, so Home and the sidebar show them with their sessions.
-3. **Models**: decide with evidence how `enabledModels` maps onto Rune's model visibility (Rune stores visibility per model in its prefs; the bridge can mark models, or the defaults can come from the server). The unit `providers` chose not to apply it; revisit for first start only, without fighting later Rune toggles.
+3. **Models**: decide with evidence how `enabledModels` maps onto Pi Rune's model visibility (Pi Rune stores visibility per model in its prefs; the bridge can mark models, or the defaults can come from the server). The unit `providers` chose not to apply it; revisit for first start only, without fighting later Pi Rune toggles.
 4. **Anything else** the audit finds that is cheap (theme, default project, first-run dialogs that Pi makes moot). Fork-owned files first; any Rust change minimal with "Pi Rune:" comments.
 
 ## You own

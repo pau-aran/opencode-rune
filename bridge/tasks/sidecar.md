@@ -3,7 +3,7 @@
 Repo root, Rust. Follow the root `AGENTS.md` (no tests, explicit state machines, guardrails). Bridge files are not yours.
 
 ## Goal
-A packaged (release) Rune build can launch the pi-rune bridge as its sidecar without `OPENCODE_DESKTOP_CLI_DEV`, which today works only when `debug_assertions` is on (`packaged()` in `apps/desktop/src/workspace/servers/sidecar/cli.rs`).
+A packaged (release) Pi Rune build can launch the pi-rune bridge as its sidecar without `OPENCODE_DESKTOP_CLI_DEV`, which today works only when `debug_assertions` is on (`packaged()` in `apps/desktop/src/workspace/servers/sidecar/cli.rs`).
 
 ## Constraint: smallest diff against upstream
 Upstream changes daily and is merged regularly. The change must be generic enough to offer upstream as a PR: an environment variable (for example `OPENCODE_DESKTOP_SIDECAR_COMMAND`, a command line split into arguments) honored before the bundled CLI lookup in both `resolve_fast` and `resolve_uncached`, in debug and packaged builds. Read the official app (`~/dev/refs/anomalyco_opencode`, `packages/desktop/src/main/service/`) first; if it has an equivalent, match its name and behaviour and cite it. Keep the version handling of the dev override (`OPENCODE_VERSION`).

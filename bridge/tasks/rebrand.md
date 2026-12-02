@@ -5,7 +5,7 @@ Repo root, Rust and docs. Follow the root `AGENTS.md` and `tasks/_wave4-common.m
 ## Decided by the user
 - Product name **Pi Rune**. App ID **`dev.pauaran.pi-rune`** (and a short form where a platform needs one, e.g. the data-dir name; pick one, use it everywhere, report it).
 - Window title shows Pi Rune.
-- `README.md` describes pi-rune (Rune desktop + bridge + unmodified `pi`), how to build and run it, and credits upstream (`anomalyco/opencode-rune`, Rune, OpenCode, Pi) with their licenses. Drop upstream's download links and badges that point at anoma.ly builds.
+- `README.md` describes Pi Rune (desktop app + bridge + unmodified `pi`), how to build and run it, and credits upstream (`anomalyco/opencode-rune`, Rune, OpenCode, Pi) with their licenses. Drop upstream's download links and badges that point at anoma.ly builds.
 
 ## Constraint: smallest diff against upstream
 Every changed line outside `bridge/` is a future merge conflict. Change the few definitions the name and ID come from (start at `APP_ID` in `apps/desktop/src/workspace/system/dirs.rs`, the window title, the app menu, desktop/bundle metadata in `apps/desktop/scripts` and packaging) rather than every string. Leave "OpenCode" wherever it names the protocol or server (`opencode-kit`, "No OpenCode server found", provider names), crate names, i18n locale files, and release/updater code (keep it but make sure a Pi Rune build never auto-updates to upstream's builds; report how). Changing the ID moves the data dir away from upstream's: that is wanted; say what moves.

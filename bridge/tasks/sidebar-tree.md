@@ -10,7 +10,7 @@ Read `apps/desktop/src/shell/view/sidebar/` (`grouping.rs` already orders subage
 
 ## Build
 1. Children under parents in side tabs and the recent list, foldable, fold state remembered per parent (explicit state, see repo `AGENTS.md` "Explicit state machines").
-2. Row state and place: reuse the state Rune already tracks (busy/permission/form/unseen); show the worktree/branch label using `super::location::worktree_name`.
+2. Row state and place: reuse the state Pi Rune already tracks (busy/permission/form/unseen); show the worktree/branch label using `super::location::worktree_name`.
 3. A fixture or story with a parent + children in mixed states so it can be looked at without the bridge (`--fixture`, `apps/desktop/assets/fixture.json`, or a story under `stories/`; stories are app features, not tests).
 
 Unit `subsessions` makes the bridge create real child sessions with `parentID`; you do not depend on it to finish: use the fixture, then if their branch is pushed, try it live.

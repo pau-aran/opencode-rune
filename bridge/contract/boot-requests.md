@@ -1,16 +1,16 @@
-# Rune desktop boot requests
+# Pi Rune desktop boot requests
 
 ## Deliberate declined and empty routes (`src/routes/declined.ts`)
 
-Every non-session endpoint Rune sends during boot, project open, model picker open,
-and session open has an explicit handler chosen from Rune's client and UI code so
+Every non-session endpoint Pi Rune sends during boot, project open, model picker open,
+and session open has an explicit handler chosen from Pi Rune's client and UI code so
 unsupported OpenCode features stay hidden without error toasts or retry loops.
 Location-scoped `200` responses echo `location[directory]` (normalized via
 `requestDirectory`, falling back to `process.cwd()`). Untagged `501` responses omit
-`_tag` so Rune's `is_*_endpoint_unsupported` checks recognize them as absent features
+`_tag` so Pi Rune's `is_*_endpoint_unsupported` checks recognize them as absent features
 rather than server errors.
 
-| Endpoint | Bridge answer | Rune code justifying the choice |
+| Endpoint | Bridge answer | Pi Rune code justifying the choice |
 | --- | --- | --- |
 | `GET /api/experimental/flag` | `200` `{ location: { directory }, data: { full_codemode: false } }` | `crates/opencode-kit/src/client/plugins.rs:125-157` (`Server::flags`) parses `location.directory` and the boolean flag map; `apps/desktop/src/session/meta/flags.rs:217-246, 454-456` caches `FlagEntry::Loaded` per directory with no retries and reads `full_codemode`. Explicitly reports Code Mode off because Pi uses ordinary tools. |
 | `GET /api/experimental/client-mcp` | `501` `{ message: "Client MCP is not supported" }` | `crates/opencode-kit/src/client/mcp/native.rs:58-62, 105-110` (`dial`, `run_worker`) treats HTTP `404`/`405`/`501` on the WebSocket upgrade as `ConnectOutcome::Unsupported`, transitioning to `ClientMcpStatus::Unsupported` and sleeping quietly for `UNSUPPORTED_RETRY` (60 s, `crates/opencode-kit/src/client/mcp/mod.rs:33, 118-119, 255`) instead of fast 500 ms–10 s reconnects, with no error toast. |
@@ -39,7 +39,7 @@ Verified on Linux against `bun run src/index.ts serve --port 4311` with
 
 ## Historical Wave 1 baseline (`core` capture)
 
-Originally captured on Linux with Rune `0ce0b84f`, `--live`, the isolated sidecar on port
+Originally captured on Linux with Pi Rune `0ce0b84f`, `--live`, the isolated sidecar on port
 `3084`, and a fresh `RUNE_DIRS_ROOT=/tmp/pi-rune-core` before `workspace`, `catalog`,
 and `declined` routes existed. Query parameters below are decoded for readability;
 `<draft>` is `/tmp/pi-rune-core/Documents/Default Project`.

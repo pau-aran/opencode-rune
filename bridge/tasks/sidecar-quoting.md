@@ -13,6 +13,6 @@ Repo root, Rust. Follow the root `AGENTS.md` (no tests, explicit state machines,
 Build per `tasks/_wave4-common.md` into `/tmp/pi-rune-sidecar-quoting/`. Prove it on Linux with the bridge launched through a quoted path that contains a space (for example a symlink to `bun` in `/tmp/pi-rune-sidecar-quoting/my tools/`), in isolated mode (`OPENCODE_DESKTOP_ISOLATED_SERVER=1`, port `3084`; check `ss -ltn | grep 3084` first and wait until it is free; the `windows` unit may use it). `RUNE_DIRS_ROOT=/tmp/pi-rune-sidecar-quoting`.
 
 ## Done when
-- A snapshot or screenshot you looked at shows Rune connected to a bridge launched through the quoted path.
+- A snapshot or screenshot you looked at shows Pi Rune connected to a bridge launched through the quoted path.
 - `scripts/guardrails.sh` passes and `cargo clippy -p opencode-desktop` reports nothing new in `cli.rs` (the workspace-wide `scripts/clippy.sh` has pre-existing failures owned by `upstream-clippy`).
 - One commit with a message fit for an upstream PR, pushed. Report the exact quoting rules.
