@@ -15,10 +15,9 @@ if [ ! -f "$REF" ]; then
 fi
 
 # name | start | end | crop (w:h:x:y in the 3840x2160 source) | output size
-# tree and man are cropped above the baked-in subtitle so ours can replace it.
+# man is cropped above the baked-in subtitle so ours can replace it; the tree shot is now a photo.
 shots=(
   "bear|0|5.8667|2664:1439:588:360|1332:720"
-  "tree|25.9333|30.5|2786:1231:527:379|1394:616"
   "man|30.5|37.1|2786:1231:527:379|1394:616"
 )
 

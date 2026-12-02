@@ -29,23 +29,26 @@
 
   /* pillars card: three columns carry the terrace */
   #spec svg { position: absolute; left: 0; top: 0; }
-  #spec .slab { position: absolute; left: 0; right: 0; top: 196px; text-align: center; font-size: 26px; white-space: pre; }
-  #spec .foot { position: absolute; top: 566px; width: 200px; text-align: center; }
+  #spec .slab { position: absolute; left: 0; right: 0; top: 112px; text-align: center; font-size: 26px; white-space: pre; }
+  #spec .foot { position: absolute; top: 574px; width: 200px; text-align: center; }
   #spec .label { font-size: 13px; color: var(--grey); margin-bottom: 8px; }
   #spec .value { font-size: 22px; line-height: 30px; height: 30px; }
-  #spec .value img { width: 30px; height: 30px; }
+  #spec .value img { width: 30px; height: 30px; margin: 0 auto; }
 
   /* grid card: the Eixample from above, every block a session */
   #world { position: absolute; left: 0; top: 0; width: 1402px; height: 900px; transform-origin: 0 0; }
   .block { position: absolute; visibility: hidden; }
   .block.on { visibility: visible; }
   .block svg { position: absolute; left: 0; top: 0; overflow: visible; }
-  .block path { fill: var(--card); stroke: #d4d4d4; stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .block.done path { fill: var(--tile); stroke: none; }
+  .block path { fill: var(--card); stroke: var(--card); stroke-width: 9; stroke-linejoin: round; paint-order: stroke; }
+  .block .sun { visibility: hidden; fill: none; stroke: #d9a37c; stroke-width: 2.2; stroke-linecap: round; }
+  .block .eye { visibility: hidden; fill: #5b4a40; stroke: none; }
+  .block.done .sun, .block.done .eye { visibility: visible; }
+  .block.done path.body { fill: var(--tile); stroke: var(--tile); }
   .block .in { position: absolute; left: 34px; right: 34px; top: 36px; }
   .block .n { font: 7px/9px var(--mono); color: var(--grey); }
   .block .task { margin-top: 3px; font-size: 10px; line-height: 13px; color: var(--muted); }
-  .block .dot { margin-top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #b8704f; }
+  .block .dot { margin-top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #c0683e; }
   .block.done .in { display: none; }
   .block.yours .in { left: 12px; right: 0; top: 36px; }
   .block.yours .task { color: var(--ink); font-size: 21px; line-height: 25px; font-weight: 600; letter-spacing: -0.3px; }
@@ -55,7 +58,7 @@
   /* portrait cards */
   #cards .win { left: 675px; top: 137px; width: 570px; height: 806px; display: none; }
   #c-plan { background: var(--card); }
-  #c-batllo { background: #d9c9ab; color: #1a1a1a; }
+  #c-batllo img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
   #cards svg { position: absolute; left: 0; top: 0; }
   #cards .name { position: absolute; left: 44px; top: 40px; font-size: 40px; font-weight: 700; letter-spacing: -1px; }
   #cards .cap { position: absolute; left: 44px; bottom: 44px; font: 14px/20px var(--mono); }
@@ -82,14 +85,15 @@
   <!-- 1. live: The Bear close-up + SUBTRACT (subtitle baked into the footage) -->
   <div class="scene" id="bear"><div class="win" style="left:294px;top:180px;width:1332px;height:720px"><img></div></div>
 
-  <!-- 2. pillars card: what holds the terrace up -->
+  <!-- 2. pillars card: the four chimneys, what the app stands on -->
   <div class="scene" id="spec">
     <div class="win" style="left:294px;top:180px;width:1332px;height:720px">
       <svg id="pillars" width="1332" height="720" viewBox="0 0 1332 720"></svg>
       <div class="slab" id="spec-line"></div>
       <div class="foot" style="left:296px"><div class="label">Mark</div><div class="value"><img src="assets/mark.png"></div></div>
-      <div class="foot" style="left:566px"><div class="label">Built in</div><div class="value">Rust</div></div>
-      <div class="foot" style="left:836px"><div class="label">Runs</div><div class="value">your pi</div></div>
+      <div class="foot" style="left:476px"><div class="label">Built in</div><div class="value">Rust</div></div>
+      <div class="foot" style="left:656px"><div class="label">Runs</div><div class="value">your pi</div></div>
+      <div class="foot" style="left:836px"><div class="label">Keeps</div><div class="value">your sessions</div></div>
     </div>
   </div>
 
@@ -106,7 +110,7 @@
   <!-- 5. three portrait cards: the plan, the facade, the mark -->
   <div class="scene" id="cards">
     <div class="win" id="c-plan"><svg id="plan" width="570" height="806"></svg><div class="cap">Eixample<br>Cerdà, 1859</div></div>
-    <div class="win" id="c-batllo"><svg id="discs" width="570" height="806"></svg><div class="name">Casa Batlló</div><div class="cap">trencadís<br>Gaudí, 1906</div></div>
+    <div class="win" id="c-batllo"><img src=".cache/photos/batllo.jpg"></div>
     <div class="win" id="c-mark"><img src="assets/mark.png"></div>
   </div>
 
@@ -130,8 +134,8 @@
     </div>
   </div>
 
-  <!-- 8. live: tree canopy, then the walk -->
-  <div class="scene" id="tree"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img><div class="sub"></div></div></div>
+  <!-- 8. look up into the Sagrada Família vault, then the walk -->
+  <div class="scene" id="tree"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img src=".cache/photos/ceiling.jpg" style="object-fit:cover"><div class="sub"></div></div></div>
   <div class="scene" id="man"><div class="win" style="left:263px;top:232px;width:1394px;height:616px"><img><div class="sub"></div></div></div>
 
   <!-- 9. end card -->
@@ -170,29 +174,37 @@ function live(id, name) {
   };
 }
 
-// Barcelona street colours: Montjuïc sandstone first, then plaster, ochre,
-// terracotta and a little umber. Sandstone repeats so it carries most blocks.
-const SAND = "#d9c9ab", PLASTER = "#e8dfcd", OCHRE = "#c9a467", TERRACOTTA = "#b8704f", UMBER = "#7a5c45";
-const TILES = [SAND, PLASTER, SAND, OCHRE, SAND, PLASTER, TERRACOTTA, SAND, OCHRE, SAND, UMBER];
+// Colours from Gaudí's stone and tile: bone and sandstone first, the rose and
+// grey of the Casa Batlló chimneys, then a little terracotta and one sage.
+const BONE = "#ece3d3", STONE = "#d6c6ac", ROSE = "#d1aa9e", GREY = "#b3afab", TERRACOTTA = "#c0683e", SAGE = "#8aa287";
+const TILES = [BONE, ROSE, STONE, BONE, GREY, STONE, ROSE, BONE, TERRACOTTA, STONE, GREY, BONE, SAGE];
 let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const octagon = (x, y, w, c) => `M${x + c} ${y}H${x + w - c}L${x + w} ${y + c}V${y + w - c}L${x + w - c} ${y + w}H${x + c}L${x} ${y + w - c}V${y + c}Z`;
 
-// Pillars card: Doric columns like the ones under the Park Güell terrace, the
-// outer two leaning in. A row of broken tile runs along the edge they carry.
+// Pillars card: the four chimneys on the Casa Batlló roof. Soft leaning
+// stacks in patched tile, one wavy band of rosettes, a cone and a ball each.
 (() => {
-  const g = [];
-  for (let x = 300; x < 1032; x += 12) {
-    g.push(`<rect x="${x}" y="${244 + Math.sin(x / 38) * 5}" width="${7 + rand() * 4}" height="8" fill="${TILES[Math.floor(rand() * TILES.length)]}"/>`);
-  }
-  g.push(`<path d="M286 262H1046" stroke="#1a1a1a" stroke-width="1.5"/>`);
-  [[396, 9], [666, 0], [936, -9]].forEach(([x, lean]) => {
-    const top = x + lean, line = (dx) => `M${top + dx * 0.86} 292L${x + dx} 540`;
-    g.push(`<g fill="none" stroke="#1a1a1a" stroke-width="1.5">
-      <path d="M${top - 44} 262H${top + 44}V274H${top - 44}ZM${top - 44} 274Q${top - 40} 290 ${top - 30} 292H${top + 30}Q${top + 40} 290 ${top + 44} 274"/>
-      <path d="${line(-35)}${line(35)}M${x - 42} 540H${x + 42}"/>
-      <path stroke="#d4d4d4" d="${[-21, -7, 7, 21].map(line).join("")}"/></g>`);
+  const g = [`<defs>`], xs = [396, 576, 756, 936], lean = [10, 4, -4, -10];
+  const shaft = (x, l) => `M${x - 62} 548C${x - 34} 520 ${x - 30 + l} 440 ${x - 25 + l} 318H${x + 25 + l}C${x + 30 + l} 440 ${x + 34} 520 ${x + 62} 548Z`;
+  xs.forEach((x, i) => g.push(`<clipPath id="shaft${i}"><path d="${shaft(x, lean[i])}"/></clipPath>`));
+  g.push(`</defs>`);
+  xs.forEach((x, i) => {
+    const l = lean[i], top = x + l, patches = [];
+    for (let k = 0; k < 5; k++) {
+      patches.push(`<ellipse cx="${x - 30 + rand() * 60}" cy="${340 + k * 44 + rand() * 20}" rx="${22 + rand() * 20}" ry="${18 + rand() * 16}" fill="${k % 2 ? GREY : ROSE}"/>`);
+    }
+    g.push(`<path d="${shaft(x, l)}" fill="${BONE}"/><g clip-path="url(#shaft${i})">${patches.join("")}</g>`);
+    g.push(`<path d="M${top - 23} 286L${top + 4} 196L${top + 23} 286Z" fill="${i % 2 ? ROSE : BONE}"/><circle cx="${top + 4}" cy="190" r="9" fill="${i % 2 ? SAGE : TERRACOTTA}"/>`);
+    const rays = [];
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      rays.push(`M${top + Math.cos(a) * 5} ${302 + Math.sin(a) * 5}L${top + Math.cos(a) * 17} ${302 + Math.sin(a) * 17}`);
+    }
+    g.push(`<path d="M${top - 45} 284Q${top} 274 ${top + 45} 284V320Q${top} 330 ${top - 45} 320Z" fill="${STONE}"/>
+      <circle cx="${top}" cy="302" r="21" fill="${BONE}"/><path d="${rays.join("")}" stroke="${i % 2 ? TERRACOTTA : SAGE}" stroke-width="4" stroke-linecap="round"/>`);
   });
+  g.push(`<path d="M300 548Q666 536 1032 548" fill="none" stroke="${STONE}" stroke-width="2"/>`);
   $("#pillars").innerHTML = g.join("");
 })();
 const specLine = words($("#spec-line"), "time to create.");
@@ -200,7 +212,8 @@ const specLine = words($("#spec-line"), "time to create.");
 // The grid is the Eixample seen from above: square blocks with cut corners
 // and a courtyard, one avenue crossing on the diagonal. Each block is a
 // session, numbered with the digits of pi. We start inside one; the pull-back
-// shows the rest at work, and each turns to tile as it finishes. One block is
+// shows the rest at work; each finished one takes a tile colour and opens a
+// sunburst in its courtyard, like the Sagrada Família vault. One block is
 // left open, like a square: that one is yours.
 const COLS = 8, ROWS = 5, P = 1402 / COLS, TOP = (900 - ROWS * P) / 2, STREET = 13, B = P - STREET * 2;
 const FOCUS = { c: 3, r: 1 }, YOURS = { c: 5, r: 3 };
@@ -212,13 +225,18 @@ const TASKS = ["Fix flaky reconnect", "Stale sidebar", "Migrate config", "Add sh
   "Answer review", "Rebase onto dev", "Fix the icons", "Font fallback", "Theme tokens", "Zoom levels",
   "Quick open", "Drag the tabs", "Quit cleanly", "Session index", "PTY cleanup", "Toast queue"];
 const PI = "314159265358979323846264338327950288419";
-const SHAPE = octagon(0, 0, B, 19) + octagon(30, 30, B - 60, 10);
+const SHAPE = octagon(5, 5, B - 10, 19) + octagon(33, 33, B - 66, 10);
+let SUN = "";
+for (let k = 0; k < 16; k++) {
+  const a = (k / 16) * Math.PI * 2, r = k % 2 ? 24 : 31;
+  SUN += `M${B / 2 + Math.cos(a) * 11} ${B / 2 + Math.sin(a) * 11}L${B / 2 + Math.cos(a) * r} ${B / 2 + Math.sin(a) * r}`;
+}
 const world = $("#world");
 const block = (c, r, cls, inner) => {
   const el = document.createElement("div");
   el.className = "block " + cls;
   el.style.cssText = `left:${c * P + STREET}px;top:${TOP + r * P + STREET}px;width:${B}px;height:${B}px`;
-  el.innerHTML = (cls ? "" : `<svg width="${B}" height="${B}"><path fill-rule="evenodd" d="${SHAPE}"/></svg>`) + `<div class="in">${inner}</div>`;
+  el.innerHTML = (cls ? "" : `<svg width="${B}" height="${B}"><path class="body" fill-rule="evenodd" d="${SHAPE}"/><path class="sun" d="${SUN}"/><circle class="eye" cx="${B / 2}" cy="${B / 2}" r="5"/></svg>`) + `<div class="in">${inner}</div>`;
   world.append(el);
   return el;
 };
@@ -248,12 +266,6 @@ const yours = block(YOURS.c, YOURS.r, "yours", `<div class="task">Time to<br>cre
   }
   g.push(`<path d="M30 560L540 230" stroke="#f6f6f6" stroke-width="16"/>`);
   $("#plan").innerHTML = g.join("");
-  const d = [];
-  for (let i = 0; i < 90; i++) {
-    const big = rand() < 0.16, y = 130 + rand() * 560;
-    d.push(`<circle cx="${40 + rand() * 490}" cy="${y}" r="${big ? 20 + rand() * 20 : 4 + rand() * 10}" fill="${[PLASTER, PLASTER, OCHRE, TERRACOTTA, UMBER][Math.floor(rand() * 5)]}"/>`);
-  }
-  $("#discs").innerHTML = d.join("");
 })();
 
 const VOWS = ["babysit a terminal", "wait on a spinner", "lose a session", "be locked in",
@@ -299,9 +311,10 @@ const SCENES = [
       $("#list .lines").style.transform = `translateY(${730 - (VOWS.length + 1) * 39 + (1 - k) * 330}px)`;
     } },
   { id: "page", from: 24.8667, draw: () => {} },
-  { id: "tree", from: 25.9333, draw: (() => { const f = live("tree", "tree"); return (t) => {
-      f(t); $("#tree .sub").textContent = t > 2.3 ? "Time for what matters." : "";
-    }; })() },
+  { id: "tree", from: 25.9333, draw: (t) => {
+      $("#tree img").style.transform = `scale(${1.02 + t * 0.014}) rotate(${t * 0.5}deg)`;
+      $("#tree .sub").textContent = t > 2.3 ? "Time for what matters." : "";
+    } },
   { id: "man", from: 30.5, draw: (() => { const f = live("man", "man"); return (t) => {
       f(t);
       const sub = $("#man .sub");
