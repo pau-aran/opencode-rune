@@ -56,7 +56,7 @@ Bridge answers are from `src/routes/declined.ts`, `src/routes/session.ts` and `s
 | Item | Verdict | Evidence | Mechanism | Lines | Churn | Risk |
 |---|---|---|---|---:|---:|---|
 | `surfaces/automations` | **dead** | `/api/experimental/automation` → 501. The titlebar, sidebar and Home buttons still show. On the bridge the page reads "No automations yet" with no way to add one (snapshot, section 3). | **Prototyped**: Cargo feature `automations` + stub, buttons hidden | 2,791 | 8 | low |
-| `surfaces/browser` (+ `browser-pane`, `browser-extensions`, `browser-policy`, `plugins/browser`) | unclear | The local browser pane works: the engine downloads from `anoma.ly/release/opencode-rune/browser-engine` (`crates/browser-pane/src/source.rs`). The agent cannot drive it: RPCs get `rpc.not_found`. | Cargo feature + stub, if the user wants it gone | 20,020 + 23,853 + 4,557 + 4,446 + 10,014 Luau | 129 + 188 + 7 + 24 + 100 | **high.** The biggest saving (≈50 s of unit time, ≈58k Rust lines), but also the highest churn, and 26 desktop files call it. |
+| `surfaces/browser` (+ `browser-pane`, `browser-extensions`, `browser-policy`, `plugins/browser`) | unclear | On Linux `crates/browser-pane/src/source.rs` defaults to empty trust (`Fault::NotPublished`), and Anomaly's feed only serves its latest engine; source builds need a local engine feed (`scripts/browser-engine-feed.sh` / `scripts/browser-engine-feed.ps1`, `OPENCODE_BROWSER_ENGINE_TRUST=local`). The agent cannot drive it: RPCs get `rpc.not_found`. | Cargo feature + stub, if the user wants it gone | 20,020 + 23,853 + 4,557 + 4,446 + 10,014 Luau | 129 + 188 + 7 + 24 + 100 | **high.** The biggest saving (≈50 s of unit time, ≈58k Rust lines), but also the highest churn, and 26 desktop files call it. |
 | `stories` | dead for users | Upstream's own Cargo feature `stories`, already off in our build | nothing to do | 6,339 | 139 | – |
 | `session/composer/free_limit`, `workspace/lifecycle/page_sign_in` | dead | OpenCode Zen free-tier limit and the web build's sign-in | leave (small) | 308, 37 | 4, 1 | – |
 | `workspace/lifecycle/rune_mcp`, `jobs` | dead in part | `client-mcp` 501 and `job` 501 settle quietly (`contract/boot-requests.md`) | leave | 149, 132 | 7, – | – |
@@ -83,7 +83,7 @@ Bridge answers are from `src/routes/declined.ts`, `src/routes/session.ts` and `s
 | Item | Verdict | Evidence | Mechanism | Lines | Churn |
 |---|---|---|---|---:|---:|
 | `apps/web` (+ `ureq-web`) | dead for us | We ship no web build. `-p opencode-desktop` never compiles it. | **leave**: costs nothing | 270 (+541) | 61 (+11) |
-| `apps/browser-engine` | follows the browser verdict | Outside the workspace, never built by us | leave | 33,780 | 140 |
+| `apps/browser-engine` | follows the browser verdict | Outside the workspace; built on demand by `scripts/browser-engine-feed.{sh,ps1}` for source installs | leave | 33,780 | 140 |
 | `apps/installer`, `apps/desktop-thin`, `apps/desktop-library`, `win-install` | unclear | The Windows package. The rebrand already edits `package.ps1` and `product.rs`. Needed if Pi Rune ships a Windows installer. | leave | 637, 162, 52, 997 | 19, 2, 3, 14 |
 | `rune-drive`, `otlp-lite`, `harness-log`, `net-trust` | used by tooling | Small; `--script`/drive and telemetry plumbing | leave | 1,037, 223, 173, 120 | 1, 8, 1, 1 |
 
