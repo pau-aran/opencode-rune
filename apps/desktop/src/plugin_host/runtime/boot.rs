@@ -479,7 +479,7 @@ fn adopt(app: &mut App, found: Vec<sources::Found>) {
 }
 
 /// [`adopt`] for one plugin; with `record`, one that may run sleeps until its first use instead.
-fn adopt_one(app: &mut App, found: sources::Found, record: Option<dormant::Record>) {
+pub(super) fn adopt_one(app: &mut App, found: sources::Found, record: Option<dormant::Record>) {
     let builtins: Vec<&str> = sources::builtin_ids().collect();
     let id = found.manifest.id.clone();
     let shadows = found.tier == Tier::User && builtins.contains(&id.as_str());
@@ -536,6 +536,14 @@ fn adopt_one(app: &mut App, found: sources::Found, record: Option<dormant::Recor
 
 /// Every plugin is in: save-to-reload watches their folders, and `--plugin-index` lists them.
 fn folders_read(app: &mut App) {
+    watch(app);
+    if crate::flag("--plugin-index") {
+        contrib::print_index(app);
+    }
+}
+
+/// Save-to-reload watches the plugins' folders as the list holds them now (it knows them by index).
+pub(super) fn watch(app: &mut App) {
     if crate::flag("--plugin-hot") || (cfg!(debug_assertions) && !crate::headless()) {
         let dirs = app
             .plugins
@@ -545,9 +553,6 @@ fn folders_read(app: &mut App) {
             .filter_map(|(i, p)| Some((i, p.origin.dir()?.to_owned())))
             .collect();
         app.plugins.watcher = hot::spawn(dirs, app.plugins.waker.clone());
-    }
-    if crate::flag("--plugin-index") {
-        contrib::print_index(app);
     }
 }
 

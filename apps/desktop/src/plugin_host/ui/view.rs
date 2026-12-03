@@ -1,11 +1,13 @@
-//! Settings › Plugins: each plugin with where it runs from, its state, Reload and its switch,
-//! then the settings rows each running plugin registered, under its name.
+//! Settings › Plugins: Install from folder…, each plugin with where it runs from, its state, Reload
+//! and its switch, then the settings rows each running plugin registered, under its name.
 
+use opencode_i18n::t;
 use rune::{El, Tx, col, row, text};
 
 use crate::App;
 use crate::palette::Pal;
 use crate::plugin_host::icons::intern;
+use crate::plugin_host::runtime::install::{self, Event};
 use crate::plugin_host::{Life, Plugin, dormant, reload, toggle};
 use crate::view::UI_MED;
 
@@ -19,7 +21,14 @@ pub fn settings_section(s: &App, p: &Pal) -> Option<El> {
     let rows = plugins.iter().zip(&titles).map(|(lp, title)| (format!("plugin-{}", lp.manifest.id), title.as_str(), status(lp), controls(p, lp)));
     let list = crate::settings::settings_card(p, "plugins-list", rows);
     let own = (0..plugins.len()).filter_map(|i| plugin_rows(s, p, i));
-    Some(col().key("plugins-settings").w_full().gap(32.0).child(crate::settings::section(p, "Plugins", list)).children(own))
+    let actions = row()
+        .key("plugins-actions")
+        .w_full()
+        .gap(12.0)
+        .justify_end()
+        .child(action(p, "plugins-install", t!("rune.plugins.install")).on_press_tx(|app: &mut App, tx: &mut Tx| install::dispatch(app, Event::Install, tx)));
+    let content = col().w_full().gap(16.0).child(actions).child(list);
+    Some(col().key("plugins-settings").w_full().gap(32.0).child(crate::settings::section(p, "Plugins", content)).children(own))
 }
 
 fn status(lp: &Plugin) -> String {
@@ -38,17 +47,7 @@ fn controls(p: &Pal, lp: &Plugin) -> El {
         crate::settings::switch(p, &format!("plugin-switch-{id}"), lp.life.listed()).on_press_tx(move |app: &mut App, tx: &mut Tx| toggle(app, &id, tx))
     });
     let reload = matches!(lp.life, Life::Running(_) | Life::Errored { .. } | Life::Dormant).then(|| {
-        row()
-            .key(format!("plugin-reload-{id}"))
-            .role("button")
-            .label("Reload")
-            .h(28.0)
-            .px(10.0)
-            .center()
-            .radius(6.0)
-            .border(0.5, p.border)
-            .hover(p.hover)
-            .press(p.pressed)
+        action(p, &format!("plugin-reload-{id}"), "Reload")
             .on_press_tx(move |app: &mut App, tx: &mut Tx| {
                 tx.instant();
                 // A dormant one starts: what Reload gives a running one, its files' current setup.
@@ -59,9 +58,24 @@ fn controls(p: &Pal, lp: &Plugin) -> El {
                     reload(app, i, None);
                 }
             })
-            .child(text("Reload").font(UI_MED).color(p.text))
     });
     row().gap(12.0).center_y().children(reload).children(toggle)
+}
+
+/// A bordered text button, as Reload is.
+fn action(p: &Pal, key: &str, label: &str) -> El {
+    row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label.to_owned())
+        .h(28.0)
+        .px(10.0)
+        .center()
+        .radius(6.0)
+        .border(0.5, p.border)
+        .hover(p.hover)
+        .press(p.pressed)
+        .child(text(label.to_owned()).font(UI_MED).color(p.text))
 }
 
 /// The settings rows plugin `i` registered, under its name.
