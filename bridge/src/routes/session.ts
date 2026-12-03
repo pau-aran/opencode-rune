@@ -7,7 +7,7 @@ import type { Route } from "./workspace";
 
 type Schemas = components["schemas"];
 type Session = NonNullable<Awaited<ReturnType<BridgeRuntime["findSession"]>>>;
-type SessionPath = Extract<keyof paths, `/api/session${string}`>;
+type SessionPath = Extract<keyof paths, `/api/session${string}` | "/api/experimental/session/import">;
 type Json200<P extends SessionPath, M extends keyof paths[P]> = paths[P][M] extends {
   responses: { 200: { content: { "application/json": infer T } } };
 } ? T : never;
@@ -16,6 +16,7 @@ type Json200<P extends SessionPath, M extends keyof paths[P]> = paths[P][M] exte
 export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
   const root = new URLPattern({ pathname: "/api/session" });
   const active = new URLPattern({ pathname: "/api/session/active" });
+  const importPath = new URLPattern({ pathname: "/api/experimental/session/import" });
 
   function sessionRoute(method: string, suffix: string, handle: (session: Session, request: Request, url: URL, messageID?: string) => Response | Promise<Response>): Route {
     const pattern = new URLPattern({ pathname: `/api/session/:sessionID${suffix}` });
@@ -36,6 +37,20 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
 
   return [
     { method: "GET", pattern: active, handle: () => Response.json({ data: runtime.activeSessions() } satisfies Json200<"/api/session/active", "get">) },
+    { method: "POST", pattern: importPath, async handle(request) {
+      const raw: unknown = await request.json().catch(() => undefined);
+      if (!isObject(raw) || !isObject(raw.info) || !Array.isArray(raw.messages)) {
+        return invalidSessionRequest("Expected an exported session object with info and messages");
+      }
+      const explicitDir = isObject(raw.location) ? raw.location.directory : undefined;
+      const infoDir = isObject(raw.info.location) ? raw.info.location.directory : undefined;
+      const directory = explicitDir ?? infoDir ?? requestDirectory(new URL(request.url));
+      if (typeof directory !== "string" || !isAbsolute(directory)) {
+        return invalidSessionRequest("Session directory must be absolute");
+      }
+      const data = await runtime.importSession(directory, raw.info, raw.messages);
+      return Response.json({ data } satisfies Json200<"/api/experimental/session/import", "post">);
+    } },
     { method: "GET", pattern: root, async handle(request) {
       const query = new URL(request.url).searchParams;
       const directory = query.get("location[directory]") ?? query.get("directory") ?? undefined;
