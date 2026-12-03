@@ -1,0 +1,205 @@
+//! Settings › Extensions › Plugins: installing a plugin from a folder into `<data>/plugins/<id>`.
+//! One explicit machine ([`State`], [`step`]); the disk work
+//! runs on a worker ([`tasks::run`]) and comes back as an event; a copied plugin goes through the
+//! launch path ([`boot::adopt_one`]), so it asks for trust as an installed plugin does at launch.
+//!
+//! ```text
+//! Idle ─ Install ▶ Picking ─ Picked(folder) ▶ Checking ─ Checked(new) ▶ Copying ─ Copied ▶ Idle + Adopt
+//!                         └ Picked(none) ▶ Idle      ├ Checked(installed) ▶ ConfirmReplace ─ Confirm ▶ Copying
+//!                                                    └ Checked(Err) ▶ Idle + Fail       └ Cancel ▶ Idle
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use opencode_i18n::t;
+use rune::{FileDialogOptions, Tx};
+
+use super::boot;
+use super::{app_half, dormant, sources};
+use crate::App;
+use crate::plugin_host::{LifeEvent, Tier, drive, server_sources, tasks};
+
+/// Registered in `PluginHostFeature::register`.
+pub(crate) static INSTALL: opencode_kernel::Slot<State> = opencode_kernel::Slot::new();
+
+/// A picked folder that reads as a plugin, and the installed folder it replaces, if any.
+pub struct Candidate {
+    src: PathBuf,
+    pub id: String,
+    pub name: String,
+    replaces: Option<PathBuf>,
+}
+
+#[derive(Default)]
+pub enum State {
+    #[default]
+    Idle,
+    /// The folder picker is open.
+    Picking,
+    /// The picked folder's manifest is being read.
+    Checking,
+    /// The plugin is installed already: the user says whether to replace it.
+    ConfirmReplace(Candidate),
+    Copying { name: String },
+}
+
+pub enum Event {
+    Install,
+    Picked(Result<Option<PathBuf>, String>),
+    Checked(Result<Candidate, String>),
+    Confirm,
+    Cancel,
+    Copied(Result<sources::Found, String>),
+}
+
+pub enum Effect {
+    Pick,
+    Check(PathBuf),
+    Copy(Candidate),
+    /// Take the copied plugin in, in place of the installed one with its id.
+    Adopt(sources::Found),
+    Done(String),
+    Fail(&'static str, String),
+}
+
+pub fn step(state: &mut State, event: Event) -> Vec<Effect> {
+    use Event as E;
+    use State as S;
+    let install_failed = |why| Effect::Fail(t!("rune.plugins.install.failed"), why);
+    let (next, effects) = match (std::mem::take(state), event) {
+        (S::Idle, E::Install) => (S::Picking, vec![Effect::Pick]),
+        (S::Picking, E::Picked(Ok(None))) => (S::Idle, vec![]),
+        (S::Picking, E::Picked(Ok(Some(src)))) => (S::Checking, vec![Effect::Check(src)]),
+        (S::Picking, E::Picked(Err(why))) | (S::Checking, E::Checked(Err(why))) => (S::Idle, vec![install_failed(why)]),
+        (S::Checking, E::Checked(Ok(c))) if c.replaces.is_some() => (S::ConfirmReplace(c), vec![]),
+        (S::Checking, E::Checked(Ok(c))) | (S::ConfirmReplace(c), E::Confirm) => (S::Copying { name: c.name.clone() }, vec![Effect::Copy(c)]),
+        (S::ConfirmReplace(_), E::Cancel) => (S::Idle, vec![]),
+        (S::Copying { name }, E::Copied(Ok(found))) => {
+            (S::Idle, vec![Effect::Adopt(found), Effect::Done(t!("rune.plugins.install.done", name = name))])
+        }
+        (S::Copying { .. }, E::Copied(Err(why))) => (S::Idle, vec![install_failed(why)]),
+        (state, _) => (state, vec![]),
+    };
+    *state = next;
+    effects
+}
+
+/// Steps the machine with `event` and carries out what the step asks for.
+pub fn dispatch(app: &mut App, event: Event, tx: &mut Tx) {
+    tx.instant();
+    for effect in step(app.kernel.slots.get_mut(&INSTALL), event) {
+        match effect {
+            Effect::Pick => {
+                let options = FileDialogOptions { title: t!("rune.plugins.install.pick").to_owned(), ..Default::default() };
+                tx.open_folder(options, |app: &mut App, picked, tx: &mut Tx| {
+                    dispatch(app, Event::Picked(picked.map_err(|e| e.to_string())), tx);
+                });
+            }
+            Effect::Check(src) => {
+                let installed: Vec<(String, PathBuf)> = app
+                    .plugins
+                    .list
+                    .iter()
+                    .filter(|p| p.tier == Tier::User)
+                    .filter_map(|p| Some((p.manifest.id.clone(), p.origin.dir()?.to_owned())))
+                    .collect();
+                work(app, move || Event::Checked(check(&src, &installed)));
+            }
+            Effect::Copy(c) => work(app, move || Event::Copied(copy(&c))),
+            Effect::Adopt(found) => {
+                if app.plugins.find(&found.manifest.id).is_some_and(|i| app.plugins.list[i].tier == Tier::User) {
+                    unload(app, &found.manifest.id);
+                }
+                boot::adopt_one(app, found, None);
+                boot::watch(app);
+            }
+            Effect::Done(title) => crate::status_toast::succeed(app, title, ""),
+            Effect::Fail(title, why) => crate::status_toast::fail(app, title, why),
+        }
+    }
+}
+
+/// Runs `job` on a worker; what it returns steps the machine on this window's thread.
+fn work(app: &App, job: impl FnOnce() -> Event + Send + 'static) {
+    let deliver = app.deliverer();
+    tasks::run(move || {
+        let event = job();
+        deliver(Box::new(move |app: &mut App, tx: &mut Tx| dispatch(app, event, tx)));
+    });
+}
+
+/// Stops plugin `id` as its switch does, and takes it off the list.
+fn unload(app: &mut App, id: &str) {
+    let Some(i) = app.plugins.find(id) else { return };
+    dormant::forget(app, id);
+    drive(app, i, LifeEvent::Disable);
+    app_half::stop(id);
+    server_sources::forget(id);
+    app.plugins.list.remove(i);
+}
+
+/// `<data>/plugins`, where installed plugins live.
+fn plugins_dir() -> Result<PathBuf, String> {
+    let data = crate::dirs::data().ok_or_else(|| t!("rune.plugins.install.noDataDir").to_owned())?;
+    Ok(data.canonicalize().unwrap_or(data).join("plugins"))
+}
+
+/// Reads the picked folder `src` as a plugin that may be installed; `installed` are the installed
+/// plugins' ids and folders.
+fn check(src: &Path, installed: &[(String, PathBuf)]) -> Result<Candidate, String> {
+    let root = plugins_dir()?;
+    let src = src.canonicalize().map_err(|e| e.to_string())?;
+    if root.starts_with(&src) {
+        return Err(t!("rune.plugins.install.nested").to_owned());
+    }
+    let found = opencode_plugin_runtime::sources::read(Tier::User, &src).ok_or_else(|| t!("rune.plugins.install.noManifest").to_owned())?;
+    if let Some(e) = found.error {
+        return Err(e);
+    }
+    let id = found.manifest.id;
+    if id == "opencode" || sources::builtin_ids().any(|b| b == id) {
+        return Err(t!("rune.plugins.install.builtIn", id = id));
+    }
+    let dest = root.join(&id);
+    let replaces = installed.iter().find(|(i, _)| *i == id).map(|(_, d)| d.clone()).or_else(|| dest.exists().then_some(dest));
+    Ok(Candidate { src, id, name: found.manifest.name, replaces })
+}
+
+/// Copies the plugin to a staging folder, then puts it at `<data>/plugins/<id>` in place of what
+/// it replaces, and reads it as launch does.
+fn copy(c: &Candidate) -> Result<sources::Found, String> {
+    let io = |e: std::io::Error| e.to_string();
+    let root = plugins_dir()?;
+    let staging = root.with_file_name("plugins-installing").join(&c.id);
+    let dest = root.join(&c.id);
+    let _ = std::fs::remove_dir_all(&staging);
+    copy_dir(&c.src, &staging).map_err(io)?;
+    for old in c.replaces.iter().chain([&dest]).filter(|d| d.exists()) {
+        std::fs::remove_dir_all(old).map_err(io)?;
+    }
+    std::fs::create_dir_all(&root).map_err(io)?;
+    std::fs::rename(&staging, &dest).map_err(io)?;
+    let _ = staging.parent().map(std::fs::remove_dir);
+    let mut found = opencode_plugin_runtime::sources::read(Tier::User, &dest).ok_or_else(|| t!("rune.plugins.install.noManifest").to_owned())?;
+    found.hash = Some(sources::content_hash(&found.origin.files()));
+    Ok(found)
+}
+
+/// Copies folder `from` to `to`, without `.git` and `node_modules`.
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == ".git" || name == "node_modules" {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            copy_dir(&path, &to.join(&name))?;
+        } else {
+            std::fs::copy(&path, to.join(&name))?;
+        }
+    }
+    Ok(())
+}
