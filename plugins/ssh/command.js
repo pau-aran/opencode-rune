@@ -1,6 +1,8 @@
 // `ssh` itself (Desktop's `command.ts`, `remote-cli.ts`, `bootstrap.ts`): the target a user
 // types, the options every connection takes, the tunnel's, and the scripts run on the host to
 // find, install and start its OpenCode service and read its registration.
+// Pi Rune: the host runs the Pi Rune bridge instead (bridge/docs/remote-ssh.md): a release's
+// compiled `pi-rune-bridge` in `~/.pi-rune/ssh/<version>/`, registered in `~/.pi-rune/ssh/service.json`.
 
 const decode = require("./decode");
 
@@ -193,23 +195,19 @@ command.failureDetail = function failureDetail(code, stdout, stderr) {
     return parts.join("\n");
 };
 
+// Pi Rune: the bridge has no `service status`; its registration counts while its process lives.
 const REGISTRATION =
-    'status=$("$cli" service status) || exit 0\n' +
-    'if [ "$status" = stopped ]; then exit 0; fi\n' +
-    "printf 'OPENCODE_SSH_STATUS=%s\\n' \"$status\"\n" +
-    'for file in "${XDG_STATE_HOME:-$HOME/.local/state}"/opencode/service*.json; do\n' +
-    '  if [ ! -f "$file" ]; then continue; fi\n' +
-    "  printf 'OPENCODE_SSH_REGISTRATION_BEGIN\\n'\n" +
-    '  cat "$file"\n' +
-    "  printf '\\nOPENCODE_SSH_REGISTRATION_END\\n'\n" +
-    "done\n";
+    'file="$HOME/.pi-rune/ssh/service.json"\n' +
+    'if [ ! -f "$file" ]; then exit 0; fi\n' +
+    'pid=$(sed -n \'s/.*"pid":\\([0-9][0-9]*\\).*/\\1/p\' "$file")\n' +
+    'if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then exit 0; fi\n' +
+    "printf 'OPENCODE_SSH_REGISTRATION_BEGIN\\n'\n" +
+    'cat "$file"\n' +
+    "printf '\\nOPENCODE_SSH_REGISTRATION_END\\n'\n";
 
-// The CLI on PATH, the managed one, or one this app installed, then its service's registration.
+// Pi Rune: a running bridge's registration, whatever its version.
 command.discoverScript = function discoverScript() {
-    return (
-        'set -eu\ncli=$(command -v opencode || true)\nif [ -z "$cli" ] && [ -x "$HOME/.opencode/bin/opencode" ]; then cli="$HOME/.opencode/bin/opencode"; fi\nif [ -z "$cli" ]; then\n  for binary in "$HOME"/\'.opencode/desktop-ssh\'/*/opencode; do\n    if [ -x "$binary" ]; then cli="$binary"; fi\n  done\nfi\nif [ -n "$cli" ]; then printf \'%s\\n\' "$cli"; fi\nif [ -z "$cli" ]; then exit 0; fi\n' +
-        REGISTRATION
-    );
+    return "set -eu\n" + REGISTRATION;
 };
 
 command.validVersion = function validVersion(version) {
@@ -217,11 +215,22 @@ command.validVersion = function validVersion(version) {
 };
 
 command.binaryPath = function binaryPath(version) {
-    return `$HOME/.opencode/desktop-ssh/${version}/opencode`;
+    // Pi Rune: the bridge, in this app's own folder on the host.
+    return `$HOME/.pi-rune/ssh/${version}/pi-rune-bridge`;
 };
 
 command.startScript = function startScript(version) {
-    return `set -eu\ncli="${command.binaryPath(version)}"\n"$cli" service start\n` + REGISTRATION;
+    // Pi Rune: starts the bridge detached, as `service start` does, and waits for its registration.
+    return (
+        `set -eu\ncli="${command.binaryPath(version)}"\n` +
+        'dir="$HOME/.pi-rune/ssh"\nrm -f "$dir/service.json"\n' +
+        'nohup "$cli" serve --service --service-file "$dir/service.json" </dev/null >"$dir/bridge.log" 2>&1 &\n' +
+        "pid=$!\ni=0\n" +
+        'while [ ! -f "$dir/service.json" ]; do\n' +
+        '  if ! kill -0 "$pid" 2>/dev/null || [ "$i" -ge 150 ]; then tail -n 20 "$dir/bridge.log" >&2; exit 1; fi\n' +
+        "  sleep 0.2\n  i=$((i + 1))\ndone\n" +
+        REGISTRATION
+    );
 };
 
 command.versionScript = function versionScript(cmd) {
@@ -244,18 +253,20 @@ command.archiveUrl = function archiveUrl(target, version) {
     if (!hasOwn(ARCHIVES, target)) {
         return null;
     }
-    return `https://registry.npmjs.org/@opencode/cli-${target}/-/cli-${target}-${version}.tgz`;
+    // Pi Rune: the release's bridge for the host (.github/workflows/pi-release.yml).
+    return `https://github.com/pau-aran/pi-rune/releases/download/v${version}/pi-rune-bridge-${target}`;
 };
 
 // Installs the CLI from `url` into this app's own folder on the host, checking that it runs.
+// Pi Rune: the bridge is one executable, not an archive.
 command.installScript = function installScript(version, url) {
-    const destination = command.quote(`.opencode/desktop-ssh/${version}/opencode`);
+    const destination = command.quote(`.pi-rune/ssh/${version}/pi-rune-bridge`);
     return (
         'set -eu\numask 077\ndestination="$HOME"/' +
         destination +
         '\nmkdir -p "$(dirname "$destination")"\nstage=$(mktemp -d "$(dirname "$destination")/.install-XXXXXX")\ntrap \'rm -rf "$stage"\' EXIT\nurl=' +
         command.quote(url) +
-        '\nif command -v curl >/dev/null 2>&1; then\n  curl -fsSL --connect-timeout 15 --max-time 180 "$url" -o "$stage/archive.tgz"\nelse\n  wget -T 180 -O "$stage/archive.tgz" "$url"\nfi\ntar -xzf "$stage/archive.tgz" -C "$stage"\nchmod 755 "$stage/package/bin/opencode"\n"$stage/package/bin/opencode" --version >/dev/null\nmv "$stage/package/bin/opencode" "$destination"\n'
+        '\nif command -v curl >/dev/null 2>&1; then\n  curl -fsSL --connect-timeout 15 --max-time 600 "$url" -o "$stage/pi-rune-bridge"\nelse\n  wget -T 600 -O "$stage/pi-rune-bridge" "$url"\nfi\nchmod 755 "$stage/pi-rune-bridge"\n"$stage/pi-rune-bridge" --version >/dev/null\nmv "$stage/pi-rune-bridge" "$destination"\n'
     );
 };
 
@@ -270,18 +281,9 @@ command.parseVersion = function parseVersion(output) {
     return null;
 };
 
-// The service's registration the scripts print, when its URL is the one its status names.
+// The service's registration the scripts print.
+// Pi Rune: the script prints it only while its process lives, in place of a status line.
 command.parseRegistration = function parseRegistration(output) {
-    let status = null;
-    for (const line of output.split(/[\r\n]+/)) {
-        const m = line.match(/^OPENCODE_SSH_STATUS=(.*)$/);
-        if (m) {
-            status = trim(m[1]);
-        }
-    }
-    if (status === null) {
-        return null;
-    }
     const re = /OPENCODE_SSH_REGISTRATION_BEGIN([\s\S]*?)OPENCODE_SSH_REGISTRATION_END/g;
     let match = re.exec(output);
     while (match !== null) {
@@ -292,7 +294,6 @@ command.parseRegistration = function parseRegistration(output) {
             !Array.isArray(v) &&
             typeof v.url === "string" &&
             typeof v.password === "string" &&
-            v.url === status &&
             typeof v.pid === "number" &&
             v.pid > 0
         ) {
