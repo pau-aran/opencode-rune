@@ -1,5 +1,6 @@
-//! Settings › Plugins: Install from folder…, each plugin with where it runs from, its state, Reload
-//! and its switch, then the settings rows each running plugin registered, under its name.
+//! Settings › Plugins: Install from folder…, each plugin with where it
+//! runs from, its state, Uninstall (an installed one), Reload and its switch, then the settings
+//! rows each running plugin registered, under its name.
 
 use opencode_i18n::t;
 use rune::{El, Tx, col, row, text};
@@ -8,7 +9,7 @@ use crate::App;
 use crate::palette::Pal;
 use crate::plugin_host::icons::intern;
 use crate::plugin_host::runtime::install::{self, Event};
-use crate::plugin_host::{Life, Plugin, dormant, reload, toggle};
+use crate::plugin_host::{Life, Plugin, Tier, dormant, reload, toggle};
 use crate::view::UI_MED;
 
 /// Settings › Plugins. Nothing when no plugin is installed.
@@ -46,6 +47,11 @@ fn controls(p: &Pal, lp: &Plugin) -> El {
         let id = id.clone();
         crate::settings::switch(p, &format!("plugin-switch-{id}"), lp.life.listed()).on_press_tx(move |app: &mut App, tx: &mut Tx| toggle(app, &id, tx))
     });
+    let uninstall = lp.origin.dir().filter(|_| lp.tier == Tier::User).map(|dir| {
+        let (id, name, dir) = (id.clone(), lp.manifest.name.clone(), dir.to_path_buf());
+        action(p, &format!("plugin-uninstall-{id}"), t!("rune.plugins.uninstall"))
+            .on_press_tx(move |app: &mut App, tx: &mut Tx| install::dispatch(app, Event::Uninstall { id: id.clone(), name: name.clone(), dir: dir.clone() }, tx))
+    });
     let reload = matches!(lp.life, Life::Running(_) | Life::Errored { .. } | Life::Dormant).then(|| {
         action(p, &format!("plugin-reload-{id}"), "Reload")
             .on_press_tx(move |app: &mut App, tx: &mut Tx| {
@@ -59,7 +65,7 @@ fn controls(p: &Pal, lp: &Plugin) -> El {
                 }
             })
     });
-    row().gap(12.0).center_y().children(reload).children(toggle)
+    row().gap(12.0).center_y().children(uninstall).children(reload).children(toggle)
 }
 
 /// A bordered text button, as Reload is.
