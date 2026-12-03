@@ -14,7 +14,7 @@ case $machine in
   aarch64) arch=arm64 deb_arch=arm64 runtime_asset_id=326011362 runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
   *) echo "Unsupported machine: $machine" >&2; exit 1 ;;
 esac
-stem="$out/OpenCode-Rune-$version-linux-$arch"
+stem="$out/Pi-Rune-$version-linux-$arch"
 work=$(mktemp -d "$out/.package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 repo_root=$(realpath "$(dirname "$0")/../../..")
