@@ -18,9 +18,9 @@ import { createExtensionUI } from "./translate/extension-ui";
 import {
   activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, piSessionModel, transcriptExecutionTimes,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
-} from "./translate/session-history";
-import { buildPiSessionImport } from "./translate/session-import";
-import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
+} from "./translate/session/history";
+import { buildPiSessionImport } from "./translate/session/import";
+import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session/stream";
 
 type Schemas = components["schemas"];
 type SessionInfo = Schemas["Session.Info"];

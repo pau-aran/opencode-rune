@@ -1,8 +1,8 @@
 import type { SessionEntry, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
-import type { components } from "../opencode-api";
-import type { PiSessionSummary } from "../pi/index";
-import { openCodeEditMetadata } from "./edit-metadata";
+import type { components } from "../../opencode-api";
+import type { PiSessionSummary } from "../../pi/index";
+import { openCodeEditMetadata } from "../edit-metadata";
 
 type Schemas = components["schemas"];
 type Message = Schemas["Session.Message.Info"];
