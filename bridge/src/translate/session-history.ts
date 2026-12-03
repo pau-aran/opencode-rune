@@ -61,6 +61,21 @@ export function transcriptExecutionTimes(messages: readonly Message[]): Pick<Sch
   return { busy, idle };
 }
 
+/**
+ * The model and thinking level Pi resumes the branch with (Pi's `getSessionContextSettings`): the
+ * last `model_change` or assistant message, and the last `thinking_level_change`.
+ */
+export function piSessionModel(entries: readonly SessionEntry[]): Schemas["Model.Ref"] | undefined {
+  let model: Schemas["Model.Ref"] | undefined;
+  let variant: string | undefined;
+  for (const entry of entries) {
+    if (entry.type === "thinking_level_change") variant = entry.thinkingLevel;
+    else if (entry.type === "model_change") model = { id: entry.modelId, providerID: entry.provider };
+    else if (entry.type === "message" && entry.message.role === "assistant") model = { id: entry.message.model, providerID: entry.message.provider };
+  }
+  return model && (variant ? { ...model, variant } : model);
+}
+
 /** Use a Pi session name when set; otherwise use the first prompt as a local title. */
 export function openCodeSessionInfo(summary: PiSessionSummary, projectID: string, parentID?: string): Schemas["Session.Info"] {
   return {
