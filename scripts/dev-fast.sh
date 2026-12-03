@@ -30,9 +30,14 @@ if [ "$(uname -s)" = "Linux" ] && [ -z "${OPENCODE_BROWSER_ENGINE_SOURCE:-}" ] &
   fi
 fi
 
-exec cargo run \
+cargo build \
   --profile dev-fast \
   -p opencode-desktop \
   --no-default-features \
-  --features "$FEATURES" \
-  -- --live --plugin-hot "$@"
+  --features "$FEATURES"
+
+# Pi Rune: the dev build runs under its own name, as the installed app does (cargo's stays
+# opencode-desktop to keep upstream merges small).
+OUT="${CARGO_TARGET_DIR:-$ROOT/target}/dev-fast"
+cp -f "$OUT/opencode-desktop" "$OUT/pi-rune"
+exec "$OUT/pi-rune" --live --plugin-hot "$@"
