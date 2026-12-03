@@ -15,7 +15,7 @@ import {
 import { createExtensionEvents } from "./translate/extension-events";
 import { createExtensionUI } from "./translate/extension-ui";
 import {
-  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, transcriptExecutionTimes,
+  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, piSessionModel, transcriptExecutionTimes,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
 } from "./translate/session-history";
 import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
@@ -172,10 +172,15 @@ export function createBridgeRuntime(
     return info;
   }
 
-  async function sessionMessages(session: RuntimeSession): Promise<Message[]> {
+  function sessionPath(session: RuntimeSession): string | undefined {
     const run = runs.get(session.info.id);
-    const path = session.type === "saved" ? session.path : run && "path" in run.phase ? run.phase.path : undefined;
-    const entries = path ? await readPiEntries(path) : [];
+    return session.type === "saved" ? session.path : run && "path" in run.phase ? run.phase.path : undefined;
+  }
+
+  async function sessionMessages(session: RuntimeSession, entries?: SessionEntry[]): Promise<Message[]> {
+    const run = runs.get(session.info.id);
+    const path = sessionPath(session);
+    entries ??= path ? await readPiEntries(path) : [];
     const ids = path ? await readMessageAliases(path) : new Map<string, string>();
     const messages = toOpenCodeMessages(entries, entry => ids.get(entry.id) ?? run?.messageIDs.get(streamedMessageKey(entry.message)));
     if (!run) return messages;
@@ -186,7 +191,11 @@ export function createBridgeRuntime(
   }
 
   async function sessionDetails(session: RuntimeSession): Promise<SessionInfo> {
-    const messages = await sessionMessages(session);
+    const path = sessionPath(session);
+    const entries = path ? await readPiEntries(path) : [];
+    const messages = await sessionMessages(session, entries);
+    // Rune shows what `session.model` says the session runs with; without it the composer falls back to the default model.
+    const model = piSessionModel(entries) ?? session.info.model;
     const tail = messages.at(-1);
     const run = runs.get(session.info.id);
     const viewed = meta.getViewedAt(session.info.id);
@@ -195,6 +204,7 @@ export function createBridgeRuntime(
       ...withTimes,
       time: { ...withTimes.time, ...(viewed !== undefined ? { viewed } : {}) },
       ...transcriptUsage(messages),
+      ...(model ? { model } : {}),
       ...(tail?.type === "idle" && !run ? { outcome: tail.outcome } : {}),
     };
   }
