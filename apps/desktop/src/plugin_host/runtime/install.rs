@@ -23,6 +23,7 @@ use super::boot::{self, save_record};
 use super::git_link::{self, Cloned, Fetched, Link};
 use super::{app_half, dormant, sources};
 use crate::App;
+use crate::plugin_host::ui::install_dialog;
 use crate::plugin_host::{LifeEvent, Tier, drive, server_sources, tasks};
 
 /// Registered in `PluginHostFeature::register`.
@@ -83,6 +84,8 @@ pub enum Event {
 
 pub enum Effect {
     Pick,
+    /// Empty the link field.
+    ClearLink,
     Clone(Link),
     Check(PathBuf, Option<Fetched>),
     Copy(Candidate),
@@ -104,7 +107,7 @@ pub fn step(state: &mut State, event: Event) -> Vec<Effect> {
         (S::Idle, E::Uninstall { id, name, dir }) => (S::ConfirmUninstall { id, name, dir }, vec![]),
         (S::Picking, E::Picked(Ok(None))) => (S::Idle, vec![]),
         (S::Picking, E::Picked(Ok(Some(src)))) => (S::Checking, vec![Effect::Check(src, None)]),
-        (S::Idle, E::InstallLink) => (S::EnteringLink { error: None }, vec![]),
+        (S::Idle, E::InstallLink) => (S::EnteringLink { error: None }, vec![Effect::ClearLink]),
         (S::EnteringLink { .. }, E::Submit(text)) => match git_link::parse(&text) {
             Ok(link) => (S::Cloning { what: link.url.clone() }, vec![Effect::Clone(link)]),
             Err(error) => (S::EnteringLink { error: Some(error) }, vec![]),
@@ -145,6 +148,7 @@ pub fn dispatch(app: &mut App, event: Event, tx: &mut Tx) {
                     dispatch(app, Event::Picked(picked.map_err(|e| e.to_string())), tx);
                 });
             }
+            Effect::ClearLink => *app.kernel.slots.get_mut(&install_dialog::LINK) = rune::TextEdit::default(),
             Effect::Clone(link) => work(app, move || Event::Cloned(git_link::fetch(link))),
             Effect::Check(src, from) => {
                 let installed: Vec<(String, PathBuf)> = app
