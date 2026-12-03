@@ -1,0 +1,54 @@
+# Remote SSH: the bridge on another machine
+
+Settings › Servers › Add server › "Add SSH server" (`../plugins/ssh/`) connects Pi Rune to the Pi Rune bridge on a host you reach with `ssh`. This page says how the bridge gets there. The plugin follows upstream's design (OpenCode Desktop's `remote-cli.ts` and `bootstrap.ts`) and changes only what runs on the host.
+
+## What the host needs
+
+- A POSIX `sh`, `uname`, and `curl` or `wget` (only to install the bridge the first time).
+- Linux or macOS, x64 or arm64 (glibc or musl).
+- **Pi**, as `pi` on the `PATH` of a login shell (`sh -l`). The bridge starts Pi there with the host's own settings, providers and sessions (`~/.pi/agent`). Set up providers on the host with `pi` itself (`pi auth login ...` or `/login`).
+
+The host needs neither Bun nor Node for the bridge: it is one compiled executable.
+
+## Where the bridge comes from
+
+Each GitHub release of Pi Rune (`.github/workflows/pi-release.yml`) also publishes the standalone bridge (`bun run --cwd bridge compile`, see `scripts/compile.ts`) for every host platform:
+
+```
+https://github.com/pau-aran/pi-rune/releases/download/v<version>/pi-rune-bridge-<target>
+```
+
+`<target>` is what upstream's probe prints: `linux-x64-baseline`, `linux-arm64`, `linux-x64-baseline-musl`, `linux-arm64-musl`, `darwin-x64-baseline`, `darwin-arm64` (Bun's `bun-<target>`).
+
+On connect, the plugin runs on the host, over the same `ssh` connection:
+
+1. **Discover**: if `~/.pi-rune/ssh/service.json` names a bridge whose process is alive, use it, whatever its version (as upstream reuses a running service).
+2. **Install**, if `~/.pi-rune/ssh/<version>/pi-rune-bridge` is missing: probe the platform, download that release asset with `curl`/`wget` into a temporary folder, check it runs (`--version`), and move it into place.
+3. **Start**: `nohup ~/.pi-rune/ssh/<version>/pi-rune-bridge serve --service --service-file ~/.pi-rune/ssh/service.json`, detached, logging to `~/.pi-rune/ssh/bridge.log`, then wait for the registration.
+4. Read the registration (`url`, `password`, `pid`), forward a free local port to it with `ssh -L`, and wait for `/api/info`.
+
+The bridge keeps running on the host after Pi Rune disconnects, like upstream's service; the next connect reuses it. Stop it with `kill $(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' ~/.pi-rune/ssh/service.json)`.
+
+`--service-file` keeps the registration out of `$XDG_STATE_HOME/opencode/`, where the host's own OpenCode (or a local Pi Rune) keeps its `service.json`. The bridge's own state (`projects.sqlite`) is the host's usual `$XDG_STATE_HOME/pi-rune/`.
+
+## How the version is matched
+
+`<version>` is the version Pi Rune's own bridge reports (`Server.Version()`), which a release build bakes in from the tag (`OPENCODE_RUNE_VERSION`). So a release of Pi Rune installs the bridge of the same release on the host, and several app versions keep their own bridge side by side under `~/.pi-rune/ssh/`.
+
+Development builds report `local` or `0.0.0-git-<rev>`, which no release has. For them, put a bridge you compiled yourself where the start step looks for it:
+
+```sh
+bun run --cwd bridge compile -- --target bun-linux-x64-baseline --outfile /tmp/pi-rune-bridge
+scp /tmp/pi-rune-bridge host:.pi-rune/ssh/<version>/pi-rune-bridge
+```
+
+Without it the connect fails with "unpublished" and names the version.
+
+## Considered and not chosen
+
+- **Bun and the bridge's source on the host** (a git checkout or tarball, `bun install`, `bun run src/index.ts`): the user would have to install Bun on every host, and the host needs network access to npm.
+- **Upload the app's own bridge over `ssh`**: the app's bridge is built for the app's platform (a Windows app cannot run its `.exe` on a Linux host), and plugins cannot read files beside the app.
+
+## WSL
+
+Upstream's `wsl` plugin (off in `../plugins/pi-rune-skip.txt`) finds OpenCode in a WSL distribution and runs `opencode serve --hostname 0.0.0.0 --port <port>` in the foreground with a password it picks, with no tunnel. For Pi Rune it could reuse the probe and install scripts from `../plugins/ssh/command.js` (run through `wsl.exe -d <distro> sh -l -s` instead of `ssh`) to put the release bridge in the distro. Running it in the foreground would also need the bridge to take a password outside `--service` mode, which it does not today.
