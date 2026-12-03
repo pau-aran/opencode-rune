@@ -14,7 +14,7 @@ import {
   type WorktreeCreateInput,
   type WorktreeRemoveInput,
 } from "../local/projects";
-import { detectAvailableShells } from "../local/shell";
+import { detectAvailableShells, ShellPreference } from "../local/shell";
 import {
   getVcsBase,
   getVcsBranches,
@@ -45,7 +45,8 @@ const TICKET_SOCKET_PATTERN = new URLPattern({ pathname: "/api/experimental/pers
 export function createWorkspace(events: EventBus, stateDirectory?: string, piHistory?: () => Promise<readonly PiHistoryFolder[]>) {
   const projects = new ProjectRegistry(events, { stateDirectory });
   const watcher = new FileWatcher(events);
-  const ptys = new PersistentPtyManager(events);
+  const shell = new ShellPreference(stateDirectory);
+  const ptys = new PersistentPtyManager(events, shell);
 
   const projectPattern = new URLPattern({ pathname: "/api/project/:projectID" });
   const fsReadPattern = new URLPattern({ pathname: "/api/fs/read/*" });
@@ -312,6 +313,27 @@ export function createWorkspace(events: EventBus, stateDirectory?: string, piHis
       handle: async () => {
         const shells = await detectAvailableShells();
         return Response.json(shells satisfies Json200<"/api/config/shell", "get">);
+      },
+    },
+    // Pi keeps its own config; the only OpenCode setting served is the terminal shell from Settings.
+    {
+      method: "GET",
+      pattern: new URLPattern({ pathname: "/api/config" }),
+      handle: () => {
+        const picked = shell.get();
+        const body = (picked ? [{ type: "document", info: { shell: picked } }] : []) satisfies Json200<"/api/config", "get">;
+        return Response.json(body);
+      },
+    },
+    {
+      method: "PATCH",
+      pattern: new URLPattern({ pathname: "/api/experimental/config" }),
+      handle: async (request) => {
+        const patch = await readJsonBody<{ shell?: unknown }>(request);
+        if (!patch || (patch.shell !== null && typeof patch.shell !== "string")) return jsonError(400, "Expected { shell: string | null }");
+        shell.set(patch.shell);
+        events.publish("config.updated", {});
+        return new Response(null, { status: 204 });
       },
     },
 

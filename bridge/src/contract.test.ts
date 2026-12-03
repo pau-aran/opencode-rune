@@ -50,7 +50,7 @@ const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     endpoint: "GET /api/config",
     kind: "empty-array",
     path: "$",
-    reason: "Pi manages its own config files; bridge serves [] (src/routes/boot.ts, contract/boot-requests.md).",
+    reason: "Pi manages its own config files; bridge serves [] until a terminal shell is picked (src/routes/workspace.ts, contract/boot-requests.md).",
   },
   {
     endpoint: "GET /api/experimental/automation",

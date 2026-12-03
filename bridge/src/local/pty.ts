@@ -3,7 +3,7 @@ import { basename } from "node:path";
 import type { EventBus } from "../events";
 import type { components } from "../opencode-api";
 import { resolveRealDirectory } from "./git";
-import { defaultShellCommand } from "./shell";
+import { defaultShellCommand, type ShellPreference } from "./shell";
 
 type Schemas = components["schemas"];
 export type PersistentPtyInfo = Schemas["PersistentPty.Info"];
@@ -63,7 +63,10 @@ export class PersistentPtyManager {
   private exiting = new Set<Promise<unknown>>();
   private counter = 0;
 
-  constructor(private events: EventBus) {}
+  constructor(
+    private events: EventBus,
+    private shell?: ShellPreference,
+  ) {}
 
   /** List all persistent PTYs belonging to `sessionID`. */
   listForSession(sessionID: string): PersistentPtyInfo[] {
@@ -82,7 +85,7 @@ export class PersistentPtyManager {
 
   /** Spawn a new persistent PTY attached to `sessionID`. */
   async create(sessionID: string, input: PersistentPtyCreateInput): Promise<PersistentPtyInfo> {
-    const command = input.command?.trim() || (await defaultShellCommand());
+    const command = input.command?.trim() || (await defaultShellCommand(this.shell?.get()));
     const args = input.args ?? [];
     const cwd = await resolveRealDirectory(input.cwd?.trim() || process.cwd());
     const cols = Math.max(1, input.size?.cols ?? 80);

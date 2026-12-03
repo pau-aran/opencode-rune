@@ -9,7 +9,6 @@ import { createPiControlRoutes } from "./routes/pi-control";
 import { createSessionRoutes } from "./routes/session";
 import type { PtySocketData } from "./local/pty";
 import type { components } from "./opencode-api";
-import { bootResponses } from "./routes/boot";
 import { createWorkspace } from "./routes/workspace";
 import { createCatalogRoutes } from "./routes/catalog";
 import { declinedRoutes } from "./routes/declined";
@@ -51,11 +50,6 @@ export function startBridgeServer(options: {
     ...createFormRoutes(runtime.extensionUI),
     ...browser.routes,
     ...declinedRoutes,
-    ...Object.entries(bootResponses).map(([pathname, response]) => ({
-      method: "GET",
-      pattern: new URLPattern({ pathname }),
-      handle: () => Response.json(response()),
-    })),
   ];
 
   function serverInfo(_: Request, server: Bun.Server<PtySocketData>) {
