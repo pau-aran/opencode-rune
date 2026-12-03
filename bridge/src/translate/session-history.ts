@@ -64,7 +64,7 @@ export function transcriptExecutionTimes(messages: readonly Message[]): Pick<Sch
 /** Use a Pi session name when set; otherwise use the first prompt as a local title. */
 export function openCodeSessionInfo(summary: PiSessionSummary, projectID: string, parentID?: string): Schemas["Session.Info"] {
   return {
-    id: openCodeSessionId(summary.id), projectID, parentID,
+    id: openCodeSessionId(summary.id), agent: "pi", projectID, parentID,
     location: { directory: summary.cwd },
     time: { created: summary.createdAt, updated: summary.lastActivityAt },
     title: summary.name ?? summary.firstUserMessage?.trim().replace(/\s+/g, " ").slice(0, 80),
