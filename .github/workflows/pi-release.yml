@@ -5,6 +5,10 @@ name: Pi Rune Release
 # GitHub release named after the tag. release.yml needs Anomaly's blacksmith runners and signing
 # secrets, which this fork doesn't have.
 #
+# Then it writes the update feed for that release into `docs/release` on `main`, which GitHub
+# Pages serves (`.github/release/pi-publish-feed.sh`), signed with the `PI_RUNE_UPDATE_KEY`
+# secret, so installed builds update to it.
+#
 #   git tag v0.1.0 && git push origin v0.1.0
 
 on:
@@ -20,9 +24,12 @@ defaults:
 
 env:
   CARGO_INCREMENTAL: "0"
-  # `local` keeps the updater off: release builds read Anomaly's feed (anoma.ly), and on Linux
-  # would replace this build with OpenCode (Rune).
-  OPENCODE_RUNE_BUILD_CHANNEL: local
+  # `dev` turns the updater on: it reads Pi Rune's feed (features/updater/src/protocol.rs).
+  OPENCODE_RUNE_BUILD_CHANNEL: dev
+  # The id and scheme every release before the updater had (channel `local`), so a new release
+  # installs over them rather than beside them (crates/win-install/src/product.rs).
+  OPENCODE_RUNE_BUNDLE_ID: dev.pauaran.pi-rune.dev
+  OPENCODE_RUNE_URL_SCHEME: pi-rune-dev
 
 jobs:
   build:
@@ -82,6 +89,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
       - uses: actions/download-artifact@v5
         with:
           path: out
@@ -94,3 +104,17 @@ jobs:
           rm -f SHA256SUMS
           sha256sum -- * > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Pi Rune $GITHUB_REF_NAME" --generate-notes -- *
+      - name: Publish the update feed
+        env:
+          PI_RUNE_UPDATE_KEY: ${{ secrets.PI_RUNE_UPDATE_KEY }}
+        run: |
+          bash .github/release/pi-publish-feed.sh out docs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/release
+          git commit -m "Publish the $GITHUB_REF_NAME update feed [skip ci]"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

@@ -15,13 +15,21 @@ use std::time::Duration;
 #[cfg_attr(not(any(target_os = "macos", target_os = "linux", windows)), allow(unused_imports))]
 pub use super::protocol::DEFAULT_SERVICE_URL;
 
-/// The feed Windows builds read: the release workflow publishes each signed build's install
-/// folder there as target `windows-x64-zst` / `windows-arm64-zst` (plus legacy `.zip` targets
-/// `windows-x64` / `windows-arm64`). Only a build that the release's publisher signed reads it
-/// (`windows::EXPECTED_PUBLISHER`); a debug build reaches a local feed through
+/// The feed Windows builds read: `pi-release.yml` publishes each build's install folder there as
+/// target `windows-x64-zst` (plus the legacy `.zip` target `windows-x64`). Every release build
+/// (channel other than `local`) reads it; a debug build reaches a local feed through
 /// `OPENCODE_RUNE_UPDATE_FEED` instead.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const WINDOWS_SERVICE_URL: &str = DEFAULT_SERVICE_URL;
+
+/// The ed25519 public key whose private half signs every manifest the feed serves:
+/// `pi-release.yml` signs `<channel>.json` into `<channel>.json.sig` (64 raw bytes) with the
+/// `PI_RUNE_UPDATE_KEY` secret. Pi Rune's builds aren't Authenticode-signed, so this signature,
+/// and the archive SHA-256 the signed manifest names, is what an update is trusted by.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub const FEED_PUBLIC_KEY: [u8; 32] = [
+    0x76, 0x52, 0xfb, 0xb8, 0x0c, 0x3f, 0x15, 0xd9, 0x12, 0x68, 0xba, 0xce, 0x0a, 0x3c, 0x1c, 0x94, 0x78, 0x4c, 0xf6, 0x5f, 0x85, 0xea, 0x47, 0xd6, 0x45, 0xee, 0x41, 0xbd, 0x6e, 0x0b, 0x9b, 0x21,
+];
 
 /// The first check waits this long after launch, so it never competes with the first frames.
 pub const INITIAL_DELAY: Duration = Duration::from_secs(10);
@@ -65,7 +73,8 @@ pub fn preferred_targets() -> &'static [&'static str] {
     }
 }
 
-/// The one channel this app ships on: `https://anoma.ly/release/opencode/desktop-rune/dev.json`.
+/// The one channel this app ships on:
+/// `https://pau-aran.github.io/pi-rune/release/opencode/desktop-rune/dev.json`.
 /// There is no stable channel, so no build switches channels by itself.
 pub const CHANNEL: &str = "dev";
 
