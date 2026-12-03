@@ -5,7 +5,7 @@ use std::cell::RefCell;
 
 use opencode_kernel::AppFeedback;
 use rune::Tx;
-use rune_luau::Data;
+use opencode_plugin_runtime::js::{Data, map};
 
 use super::cx::{self, Request};
 use crate::App;
@@ -85,6 +85,8 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
             }
             if key == "review:changes" {
                 crate::plugin_host::native::diff::open_review(app, &sid);
+            } else if key == crate::files::data::OPEN_TAB_KEY {
+                crate::plugin_host::native::files::on_open_picker(app, &sid, background);
             }
         }
         Request::TogglePanel { panel, session, instance, instant } => {
@@ -327,7 +329,7 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
                         if w > 0 && h > 0 && decoded_bytes <= MAX_CLIPBOARD_DECODED_BYTES {
                             let id = app.plugins.shared.images.borrow_mut().add(&plugin, img.png(), 0, 0);
                             if id != 0 {
-                                services::map([
+                                map([
                                     ("image", Data::Integer(i64::from(id))),
                                     ("width", Data::Integer(i64::from(w))),
                                     ("height", Data::Integer(i64::from(h))),
@@ -605,7 +607,7 @@ pub fn dismiss_dialog(app: &mut App, tx: &mut Tx) {
     close_dialog_overlay(app, tx);
     let found = app.plugins.running().find_map(|(i, p)| (p.half.id == open.plugin).then(|| p.half.contribs.borrow().dialogs.iter().find(|c| c.spec.id == open.id).and_then(|c| c.f("onDismiss").cloned()).map(|f| (i, f))).flatten());
     if let Some((i, f)) = found {
-        super::commands::spawn(app, i, &f, (), tx);
+        super::commands::spawn(app, i, &f, &[], tx);
     }
 }
 

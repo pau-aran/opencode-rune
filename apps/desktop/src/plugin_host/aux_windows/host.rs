@@ -45,7 +45,7 @@ type QueuedAuxRequests = HashMap<u64, Vec<(Rc<str>, crate::plugin_host::cx::Requ
 thread_local! {
     /// UI-thread mailbox of freshly rendered `El` subtrees keyed by process-wide unique `mailbox_key`.
     static MAILBOX: RefCell<HashMap<u64, El>> = RefCell::new(HashMap::new());
-    /// Active `(parent_app, optional_aux_waker)` while rendering an auxiliary window's Luau `render`.
+    /// Active `(parent_app, optional_aux_waker)` while rendering an auxiliary window's JS `render`.
     static AUX_RENDER_CTX: RefCell<Option<(AppHandle<App>, Option<rune::Waker>)>> = const { RefCell::new(None) };
     /// UI-thread fallback queue for any `cx::Request`s raised outside the UI trampoline.
     static PENDING_FORWARD: RefCell<QueuedAuxRequests> = RefCell::new(HashMap::new());
@@ -90,7 +90,7 @@ pub(super) fn with_aux_render_context<R>(
     f()
 }
 
-/// Active `(parent_app, aux_waker)` when the current Luau render is building an auxiliary window.
+/// Active `(parent_app, aux_waker)` when the current plugin render is building an auxiliary window.
 pub fn aux_render_context() -> Option<(AppHandle<App>, Option<rune::Waker>)> {
     AUX_RENDER_CTX.with(|cell| cell.borrow().clone())
 }

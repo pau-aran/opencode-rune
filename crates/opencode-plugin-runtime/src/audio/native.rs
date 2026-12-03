@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rune_luau::{Completer, Data};
+use rune_psychoscript::{Completer, Data};
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 use super::AudioSource;

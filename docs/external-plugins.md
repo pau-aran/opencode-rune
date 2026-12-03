@@ -1,38 +1,38 @@
 # Plugins in their own repository
 
-A Pi Rune plugin does not have to live in this repository. It is a folder of `--!strict` Luau and a `plugin.toml`; the app loads it from disk, with no build step and no change to Pi Rune. This page covers developing one in a repository of its own and installing it. How to write the plugin itself is in [`writing-a-plugin.md`](../crates/opencode-plugin-spec/docs/writing-a-plugin.md); the API is in [`api.md`](../crates/opencode-plugin-spec/docs/api.md).
+A Pi Rune plugin does not have to live in this repository. It is a folder of Psychoscript JavaScript (CommonJS) and a `plugin.toml`; the app loads it from disk, with no build step and no change to Pi Rune. This page covers developing one in a repository of its own and installing it. How to write the plugin itself is in [`writing-a-plugin.md`](../crates/opencode-plugin-spec/docs/writing-a-plugin.md); the API is in [`api.md`](../crates/opencode-plugin-spec/docs/api.md).
 
-## Luau plugin or Pi extension
+## Plugin or Pi extension
 
 | You want | Build | Lives in | Installed with |
 |---|---|---|---|
-| UI in the app: a pane, dialog, settings page, command, toast | A Luau plugin | The app | A plugin folder (below) |
+| UI in the app: a pane, dialog, settings page, command, toast | A plugin | The app | A plugin folder (below) |
 | A tool the model calls during a turn, or a hook on Pi's events | A Pi extension (TypeScript) | The Pi process | `pi install <source>` |
 | Both | One of each, talking through `pi.*` events | Both | Both |
 
-A Pi extension reaches the app only through the bridge: `ui.select`, `confirm`, `input` and `editor` become forms, `ui.notify` a toast, and `setWidget`, `setTitle` and `pi.sendMessage` become `pi.*` events a Luau plugin can draw ([`bridge/docs/extensions.md`](../bridge/docs/extensions.md)). Most integrations (a ticket list, a status pane, a viewer) need only the Luau plugin.
+A Pi extension reaches the app only through the bridge: `ui.select`, `confirm`, `input` and `editor` become forms, `ui.notify` a toast, and `setWidget`, `setTitle` and `pi.sendMessage` become `pi.*` events a plugin can draw ([`bridge/docs/extensions.md`](../bridge/docs/extensions.md)). Most integrations (a ticket list, a status pane, a viewer) need only the plugin.
 
 ## Repository layout
 
 ```text
 my-plugin/
   plugin.toml
-  init.luau          # window half
-  app.luau           # optional app half (processes, server sources, menu bar)
-  *.luau             # local modules, required as @self/<name>
+  init.js            # window half
+  app.js             # optional app half (processes, server sources, menu bar)
+  *.js               # local modules, required as @self/<name>
   locales/en.json    # optional
   icons/*.svg        # optional
-  .luaurc            # editor only: strict mode and the @opencode aliases
+  tsconfig.json      # editor only: copied from this repo's plugins/
   types/             # editor only: copied from this repo's plugins/types/
-  opencode.d.luau    # editor only: copied from this repo's plugins/
+  opencode.d.ts      # editor only: copied from this repo's plugins/
 ```
 
-The app reads only `plugin.toml`, `*.luau`, `.luaurc`, `locales/*.json` and `icons/*.svg`, but it walks **every** folder under the plugin's root that does not start with `.` (`crates/opencode-plugin-runtime/src/sources.rs`, `kept` and `walk`), and every `*.luau` it finds counts towards the trust hash. Keep `node_modules/`, a Pi extension's sources, or anything large out of the plugin folder: put the plugin in a subfolder (`plugin/`) when the repository holds more than the plugin.
+The app reads only `plugin.toml`, `*.js`, `*.json` and `icons/*.svg`, but it walks **every** folder under the plugin's root that does not start with `.` (`crates/opencode-plugin-runtime/src/sources.rs`, `kept` and `walk`), and every `*.js` and `*.json` it finds counts towards the trust hash. Keep `node_modules/`, a Pi extension's sources, or anything large out of the plugin folder: put the plugin in a subfolder (`plugin/`) when the repository holds more than the plugin.
 
-For type checking outside this repository, copy `plugins/opencode.d.luau`, `plugins/types/` and `plugins/.luaurc` next to the plugin and run:
+For type checking outside this repository, copy `plugins/opencode.d.ts`, `plugins/types/` and `plugins/tsconfig.json` next to the plugin, point the `include` globs at its files, and run:
 
 ```sh
-luau-lsp analyze --platform=standard --definitions=@opencode=opencode.d.luau .
+tsc --noEmit -p tsconfig.json
 ```
 
 Copy them again when you target a newer `contract`. They are generated from `contract.json` (`cargo run -p opencode-plugin-spec -- --write`).
@@ -46,7 +46,7 @@ pi-rune --plugin-dir ~/dev/my-plugin --plugin-hot
 - `--plugin-dir` takes one plugin folder or a folder of plugin folders, for this launch only. It runs without asking for trust.
 - `--plugin-hot` reloads the plugin in place when a file is saved. A debug build (`cargo run -p opencode-desktop -- --plugin-dir ...`) reloads without it.
 - `--plugin-index` prints every plugin, where it ran from, its state and what it contributed.
-- `warn(...)` and errors go to the plugin console (the `debug` plugin shows it).
+- `console.warn(...)` and errors go to the plugin console (the `debug` plugin shows it).
 
 The binary is `pi-rune` when installed with `scripts/install-local.sh`, and `target/<profile>/opencode-desktop` when built with Cargo ([`building.md`](building.md)).
 
@@ -77,4 +77,4 @@ There is no registry. Teammates clone the repository and link or copy the plugin
 
 ## Secrets
 
-Keep tokens out of `Store` and out of the repository. Use the `Secrets` service (OS keyring, namespaced per plugin, fails closed when no keyring is available) and check `Secrets:Available()` first.
+Keep tokens out of `Store` and out of the repository. Use the `Secrets` service (OS keyring, namespaced per plugin, fails closed when no keyring is available) and check `Secrets.Available()` first.

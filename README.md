@@ -111,7 +111,7 @@ For full build instructions on **macOS, Windows, and Linux**, running developmen
 ## Configuration & data
 
 - **App data directory:** Pi Rune stores its own settings apart from Pi in `~/.local/share/pi-rune` (Linux), `~/Library/Application Support/pi-rune` (macOS), or `%APPDATA%\pi-rune` (Windows). Debug builds use `pi-rune.debug`.
-- **Plugins:** develop a Luau plugin in its own repository and install it from the data directory's `plugins/` folder; see [`docs/external-plugins.md`](docs/external-plugins.md).
+- **Plugins:** develop a plugin in its own repository and install it from the data directory's `plugins/` folder; see [`docs/external-plugins.md`](docs/external-plugins.md).
 - **Throwaway profile:** set `RUNE_DIRS_ROOT=<folder>` to keep all app data under a single directory.
 - **Bridge options:**
   - `PI_RUNE_PI_BIN` — path to the `pi` executable (defaults to `pi` on `PATH`).

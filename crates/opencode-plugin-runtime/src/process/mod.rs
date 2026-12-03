@@ -5,7 +5,7 @@
 //! The app's thread only queues a spawn: a long-lived supervisor thread starts the process and
 //! the threads that read its output and wait for it, so no thread starts on the app's thread
 //! (on Windows that runs every library's thread-attach code under the loader lock). Output and
-//! the exit go to the sink the Luau `Process` service passed, which wakes the window. A process
+//! the exit go to the sink the JS `Process` service passed, which wakes the window. A process
 //! at rest costs the app's thread nothing.
 //!
 //! Each process's life is one explicit machine ([`Life`]) behind one lock that the app's thread

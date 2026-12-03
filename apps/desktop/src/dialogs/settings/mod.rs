@@ -200,6 +200,10 @@ impl SettingsHost for App {
         App::set_pinch_zoom(self, on, tx);
     }
 
+    fn set_keep_service_running(&mut self, enabled: bool) {
+        App::set_keep_service_running(self, enabled);
+    }
+
     fn set_scheme(&mut self, scheme: Scheme, tx: &mut Tx) {
         App::set_scheme(self, scheme, tx);
     }
@@ -590,6 +594,18 @@ impl SettingsHost for App {
         crate::page_sign_in::sign_out();
     }
 
+    fn on_server_shell_changed(&mut self, key: &ServerKey) {
+        let base = if *key == *crate::servers::runtime::active(self) {
+            match &*self.source {
+                crate::Source::Live { server, .. } => Some(server.base.as_str()),
+                crate::Source::Fixture => None,
+            }
+        } else {
+            None
+        };
+        crate::terminal::invalidate_terminal_shell(self, base);
+    }
+
     fn before_settings_open(&mut self) {
         self.close_picker(false);
         self.close_switcher(false);
@@ -612,6 +628,25 @@ impl SettingsHost for App {
         if matches!(*self.route, crate::Route::Session { .. }) {
             tx.focus("settings", tx.focus_visible());
         }
+    }
+
+    fn on_settings_changed(&mut self) {
+        crate::background_notice::sync_keep_running(self.settings.keep_service_running);
+        if !self.window.id.is_empty() {
+            crate::windows::sync_settings(&self.window.id, &self.settings);
+        }
+    }
+
+    fn is_settings_window(&self) -> bool {
+        self.window.is_settings()
+    }
+
+    fn can_pop_out_settings(&self) -> bool {
+        App::can_pop_out_settings(self)
+    }
+
+    fn pop_out_settings(&mut self, tx: &mut Tx) -> bool {
+        App::pop_out_settings(self, tx)
     }
 
     fn open_external(&mut self, url: &str, tx: &mut Tx) {
