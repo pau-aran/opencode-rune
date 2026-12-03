@@ -121,7 +121,7 @@ Release tags (`v*.*.*`) are built and published automatically by [`.github/workf
 
 | Variable | Purpose |
 | --- | --- |
-| `PI_RUNE_PI_BIN` | Override the `pi` executable path (defaults to `pi` on `PATH`). |
+| `PI_RUNE_PI_BIN` | Override the `pi` executable path (defaults to your `pi`, else a downloaded latest release). |
 | `PI_RUNE_MAX_PROCESSES` | Maximum pooled `pi --mode rpc` processes (default `4`). |
 | `PI_RUNE_IDLE_MS` | Idle process eviction timeout in milliseconds (default `300000`). |
 | `RUNE_DIRS_ROOT` | Redirect all app directories under a single folder. |

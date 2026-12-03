@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
+import { piBin } from "../../pi/download";
 import { resolvePiCommand } from "../../pi/rpc";
 
 /** A credential change via Pi's CLI, without forwarding terminal output or credentials. */
@@ -35,7 +36,7 @@ function stepKeyPrompt(state: KeyPrompt, chunk: string): { state: KeyPrompt; eff
 export async function changePiCredential(change: PiCredentialChange): Promise<PiCredentialResult> {
   const env = { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" };
   const cwd = process.cwd();
-  const bin = process.env.PI_RUNE_PI_BIN ?? "pi";
+  const bin = piBin();
   const command = (args: string[]) => {
     const resolved = resolvePiCommand(bin, cwd, env, args);
     return [resolved.command, ...resolved.args];
