@@ -4,6 +4,7 @@ pub mod app_half;
 pub(crate) mod boot;
 pub(crate) mod dormant;
 mod first_screen;
+pub(crate) mod git_link;
 pub(crate) mod hot;
 pub(crate) mod install;
 pub(crate) mod lifecycle;
