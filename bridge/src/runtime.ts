@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { readFile, rename as renameFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename as renameFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { FileEntry, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { CatalogStore } from "./catalog/store";
 import { EventBus } from "./events";
@@ -18,6 +19,7 @@ import {
   activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, transcriptExecutionTimes,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
 } from "./translate/session-history";
+import { buildPiSessionImport } from "./translate/session-import";
 import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
 
 type Schemas = components["schemas"];
@@ -170,6 +172,43 @@ export function createBridgeRuntime(
       ...(model ? { model } : {}),
     }, id, info.location);
     return info;
+  }
+
+  /** Materialize an exported OpenCode `{ info, messages }` transcript as a new Pi v3 session file. */
+  async function importSession(
+    directory: string,
+    rawInfo: Record<string, unknown>,
+    rawMessages: readonly unknown[],
+  ): Promise<SessionInfo> {
+    const location = await resolveLocation(directory);
+    const id = `ses_${randomBytes(16).toString("hex")}`;
+    const imported = buildPiSessionImport(id, location.directory, rawInfo, rawMessages);
+    const sessionDir = await pool.sessions.sessionDirectory(location.directory);
+    await mkdir(sessionDir, { recursive: true, mode: 0o700 });
+    const fileTimestamp = imported.header.timestamp.replace(/[:.]/g, "-");
+    const target = join(sessionDir, `${fileTimestamp}_${id}.jsonl`);
+    const temp = `${target}.${process.pid}.tmp`;
+    await writeFile(temp, imported.jsonl, { mode: 0o600 });
+    await renameFile(temp, target);
+    if (imported.aliases.size) {
+      const aliasTarget = aliasPath(target);
+      const aliasTemp = `${aliasTarget}.${process.pid}.tmp`;
+      await writeFile(aliasTemp, JSON.stringify(Object.fromEntries(imported.aliases)), { mode: 0o600 });
+      await renameFile(aliasTemp, aliasTarget);
+    }
+    const saved = await findSession(id, location.directory);
+    if (!saved) throw new Error(`Imported Pi session not indexed: ${id}`);
+    const details = await sessionDetails(saved);
+    events.publish("session.created", {
+      sessionID: id,
+      projectID: details.projectID,
+      location: details.location,
+      slug: id,
+      version,
+      title: details.title,
+      subpath: "",
+    }, id, details.location);
+    return details;
   }
 
   async function sessionMessages(session: RuntimeSession): Promise<Message[]> {
@@ -518,7 +557,7 @@ export function createBridgeRuntime(
   return {
     events, pool, catalog, extensionUI, catalogPool: { acquire, sessions: pool.sessions },
     resolveSessionCwd: async (id: string) => (await findSession(id))?.info.location.directory,
-    createSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
+    createSession, importSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
     markSessionViewed, sessionStatus, waitForSessionStatus, openSessionTab, close,
     sessionIsActive: (id: string) => runs.has(id),
     pendingInbox: (id: string): InboxUser[] => runs.get(id)?.inbox.map(input => input.item) ?? [],

@@ -507,6 +507,20 @@ impl Feature<App> for ProjectsFeature {
                 |s, tx| s.open_project_dialog(tx),
             ),
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        builder.add_command(
+            CommandEntry::<App>::from_key(
+                "session.import",
+                opencode_i18n::key!("command.session.import"),
+                crate::commands::order::IMPORT,
+                |s, tx| {
+                    let Some(dir) = import_directory(s) else { return };
+                    s.import_session(&dir, tx);
+                },
+            )
+            .section("session")
+            .when(|s| !s.project_state.import.importing() && s.can_write() && import_directory(s).is_some()),
+        );
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "project.copyID",
@@ -563,6 +577,22 @@ impl Feature<App> for ProjectsFeature {
             })
             .after("servers.health");
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn import_directory(s: &App) -> Option<String> {
+    let from_route = match &*s.route {
+        Route::Session { id, .. } => s.session(id).map(|info| info.directory.as_str()).filter(|d| !d.is_empty()),
+        Route::Home => s.home_selected().map(|p| p.directory.as_str()).filter(|d| !d.is_empty()),
+        _ => None,
+    };
+    from_route
+        .or_else(|| {
+            let dir = s.draft_dir();
+            (!dir.is_empty()).then_some(dir)
+        })
+        .or_else(|| s.last_used_project().map(|p| p.directory.as_str()).filter(|d| !d.is_empty()))
+        .map(str::to_owned)
 }
 
 rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
