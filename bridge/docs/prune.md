@@ -68,7 +68,7 @@ Bridge answers are from `src/routes/declined.ts`, `src/routes/session.ts` and `s
 | `goal` | **dead** | The bridge answers `opencode.goal/get` with `null` to hide the pill. `/goal` commands use `POST …/command` → 501. | 425 | 8 |
 | `usage` | **dead** | `usage/limits` → `data: null` (signed out). The OpenCode Go and Console budgets don't exist for Pi. | 1,514 | 4 |
 | `pairing` | **dead** | Settings › Pairing is visible (snapshot) and pairs through OpenCode's background service | 1,250 | 13 |
-| `ssh` | **dead** | "Add SSH server" starts OpenCode on a remote host, not the bridge | 1,941 | 15 |
+| `ssh` | **live** (back on) | "Add SSH server" starts the Pi Rune bridge on the host (`remote-ssh.md`) | 1,941 | 15 |
 | `wsl` | **dead** (Windows only, `os = ["windows"]`) | Starts OpenCode servers in WSL distros | 2,594 | 10 |
 | `btw` | **dead** | `/btw` posts `…/generate` → 501 | 937 | 11 |
 | `sources` | **dead** | Draws OpenCode web-search tool parts, which Pi doesn't emit | 688 | 7 |
