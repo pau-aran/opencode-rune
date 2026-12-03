@@ -4,7 +4,7 @@ This folder (`bridge/`) is a bridge that serves OpenCode's `/api` to the Pi Rune
 
 ## Boundaries
 
-- **Pi stays unmodified.** Spawn the `pi` on `PATH` (override: `PI_RUNE_PI_BIN`). Import only *types* from `@earendil-works/pi-coding-agent`.
+- **Pi stays unmodified.** Spawn `piBin()` (`src/pi/download.ts`): `PI_RUNE_PI_BIN`, else the user's `pi`, else Pi's latest standalone release, which the bridge downloads. Import only *types* from `@earendil-works/pi-coding-agent`.
 - **Pi Rune is the client we must satisfy.** The app is the rest of this repository (`../apps`, `../crates`, `../features`), merged regularly from upstream. Read it to learn what Pi Rune sends and parses. Bridge work leaves files outside `bridge/` unchanged: every edit there is a future merge conflict.
 - **The contract is `contract/opencode-openapi.json`.** `src/opencode-api.d.ts` is generated from it: regenerate with `bun run gen:api`, never hand-edit. Type every response body and event against it.
 - **Unsupported features answer `501` JSON.** Pi Rune then hides the feature. An HTML or empty-`200` answer makes Pi Rune treat the server as "not OpenCode".

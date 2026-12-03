@@ -11,6 +11,7 @@ import {
 } from "../pi/index";
 import { isThinkingLevel, type ModelRef, type PiThinkingLevel } from "../catalog/map";
 import { CatalogStore } from "../catalog/store";
+import { piMissingMessage } from "../pi/download";
 import { createIntegrationRoutes } from "./integration";
 
 type Schemas = components["schemas"];
@@ -201,11 +202,11 @@ function sessionNotFound(sessionID: string): Response {
 }
 
 function serviceUnavailable(error: unknown): Response {
-  const message = error instanceof PiPoolClosedError
+  const message = piMissingMessage() ?? (error instanceof PiPoolClosedError
       ? "Pi process pool is closed"
       : error instanceof PiProcessError
         ? "Pi process is unavailable"
-        : "Pi catalog is unavailable";
+        : "Pi catalog is unavailable");
   const body: Schemas["ServiceUnavailableErrorEncoded"] = { _tag: "ServiceUnavailableError", message };
   return Response.json(body, { status: 503 });
 }

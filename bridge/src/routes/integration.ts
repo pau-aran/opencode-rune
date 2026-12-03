@@ -2,6 +2,7 @@ import type { CatalogStore } from "../catalog/store";
 import { changePiCredential, type PiCredentialChange } from "../catalog/provider/auth";
 import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
+import { piMissingMessage } from "../pi/download";
 import type { components, operations } from "../opencode-api";
 import type { CatalogRoute } from "./catalog";
 import { createPackageRoutes } from "./packages";
@@ -127,7 +128,7 @@ function integrationNotFound(id: string): Response {
 
 function catalogUnavailable(): Response {
   const body: components["schemas"]["ServiceUnavailableErrorEncoded"] = {
-    _tag: "ServiceUnavailableError", message: "Pi catalog is unavailable",
+    _tag: "ServiceUnavailableError", message: piMissingMessage() ?? "Pi catalog is unavailable",
   };
   return Response.json(body, { status: 503 });
 }
