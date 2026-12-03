@@ -15,7 +15,7 @@ import {
 import { createExtensionEvents } from "./translate/extension-events";
 import { createExtensionUI } from "./translate/extension-ui";
 import {
-  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, transcriptExecutionTimes,
+  activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, piSessionModel, transcriptExecutionTimes,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
 } from "./translate/session-history";
 import { openStreamingAssistant, stepSessionStream, type SessionStreamInput, type SessionStreamState } from "./translate/session-stream";
@@ -194,9 +194,7 @@ export function createBridgeRuntime(
     const { entries, messages } = await sessionTranscript(session);
     // packages/app/src/composer/submit.ts compares the pick against the saved session model.
     // Pi restores these settings from the active branch, not from its global default.
-    const selected = entries.findLast(entry => entry.type === "model_change");
-    const thinking = entries.findLast(entry => entry.type === "thinking_level_change");
-    const model = selected ? { id: selected.modelId, providerID: selected.provider, variant: thinking?.thinkingLevel } : session.info.model;
+    const model = piSessionModel(entries) ?? session.info.model;
     const tail = messages.at(-1);
     const run = runs.get(session.info.id);
     const viewed = meta.getViewedAt(session.info.id);
