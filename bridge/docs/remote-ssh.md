@@ -29,6 +29,8 @@ On connect, the plugin runs on the host, over the same `ssh` connection:
 
 The bridge keeps running on the host after Pi Rune disconnects, like upstream's service; the next connect reuses it. Stop it with `kill $(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' ~/.pi-rune/ssh/service.json)`.
 
+On hosts where systemd-logind kills a user's processes at logout (`KillUserProcesses=yes`), the bridge stops when the `ssh` session ends; the next connect starts it again.
+
 `--service-file` keeps the registration out of `$XDG_STATE_HOME/opencode/`, where the host's own OpenCode (or a local Pi Rune) keeps its `service.json`. The bridge's own state (`projects.sqlite`) is the host's usual `$XDG_STATE_HOME/pi-rune/`.
 
 ## How the version is matched
@@ -43,6 +45,18 @@ scp /tmp/pi-rune-bridge host:.pi-rune/ssh/<version>/pi-rune-bridge
 ```
 
 Without it the connect fails with "unpublished" and names the version.
+
+## Checked end to end (2026-12-03)
+
+The host was a Docker container (`node:22-bookworm`, `openssh-server`, Pi 1.7.0 from npm, a `models.json` provider pointing at `tools/fake-llm.ts`), reached as `ssh -F <config> <alias>` with a throwaway key; the bridge was a `bun-linux-x64-baseline` compile installed by the install script from a local HTTP server. In a dev build of Pi Rune (`--server` to a local bridge reporting the same version):
+
+- Settings › Servers › Add server › Add SSH server added the host; it showed ready, and after a relaunch it reconnected by itself to the bridge left running.
+- Home › the host › add project listed the host's home folder and opened `~/proj`.
+- A prompt ran in Pi on the host (its session file is under the host's `~/.pi/agent/sessions/`, the read tool read the host's file).
+- A terminal tab opened a shell on the host as its user, in `~/proj`.
+- With a version that has no release, the connect fails as `unpublished` (GitHub's 404) and does not retry.
+
+Known gap: a session tab restored at launch, before the SSH server has reconnected, stays empty (model "unknown"); opening the session again from the sidebar loads it.
 
 ## Considered and not chosen
 
