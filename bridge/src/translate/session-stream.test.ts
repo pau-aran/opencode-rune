@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { JsonAgentSessionEvent, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
-import { openCodeUsage, toOpenCodeMessages } from "./session-history";
-import { stepSessionStream, type TranslatedSessionEvent } from "./session-stream";
+import { openCodeUsage, toOpenCodeMessages } from "./session/history";
+import { stepSessionStream, type TranslatedSessionEvent } from "./session/stream";
 
 async function replayPiTurn(fixture: string) {
   const text = await Bun.file(new URL(`./fixtures/${fixture}`, import.meta.url)).text();

@@ -3,7 +3,7 @@ import { delimiter, join, resolve } from "node:path";
 import skillMarkdown from "../../skills/pi-rune/SKILL.md" with { type: "text" };
 import browserExtensionSource from "./browser/extension.ts" with { type: "text" };
 import type { PiPoolOptions } from "./pi/index";
-import { openCodeSessionId } from "./translate/session-history";
+import { openCodeSessionId } from "./translate/session/history";
 
 /** Bundled `skills/pi-rune/SKILL.md` text for `--skill` output and compiled bridge binaries. */
 export const PI_RUNE_SKILL_MARKDOWN: string = skillMarkdown;

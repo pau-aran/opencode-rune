@@ -150,7 +150,7 @@ const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     endpoint: "GET /api/session/{sesID}/message",
     kind: "missing-key",
     path: "$.data[type=assistant].content[type=tool].time.ran",
-    reason: "Pi JSONL records assistant and toolResult timestamps without a separate tool start timestamp (src/translate/session-history.ts).",
+    reason: "Pi JSONL records assistant and toolResult timestamps without a separate tool start timestamp (src/translate/session/history.ts).",
   },
 
   // Workspace & SSE details
