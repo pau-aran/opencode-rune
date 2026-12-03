@@ -156,7 +156,7 @@ export function createBridgeRuntime(
     const now = Date.now();
     if (parentID) meta.setParent(id, parentID);
     const info: SessionInfo = {
-      id, title, projectID: location.project.id, location: { directory: location.directory },
+      id, title, agent: "pi", projectID: location.project.id, location: { directory: location.directory },
       time: { created: now, updated: now },
       ...(parentID ? { parentID } : {}),
       ...(model ? { model } : {}),
@@ -172,27 +172,38 @@ export function createBridgeRuntime(
     return info;
   }
 
-  async function sessionMessages(session: RuntimeSession): Promise<Message[]> {
+  async function sessionTranscript(session: RuntimeSession) {
     const run = runs.get(session.info.id);
     const path = session.type === "saved" ? session.path : run && "path" in run.phase ? run.phase.path : undefined;
     const entries = path ? await readPiEntries(path) : [];
     const ids = path ? await readMessageAliases(path) : new Map<string, string>();
     const messages = toOpenCodeMessages(entries, entry => ids.get(entry.id) ?? run?.messageIDs.get(streamedMessageKey(entry.message)));
-    if (!run) return messages;
-    if (!messages.some(message => message.id === run.item.id)) messages.push(run.user);
-    const assistant = openStreamingAssistant(run.stream);
-    if (!assistant) return messages;
-    return messages.filter(message => message.id !== assistant.id && message.id !== `${assistant.id}_idle`).concat(assistant);
+    if (run && !messages.some(message => message.id === run.item.id)) messages.push(run.user);
+    const assistant = run && openStreamingAssistant(run.stream);
+    return {
+      entries,
+      messages: assistant ? messages.filter(message => message.id !== assistant.id && message.id !== `${assistant.id}_idle`).concat(assistant) : messages,
+    };
+  }
+
+  async function sessionMessages(session: RuntimeSession): Promise<Message[]> {
+    return (await sessionTranscript(session)).messages;
   }
 
   async function sessionDetails(session: RuntimeSession): Promise<SessionInfo> {
-    const messages = await sessionMessages(session);
+    const { entries, messages } = await sessionTranscript(session);
+    // packages/app/src/composer/submit.ts compares the pick against the saved session model.
+    // Pi restores these settings from the active branch, not from its global default.
+    const selected = entries.findLast(entry => entry.type === "model_change");
+    const thinking = entries.findLast(entry => entry.type === "thinking_level_change");
+    const model = selected ? { id: selected.modelId, providerID: selected.provider, variant: thinking?.thinkingLevel } : session.info.model;
     const tail = messages.at(-1);
     const run = runs.get(session.info.id);
     const viewed = meta.getViewedAt(session.info.id);
     const withTimes = withExecutionTimes(session.info, messages);
     return {
       ...withTimes,
+      ...(model ? { model } : {}),
       time: { ...withTimes.time, ...(viewed !== undefined ? { viewed } : {}) },
       ...transcriptUsage(messages),
       ...(tail?.type === "idle" && !run ? { outcome: tail.outcome } : {}),

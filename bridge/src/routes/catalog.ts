@@ -70,7 +70,12 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
     readRoute("/api/model", (directory, s) => ({ location: { directory }, data: s.models })),
     readRoute("/api/model/default", (directory, s) => ({ location: { directory }, data: s.defaultModel })),
     readRoute("/api/agent", (directory, s) => ({ location: { directory }, data: [s.agent] })),
-    readRoute("/api/command", (directory, s) => ({ location: { directory }, data: s.commands })),
+    readRoute("/api/command", (directory, s) => ({
+      location: { directory },
+      data: s.skills.length && !s.commands.some(command => command.name === "skill")
+        ? [...s.commands, { name: "skill", description: "Run a Pi skill: /skill <name> [arguments]" }]
+        : s.commands,
+    })),
     readRoute("/api/skill", (directory, s) => ({ location: { directory }, data: s.skills })),
     {
       method: "POST",

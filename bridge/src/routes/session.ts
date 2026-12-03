@@ -12,7 +12,7 @@ type Json200<P extends SessionPath, M extends keyof paths[P]> = paths[P][M] exte
   responses: { 200: { content: { "application/json": infer T } } };
 } ? T : never;
 
-/** Session CRUD, transcript pages and prompt/interrupt endpoints used by Rune. */
+/** Session CRUD, transcript pages and prompt, command, and interrupt endpoints used by Rune. */
 export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
   const root = new URLPattern({ pathname: "/api/session" });
   const active = new URLPattern({ pathname: "/api/session/active" });
@@ -123,20 +123,48 @@ export function createSessionRoutes(runtime: BridgeRuntime): Route[] {
     sessionRoute("POST", "/prompt", async (session, request) => {
       const raw: unknown = await request.json().catch(() => undefined);
       if (!isObject(raw) || typeof raw.text !== "string") return invalidSessionRequest("Prompt text must not be empty");
-      if ([raw.agents, raw.skills].some(value => Array.isArray(value) && value.length)) return unsupportedSessionRequest("Only text and image prompts are supported");
-      const attached: unknown[] = Array.isArray(raw.files) ? raw.files : [];
-      const files = attached.flatMap(file => imageAttachment(file) ?? []);
-      if (files.length !== attached.length) return unsupportedSessionRequest("Only image attachments are supported");
-      if (!raw.text.trim() && !files.length) return invalidSessionRequest("Prompt text must not be empty");
+      const files = promptAttachments(raw);
+      if (files instanceof Response) return files;
+      if (!raw.text.trim() && !files?.length) return invalidSessionRequest("Prompt text must not be empty");
       if (raw.resume === false || raw.delivery === "queue") return unsupportedSessionRequest("Queued prompts are not supported");
       if (raw.id != null && (typeof raw.id !== "string" || !/^msg_[A-Za-z0-9_-]+$/.test(raw.id))) return invalidSessionRequest("Invalid prompt message ID");
       const time = { created: Date.now() };
       const id = typeof raw.id === "string" ? raw.id : newBridgeMessageId(time.created);
       const metadata = isObject(raw.metadata) ? raw.metadata : undefined;
-      const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text, files: files.length ? files : undefined, metadata }, delivery: "steer" };
+      const item: Schemas["Session.Inbox.User"] = { id, sessionID: session.info.id, time, type: "user", payload: { text: raw.text, files, metadata }, delivery: "steer" };
       // A prompt to a working session steers it (packages/core/src/session/prompt.ts: sending defaults to steer).
       const result = runtime.submitPrompt(session, item);
       return Response.json({ data: result.item } satisfies Json200<"/api/session/{sessionID}/prompt", "post">);
+    }),
+    sessionRoute("POST", "/command", async (session, request) => {
+      const raw: unknown = await request.json().catch(() => undefined);
+      if (!isObject(raw) || typeof raw.name !== "string" || typeof raw.text !== "string") {
+        return invalidSessionRequest("Expected a command name and arguments");
+      }
+      if (raw.delivery === "queue") return unsupportedSessionRequest("Queued commands are not supported");
+      const files = promptAttachments(raw);
+      if (files instanceof Response) return files;
+
+      const { commands } = await runtime.catalog.get(session.info.location.directory);
+      let { name, text: args } = raw;
+      if (name === "skill" && !commands.some(command => command.name === "skill")) {
+        const [, skill, rest] = /^\s*(\S+)([\s\S]*)$/.exec(args) ?? [];
+        if (!skill) return invalidSessionRequest("Usage: /skill <name> [arguments]");
+        name = `skill:${skill}`;
+        args = rest?.trimStart() ?? "";
+      }
+      if (!commands.some(command => command.name === name)) {
+        return Response.json({ _tag: "CommandNotFoundError", command: name, message: `Pi command not found: /${name}` } satisfies Schemas["CommandNotFoundErrorEncoded"], { status: 404 });
+      }
+
+      // packages/app/src/composer/submit.ts applies the selection separately. Pi's prompt RPC
+      // dispatches extension commands and expands native skill commands and templates.
+      const time = { created: Date.now() };
+      const text = args ? `/${name} ${args}` : `/${name}`;
+      runtime.submitPrompt(session, {
+        id: newBridgeMessageId(time.created), sessionID: session.info.id, time, type: "user", payload: { text, files }, delivery: "steer",
+      });
+      return new Response(null, { status: 204 });
     }),
     sessionRoute("POST", "/interrupt", async session => Response.json({ interrupted: await runtime.interruptSession(session.info.id) } satisfies Json200<"/api/session/{sessionID}/interrupt", "post">)),
   ];
@@ -175,6 +203,14 @@ function parseSessionCursor(encoded: string) {
 
 function invalidSessionCursor(): Response {
   return Response.json({ _tag: "InvalidCursorError", message: "Invalid Pi session cursor or order" } satisfies Schemas["InvalidCursorErrorEncoded"], { status: 400 });
+}
+
+function promptAttachments(raw: Record<string, unknown>) {
+  if ([raw.agents, raw.skills].some(value => Array.isArray(value) && value.length)) return unsupportedSessionRequest("Only text and image prompts are supported");
+  const attached: unknown[] = Array.isArray(raw.files) ? raw.files : [];
+  const files = attached.flatMap(file => imageAttachment(file) ?? []);
+  if (files.length !== attached.length) return unsupportedSessionRequest("Only image attachments are supported");
+  return files.length ? files : undefined;
 }
 
 // packages/core/src/session/prompt.ts: an inline `data:` URL is stored as base64 `data` with an `inline` source.
