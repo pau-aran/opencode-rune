@@ -54,7 +54,7 @@ and `declined` routes existed. Query parameters below are decoded for readabilit
 | `GET /api/model` | served | served (`src/routes/catalog.ts`) |
 | `GET /api/provider` | served | served (`src/routes/catalog.ts`) |
 | `GET /api/agent` | served | served (`src/routes/catalog.ts`) |
-| `GET /api/config` | served | placeholder (`src/routes/boot.ts`) |
+| `GET /api/config` | served | `[]`, or the terminal shell picked in Settings (`src/routes/workspace.ts`) |
 | `GET /api/location` | served | served (`src/routes/workspace.ts`) |
 | `GET /api/event` | served | served (`src/server.ts` / `src/events.ts`) |
 | `GET /api/experimental/flag` | 501 (unhandled) | `200` `{ location, data: { full_codemode: false } }` (`src/routes/declined.ts`) |

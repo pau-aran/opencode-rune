@@ -1,5 +1,6 @@
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { access } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import type { components } from "../opencode-api";
 
 export type ConfigShellOption = components["schemas"]["ConfigShell.Option"];
@@ -10,8 +11,55 @@ export async function detectAvailableShells(): Promise<ConfigShellOption[]> {
   return detectPosixShells();
 }
 
-/** Return the preferred default shell executable for spawning interactive terminals. */
-export async function defaultShellCommand(): Promise<string> {
+/**
+ * The terminal shell picked in Settings (`PATCH /api/experimental/config`, served back in
+ * `GET /api/config`), kept in `<stateDirectory>/shell.json`. In memory only without a state folder.
+ */
+export class ShellPreference {
+  private value: string | undefined;
+  private readonly file: string | undefined;
+
+  constructor(stateDirectory?: string) {
+    this.file = stateDirectory ? join(stateDirectory, "shell.json") : undefined;
+    if (!this.file) return;
+    try {
+      const shell = (JSON.parse(readFileSync(this.file, "utf8")) as { shell?: unknown }).shell;
+      if (typeof shell === "string" && shell.trim()) this.value = shell.trim();
+    } catch {
+      // No choice saved yet, or an unreadable file: Auto.
+    }
+  }
+
+  get(): string | undefined {
+    return this.value;
+  }
+
+  /** Saves `shell`, or Auto for `null` or a blank name. */
+  set(shell: string | null): void {
+    this.value = shell?.trim() || undefined;
+    if (!this.file) return;
+    if (this.value === undefined) {
+      rmSync(this.file, { force: true });
+      return;
+    }
+    mkdirSync(join(this.file, ".."), { recursive: true, mode: 0o700 });
+    writeFileSync(this.file, JSON.stringify({ shell: this.value }));
+  }
+}
+
+/**
+ * Return the shell executable for spawning interactive terminals: `preferred` (a listed shell's
+ * name or path, as Settings sends it, or another absolute path) when it exists, else the platform's.
+ */
+export async function defaultShellCommand(preferred?: string): Promise<string> {
+  if (preferred) {
+    const wanted = preferred.toLowerCase();
+    const listed = (await detectAvailableShells()).find(
+      (s) => s.path.toLowerCase() === wanted || s.name?.toLowerCase() === wanted,
+    );
+    if (listed) return listed.path;
+    if (isAbsolute(preferred) && (await exists(preferred))) return preferred;
+  }
   if (process.platform === "win32") {
     const detected = await detectWindowsShells();
     return detected[0]?.path ?? process.env.COMSPEC ?? "cmd.exe";

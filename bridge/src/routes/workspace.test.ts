@@ -106,6 +106,41 @@ describe("workspace HTTP and WebSocket endpoints", () => {
     }
   });
 
+  test("starts new terminals in the shell picked in Settings, kept across restarts", async () => {
+    const stateDirectory = await makeTempDir("pi-rune-shell-state-");
+    const directory = await makeTempDir("pi-rune-shell-");
+    const options = { hostname: "127.0.0.1", port: 0, version: "test", stateDirectory };
+    const picked = process.platform === "win32" ? (process.env.COMSPEC ?? "C:\\Windows\\System32\\cmd.exe") : "/bin/sh";
+    const first = startBridgeServer(options);
+    try {
+      const base = first.url.origin;
+      expect(await json(await fetch(`${base}/api/config`))).toEqual([]);
+      const saved = await fetch(`${base}/api/experimental/config`, { method: "PATCH", body: JSON.stringify({ shell: picked }) });
+      expect(saved.status).toBe(204);
+      const created = await fetch(`${base}/api/experimental/session/ses_shell_test/terminal`, {
+        method: "POST",
+        body: JSON.stringify({ args: [], title: "Terminal 1", env: {}, cwd: directory, size: { cols: 80, rows: 24 } }),
+      });
+      expect(created.status).toBe(200);
+      const { data: pty } = await json<{ data: { id: string; command: string } }>(created);
+      expect(pty.command.toLowerCase()).toBe(picked.toLowerCase());
+      await fetch(`${base}/api/experimental/persistent-pty/${pty.id}`, { method: "DELETE" });
+    } finally {
+      await first.close();
+    }
+
+    const restarted = startBridgeServer(options);
+    try {
+      const base = restarted.url.origin;
+      expect(await json(await fetch(`${base}/api/config`))).toEqual([{ type: "document", info: { shell: picked } }]);
+      const auto = await fetch(`${base}/api/experimental/config`, { method: "PATCH", body: JSON.stringify({ shell: null }) });
+      expect(auto.status).toBe(204);
+      expect(await json(await fetch(`${base}/api/config`))).toEqual([]);
+    } finally {
+      await restarted.close();
+    }
+  });
+
   test("serves location, project, fs, vcs, worktree, shell, and ticketed persistent-pty against a temp git repo", async () => {
     const repo = await makeScratchRepo();
     const outside = await makeTempDir("pi-rune-ws-outside-");
