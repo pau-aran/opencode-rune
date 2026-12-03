@@ -17,7 +17,6 @@ use crate::{App, Route, Source, pickers, servers};
 pub mod incoming;
 mod invalidate;
 pub mod stream;
-mod text_block;
 
 /// The latest uninterrupted run of stream writes to one transcript. Bulk loads, clears,
 /// other transcript writers and server swaps need no bookkeeping: the cell and both ends of

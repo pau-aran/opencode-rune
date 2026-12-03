@@ -63,6 +63,7 @@ impl Preview {
 
 /// Explicit state machine matching `ThemePickerState` (`theme-picker-machine.ts:16-24`).
 #[derive(Default)]
+#[allow(clippy::large_enum_variant, reason = "Keep the open picker's query editor inline in its one state slot")]
 pub enum State {
     #[default]
     Closed,
