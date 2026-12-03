@@ -171,3 +171,14 @@ pub fn record(dir: &Path, link: &Link) -> Result<(), String> {
     let json = serde_json::to_string_pretty(link).map_err(|e| e.to_string())?;
     std::fs::write(dir.join(SOURCE_FILE), json).map_err(|e| e.to_string())
 }
+
+/// The link installed plugin folder `dir` came from.
+pub fn recorded(dir: &Path) -> Result<Link, String> {
+    let json = std::fs::read_to_string(dir.join(SOURCE_FILE)).map_err(|e| e.to_string())?;
+    serde_json::from_str(&json).map_err(|e| e.to_string())
+}
+
+/// Whether installed plugin folder `dir` came from a link, so Update can clone it again.
+pub fn linked(dir: &Path) -> bool {
+    dir.join(SOURCE_FILE).is_file()
+}
