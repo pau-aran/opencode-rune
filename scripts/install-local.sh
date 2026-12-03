@@ -36,7 +36,7 @@ if [[ -z $bin ]]; then
     export OPENCODE_BROWSER_ENGINE_SOURCE="file://$feed_uri"
     export OPENCODE_BROWSER_ENGINE_TRUST=local
   fi
-  (cd "$repo_root" && cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs)
+  (cd "$repo_root" && OPENCODE_RUNE_EMBED_PLUGINS=1 cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs)
   bin=${CARGO_TARGET_DIR:-$repo_root/target}/dev-fast/opencode-desktop
 fi
 bin=$(realpath "$bin")

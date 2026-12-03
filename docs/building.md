@@ -27,7 +27,7 @@ To build a fast local binary, compile the bridge beside it, and install `pi-rune
 scripts/install-local.sh
 ```
 
-Pass `--prefix <dir>` to change the install prefix, or `--binary <path>` to install a binary you already built.
+The install embeds the built-in plugins so they stay compatible with the binary when the checkout changes. Pass `--prefix <dir>` to change the install prefix, or `--binary <path>` to install an existing binary built with `OPENCODE_RUNE_EMBED_PLUGINS=1`.
 
 ## Build the desktop app and bridge
 
