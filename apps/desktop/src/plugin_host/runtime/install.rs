@@ -224,3 +224,13 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     }
     Ok(())
 }
+
+/// Opens `<data>/plugins` in the system's file manager, making it first when it isn't there.
+pub fn open_folder() {
+    let Ok(dir) = plugins_dir() else { return };
+    tasks::run(move || {
+        if std::fs::create_dir_all(&dir).is_ok() {
+            opencode_plugin_runtime::open_path::open_local_path(&dir);
+        }
+    });
+}
