@@ -95,6 +95,17 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.register_slot(&services::composer_state::COMPOSER_ATTACHMENTS);
         builder.register_slot(&services::comments::COMMENTS_BRIDGE);
         builder.register_slot(&native::custom_diff::CUSTOM_DIFFS);
+        builder.register_slot(&runtime::install::INSTALL);
+        builder.add_command(
+            opencode_kernel::CommandEntry::<App>::from_key(
+                "plugins.install",
+                opencode_i18n::key!("command.plugins.install"),
+                crate::commands::order::PLUGINS_INSTALL,
+                |s, tx| runtime::install::dispatch(s, runtime::install::Event::Install, tx),
+            )
+            .section("settings")
+            .when(|s| s.plugins.boot.is_started()),
+        );
         builder.add_visibility("plugin_host.visibility", |s, shown, _tx| {
             if services::app_meta::step_visibility(s, services::app_meta::VisibilityEvent::OsShown(shown)) {
                 bump();
@@ -173,6 +184,15 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                     trust_dialog(s, p, cx)
                 })
                 .above("plugin.tooltip"),
+        );
+        builder.register_overlay(
+            opencode_kernel::OverlayRegistration::<App>::new(ui::install_dialog::OVERLAY_ID)
+                .with_render(crate::overlays::layer::ELEVATED_DIALOG, |s, cx| {
+                    let p = crate::palette::pal(s.dark(cx));
+                    ui::install_dialog::view(s, p, cx)
+                })
+                .above(ui::prompt_dialog::OVERLAY_ID)
+                .with_dismiss(ui::install_dialog::dismiss),
         );
         builder.add_rest("plugin_host.rest", |s, keep| {
             if !s.popup.is_open() {
