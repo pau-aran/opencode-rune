@@ -1,7 +1,7 @@
 # Pi Rune (`apps/desktop`)
 
 - `cargo run -p opencode-desktop -- --live` runs Pi Rune with the local Pi bridge. To connect to an already-running bridge, use `--server URL` or `OPENCODE_SERVER_URL`.
-- For fast local iteration (`scripts/dev-fast.sh` / `pwsh scripts/dev-fast.ps1` with Luau `--plugin-hot`), see [`docs/fast-builds.md`](../../docs/fast-builds.md).
+- For fast local iteration (`scripts/dev-fast.sh` / `pwsh scripts/dev-fast.ps1` with Psychoscript JS `--plugin-hot`), see [`docs/fast-builds.md`](../../docs/fast-builds.md).
 - `apps/desktop/scripts/dev.sh` builds (dev profile with optimized dependencies; `--release` for release), installs `~/Applications/Pi Rune.app`, and relaunches it with `--live` when the binary changes.
 - `cargo run -p opencode-desktop -- --fixture apps/desktop/assets/fixture.json --scene session` runs offline against the bundled fixture.
 

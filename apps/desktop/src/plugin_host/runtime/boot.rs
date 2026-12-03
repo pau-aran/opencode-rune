@@ -350,7 +350,7 @@ pub(super) fn background(id: &str) -> bool {
 }
 
 /// In a page, how long after the first frame its other built-ins start: a key typed in that time
-/// isn't held behind their Luau start-up on the page's one thread (about 200 ms in all).
+/// isn't held behind their JS start-up on the page's one thread (about 200 ms in all).
 #[cfg(target_arch = "wasm32")]
 const PAGE_LATER_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
@@ -517,6 +517,7 @@ fn adopt_one(app: &mut App, found: sources::Found, record: Option<dormant::Recor
     };
     let i = match replaces {
         Some(i) => {
+            dormant::forget(app, &id);
             drive(app, i, LifeEvent::Disable);
             app_half::stop(&id);
             app.plugins.list[i] = plugin;

@@ -242,7 +242,7 @@ impl Images {
 
     /// Dependency stamp for `Dep::Image`: changes on status, dimension, or handle-type transitions
     /// (same-size `UpdateRgba` frames stream straight to the GPU via `Pixels::signature` without
-    /// rebuilding the Luau view tree).
+    /// rebuilding the plugin view tree).
     pub fn dep_stamp(&self, plugin: &str, id: u32) -> (&'static str, Option<[u32; 2]>, u64) {
         match self.map.get(&id).filter(|e| e.plugin == plugin) {
             Some(entry) => (entry.load.status(), entry.load.size(), entry.load.handle_gen()),

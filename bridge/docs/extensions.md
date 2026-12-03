@@ -1,6 +1,6 @@
 # The `pi.*` event contract
 
-A Pi extension and a Pi Rune Luau plugin form a pair: the extension writes through Pi's extension API, the bridge forwards what it wrote on `/api/event`, and the plugin draws it. The bridge passes the extension's data through unchanged and keeps only the latest widgets and title per session, to replay them (below). Code: `src/translate/extension-events.ts`; example plugin: `../plugins/pi-widget/`.
+A Pi extension and a Pi Rune plugin form a pair: the extension writes through Pi's extension API, the bridge forwards what it wrote on `/api/event`, and the plugin draws it. The bridge passes the extension's data through unchanged and keeps only the latest widgets and title per session, to replay them (below). Code: `src/translate/extension-events.ts`; example plugin: `../plugins/pi-widget/`.
 
 ## Frame
 
@@ -11,7 +11,7 @@ data: {"id":"evt_…","created":1796104405017,"type":"pi.widget","data":{…}}
 ```
 
 - `sessionID` is the OpenCode session ID Pi Rune uses (`ses_…`), not the raw Pi ID.
-- A plugin receives them with `Server:OnEvent("pi.")` (or a full type such as `"pi.widget"`); `event.data` is the object below. Luau reads JSON `null` as `nil`.
+- A plugin receives them with `Server.OnEvent("pi.")` (or a full type such as `"pi.widget"`); `event.data` is the object below. JSON `null` arrives as `null`.
 
 ## Replay
 
