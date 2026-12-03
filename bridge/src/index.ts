@@ -40,7 +40,7 @@ async function main() {
 async function serveBridge(args: string[], version: string) {
   const values = parseServeArgs(args);
   if (!values) return usage();
-  const { service, hostname, port } = values;
+  const { service, hostname, port, serviceFile: serviceFileFlag } = values;
   const password = service ? randomBytes(32).toString("base64url") : undefined;
   const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
   const stateDirectory = join(process.env.RUNE_DIRS_ROOT || state, "pi-rune");
@@ -58,7 +58,7 @@ async function serveBridge(args: string[], version: string) {
   }
 
   const filename = process.env.OPENCODE_DESKTOP_SERVER_CHANNEL === "local" ? "service-local.json" : "service.json";
-  const serviceFile = join(state, "opencode", filename);
+  const serviceFile = serviceFileFlag || join(state, "opencode", filename);
   const result = await registerBridgeService(serviceFile, {
     id: randomBytes(8).toString("hex"),
     version,
@@ -83,10 +83,11 @@ function parseServeArgs(args: string[]) {
       service: { type: "boolean", default: false },
       hostname: { type: "string", default: "127.0.0.1" },
       port: { type: "string", default: "0" },
+      "service-file": { type: "string" },
     } });
     const port = Number(values.port);
     if (values.hostname && /^\d+$/.test(values.port) && port <= 65535) {
-      return { service: values.service, hostname: values.hostname, port };
+      return { service: values.service, hostname: values.hostname, port, serviceFile: values["service-file"] };
     }
   } catch {
     return undefined;
@@ -97,7 +98,7 @@ const USAGE = [
   "Usage: pi-rune <command>",
   "",
   "Commands:",
-  "  serve [--service] [--hostname H] [--port P]",
+  "  serve [--service [--service-file F]] [--hostname H] [--port P]",
   "  session <list|get|new|prompt|wait|read|stop|open> [options]",
   "  --skill      Print the bundled Pi Rune agent skill",
   "  --version    Print the bridge version",
