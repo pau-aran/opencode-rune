@@ -100,12 +100,30 @@ impl Engine {
             200..300 => {
                 let etag = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty() && !v.chars().any(char::is_control));
                 let text = resp.body_mut().with_config().limit(MAX_MANIFEST_BYTES).read_to_string().map_err(|e| format!("could not read manifest: {e}"))?;
+                self.verify_signature(url, &text)?;
                 cache.etag = etag;
                 cache.body = Some(text.clone());
                 Ok(text)
             }
             status => Err(format!("HTTP {status}")),
         }
+    }
+
+    /// The manifest's detached signature (`<manifest>.sig`, 64 raw bytes) must be
+    /// [`feed::FEED_PUBLIC_KEY`]'s over its exact bytes. A debug build's loopback feed is unsigned.
+    fn verify_signature(&self, url: &str, text: &str) -> Result<(), String> {
+        if !feed::requires_https(url) {
+            return Ok(());
+        }
+        let sig_url = format!("{url}.sig");
+        let mut resp = Self::call(manifest_timeout(), true, |agent| agent.get(sig_url.as_str()).header("User-Agent", &self.user_agent()).call())
+            .map_err(|e| format!("manifest signature: {e}"))?;
+        let code = resp.status().as_u16();
+        if !(200..300).contains(&code) {
+            return Err(format!("manifest signature returned HTTP {code}"));
+        }
+        let signature = resp.body_mut().with_config().limit(1024).read_to_vec().map_err(|e| format!("could not read manifest signature: {e}"))?;
+        verify_ed25519(text.as_bytes(), &signature)
     }
 
     /// `send` through an agent with the operating system's certificate check; when that check
@@ -251,6 +269,19 @@ impl Engine {
         }
         Ok(())
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn verify_ed25519(message: &[u8], signature: &[u8]) -> Result<(), String> {
+    ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, feed::FEED_PUBLIC_KEY)
+        .verify(message, signature)
+        .map_err(|_| "manifest signature doesn't match the feed's key".to_owned())
+}
+
+/// The browser build never updates itself (`platform::make` returns `None`).
+#[cfg(target_arch = "wasm32")]
+fn verify_ed25519(_message: &[u8], _signature: &[u8]) -> Result<(), String> {
+    Err("manifest signatures aren't checked in the browser".into())
 }
 
 /// The updater's records, in the app's state (Desktop's updater plugin namespace): `ready` (the

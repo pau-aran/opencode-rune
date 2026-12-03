@@ -5,7 +5,10 @@
 use serde_json::Value;
 
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
-pub const DEFAULT_SERVICE_URL: &str = "https://anoma.ly/release";
+/// Pi Rune's own feed: GitHub Pages serves `docs/release/` of `main`, which `pi-release.yml`
+/// writes after each GitHub release (Anomaly's `anoma.ly/release` ships upstream's OpenCode
+/// (Rune), which must never replace Pi Rune).
+pub const DEFAULT_SERVICE_URL: &str = "https://pau-aran.github.io/pi-rune/release";
 pub const APP_NAME: &str = "opencode";
 pub const ARTIFACT_NAME: &str = "desktop-rune";
 pub const TARGET_MACOS_ARM64: &str = "macos-arm64";
