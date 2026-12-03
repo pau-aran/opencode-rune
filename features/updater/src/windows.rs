@@ -20,8 +20,8 @@
 //!
 //! A check reads the feed's `windows-x64-zst` (or `windows-arm64-zst`) `.tar.zst` target,
 //! falling back to the legacy `windows-x64` / `windows-arm64` `.zip` target. The download's size
-//! and SHA-256 must match the manifest's, every program and library
-//! in it must carry a trusted Authenticode signature from [`EXPECTED_PUBLISHER`], and it unpacks
+//! and SHA-256 must match the manifest's, whose ed25519 signature must be the feed's
+//! (`feed::FEED_PUBLIC_KEY`, checked by `Engine`; Pi Rune's builds aren't Authenticode-signed), and it unpacks
 //! beside the root. Clicking Update / Install and restart hard-links the staged version's own
 //! executable into the updates folder (a copy across volumes) and starts it as the helper (`--apply-update`, see
 //! `apply.rs`), which waits for this process to exit, swaps the folders and starts the new
@@ -71,11 +71,14 @@ struct Staged {
 
 /// Whose builds an update may carry.
 enum Trust {
-    /// Programs and libraries Windows trusts, signed by [`EXPECTED_PUBLISHER`]: the release feed,
-    /// and a debug build's feed anywhere but this machine.
+    /// Programs and libraries Windows trusts, signed by [`EXPECTED_PUBLISHER`]: a debug build's
+    /// feed anywhere but this machine.
     Publisher,
     /// Anything, signed or not: a debug build's loopback feed, since local builds aren't signed.
     Anything,
+    /// Whatever Pi Rune's release feed names: its manifest's signature ([`feed::FEED_PUBLIC_KEY`])
+    /// vouches for the archive's SHA-256, since Pi Rune's builds carry no Authenticode signature.
+    Feed,
 }
 
 pub struct Windows {
@@ -91,14 +94,16 @@ pub struct Windows {
     args: Vec<std::ffi::OsString>,
 }
 
-/// The updater for the install `exe` runs from: on with the release feed in a build that
-/// [`EXPECTED_PUBLISHER`] signed, or with `OPENCODE_RUNE_UPDATE_FEED` in a debug build. Runs on
-/// the updater's worker thread: it reads the exe's signature and sweeps the install's siblings.
+/// The updater for the install `exe` runs from: on with the release feed in a release build
+/// (channel [`feed::CHANNEL`]), or with `OPENCODE_RUNE_UPDATE_FEED` in a debug build. Runs on
+/// the updater's worker thread: it sweeps the install's siblings.
 pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Windows> {
     let (service, trust) = match feed::debug_feed() {
         Some(url) if feed::loopback(&url) => (url, Trust::Anything),
         Some(url) => (url, Trust::Publisher),
-        None if release_signed(exe, build_channel) => (feed::WINDOWS_SERVICE_URL.to_owned(), Trust::Publisher),
+        // Only a release build reads the release feed: a development build (channel `local`) or
+        // a pull request's never replaces itself with a release by surprise.
+        None if build_channel == feed::CHANNEL => (feed::WINDOWS_SERVICE_URL.to_owned(), Trust::Feed),
         None => return None,
     };
     if !feed::allowed_update_url(&service) {
@@ -149,23 +154,6 @@ fn owned(root: &Path, trust: &Trust) -> bool {
             false
         }
     }
-}
-
-/// Only a build the release's publisher signed reads the release feed. A development build
-/// (channel `local`), a pull request's and any other unsigned build never do, so none of them
-/// replaces itself with a release by surprise.
-fn release_signed(exe: &Path, build_channel: &str) -> bool {
-    if build_channel == "local" {
-        return false;
-    }
-    let started = rune::time::Instant::now();
-    let signer = authenticode::embedded_signer(exe);
-    if signer.as_deref() == Some(EXPECTED_PUBLISHER) {
-        return true;
-    }
-    let found = signer.map_or_else(|| "no trusted signature".to_owned(), |s| format!("signed by {s}"));
-    log(&format!("updater: off: this build isn't signed by {EXPECTED_PUBLISHER} ({found}, read in {} µs)", started.elapsed().as_micros()));
-    false
 }
 
 impl Platform for Windows {
@@ -349,7 +337,7 @@ impl Windows {
                     let reported = raw.trim();
                     let expected = format!("opencode-rune {expected_version} ({})", self.engine.facts.channel);
                     let matches = match self.trust {
-                        Trust::Publisher => reported == expected,
+                        Trust::Publisher | Trust::Feed => reported == expected,
                         Trust::Anything => reported == expected || reported.starts_with(&format!("opencode-rune {expected_version} (")),
                     };
                     if !matches {
@@ -415,7 +403,8 @@ impl Windows {
     }
 
     /// Every program and library in `app` must be signed by the release's publisher (or, from a
-    /// local feed in a debug build, may be unsigned).
+    /// local feed in a debug build, may be unsigned; from Pi Rune's feed, the signed manifest's
+    /// SHA-256 already vouched for them).
     fn verify(&self, app: &Path) -> Result<(), String> {
         if !app.join(EXE).is_file() {
             return Err(format!("the update has no {EXE}"));
@@ -426,6 +415,7 @@ impl Windows {
             let name = file.strip_prefix(app).unwrap_or(file).display().to_string();
             match (authenticode::signer(file), &self.trust) {
                 (Ok(signer), _) if signer == EXPECTED_PUBLISHER => {}
+                (_, Trust::Feed) => {}
                 (Ok(signer), Trust::Anything) => log(&format!("updater: {name} is signed by {signer}; allowed from a local feed")),
                 (Err(e), Trust::Anything) => log(&format!("updater: {name}: {e}; allowed from a local feed")),
                 (Ok(signer), Trust::Publisher) => return Err(format!("{name} is signed by {signer}, not {EXPECTED_PUBLISHER}")),

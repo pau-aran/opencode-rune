@@ -446,9 +446,10 @@ fn attach_service(s: &mut dyn UpdaterHost) {
 
 /// This build's platform updater, on the updater's worker thread.
 fn make_platform() -> Option<std::sync::Arc<dyn platform::Platform>> {
-    // Pi Rune has no release feed: Anomaly's ships upstream's OpenCode (Rune), which must never
-    // replace it. Only a debug build's test feed (`OPENCODE_RUNE_UPDATE_FEED`) starts an updater.
-    if !cfg!(debug_assertions) || feed::env("OPENCODE_RUNE_UPDATE_FEED").is_none() {
+    // Pi Rune's feed (`protocol::DEFAULT_SERVICE_URL`) publishes Windows and Linux builds only, and
+    // the macOS updater trusts only Anomaly's signing team: a Mac updates only from a debug build's
+    // test feed (`OPENCODE_RUNE_UPDATE_FEED`).
+    if cfg!(target_os = "macos") && (!cfg!(debug_assertions) || feed::env("OPENCODE_RUNE_UPDATE_FEED").is_none()) {
         return None;
     }
     let (exe, updates) = (std::env::current_exe().ok()?, updates_dir()?);
