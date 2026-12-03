@@ -16,6 +16,20 @@ if [ "${OPENCODE_DEV_OFFICE:-0}" = "1" ]; then
   FEATURES="knobs,office"
 fi
 
+# Pi Rune: pick up the local Linux browser-engine feed built by scripts/browser-engine-feed.sh
+# when present, matching scripts/install-local.sh (otherwise Linux DEV_TRUST is empty and
+# Browser.Available() is false).
+if [ "$(uname -s)" = "Linux" ] && [ -z "${OPENCODE_BROWSER_ENGINE_SOURCE:-}" ] && [ -z "${OPENCODE_BROWSER_ENGINE_TRUST:-}" ]; then
+  FEED="${XDG_DATA_HOME:-$HOME/.local/share}/pi-rune/browser-engine-feed"
+  if [ -f "$FEED/index.json" ]; then
+    FEED_INDEX="$(realpath "$FEED/index.json")"
+    FEED_URI="${FEED_INDEX//%/%25}"
+    FEED_URI="${FEED_URI// /%20}"
+    export OPENCODE_BROWSER_ENGINE_SOURCE="file://$FEED_URI"
+    export OPENCODE_BROWSER_ENGINE_TRUST=local
+  fi
+fi
+
 exec cargo run \
   --profile dev-fast \
   -p opencode-desktop \
