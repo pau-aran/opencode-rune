@@ -5,6 +5,7 @@ pub(crate) mod boot;
 pub(crate) mod dormant;
 mod first_screen;
 pub(crate) mod hot;
+pub(crate) mod install;
 pub(crate) mod lifecycle;
 pub(crate) mod memory;
 pub(crate) mod plugin;
