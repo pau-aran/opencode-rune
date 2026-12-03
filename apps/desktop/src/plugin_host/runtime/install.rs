@@ -1,5 +1,5 @@
-//! Settings › Extensions › Plugins: installing a plugin from a folder into `<data>/plugins/<id>`.
-//! One explicit machine ([`State`], [`step`]); the disk work
+//! Settings › Extensions › Plugins: installing a plugin from a folder into `<data>/plugins/<id>`,
+//! and uninstalling an installed one. One explicit machine ([`State`], [`step`]); the disk work
 //! runs on a worker ([`tasks::run`]) and comes back as an event; a copied plugin goes through the
 //! launch path ([`boot::adopt_one`]), so it asks for trust as an installed plugin does at launch.
 //!
@@ -7,6 +7,8 @@
 //! Idle ─ Install ▶ Picking ─ Picked(folder) ▶ Checking ─ Checked(new) ▶ Copying ─ Copied ▶ Idle + Adopt
 //!                         └ Picked(none) ▶ Idle      ├ Checked(installed) ▶ ConfirmReplace ─ Confirm ▶ Copying
 //!                                                    └ Checked(Err) ▶ Idle + Fail       └ Cancel ▶ Idle
+//! Idle ─ Uninstall ▶ ConfirmUninstall ─ Confirm ▶ Removing + Unload ─ Removed ▶ Idle
+//!                                    └ Cancel ▶ Idle
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -14,7 +16,7 @@ use std::path::{Path, PathBuf};
 use opencode_i18n::t;
 use rune::{FileDialogOptions, Tx};
 
-use super::boot;
+use super::boot::{self, save_record};
 use super::{app_half, dormant, sources};
 use crate::App;
 use crate::plugin_host::{LifeEvent, Tier, drive, server_sources, tasks};
@@ -41,6 +43,8 @@ pub enum State {
     /// The plugin is installed already: the user says whether to replace it.
     ConfirmReplace(Candidate),
     Copying { name: String },
+    ConfirmUninstall { id: String, name: String, dir: PathBuf },
+    Removing { name: String },
 }
 
 pub enum Event {
@@ -50,6 +54,8 @@ pub enum Event {
     Confirm,
     Cancel,
     Copied(Result<sources::Found, String>),
+    Uninstall { id: String, name: String, dir: PathBuf },
+    Removed(Result<(), String>),
 }
 
 pub enum Effect {
@@ -58,6 +64,9 @@ pub enum Effect {
     Copy(Candidate),
     /// Take the copied plugin in, in place of the installed one with its id.
     Adopt(sources::Found),
+    /// Stop plugin `id`, take it off the list and forget its record.
+    Unload(String),
+    Remove(PathBuf),
     Done(String),
     Fail(&'static str, String),
 }
@@ -68,16 +77,20 @@ pub fn step(state: &mut State, event: Event) -> Vec<Effect> {
     let install_failed = |why| Effect::Fail(t!("rune.plugins.install.failed"), why);
     let (next, effects) = match (std::mem::take(state), event) {
         (S::Idle, E::Install) => (S::Picking, vec![Effect::Pick]),
+        (S::Idle, E::Uninstall { id, name, dir }) => (S::ConfirmUninstall { id, name, dir }, vec![]),
         (S::Picking, E::Picked(Ok(None))) => (S::Idle, vec![]),
         (S::Picking, E::Picked(Ok(Some(src)))) => (S::Checking, vec![Effect::Check(src)]),
         (S::Picking, E::Picked(Err(why))) | (S::Checking, E::Checked(Err(why))) => (S::Idle, vec![install_failed(why)]),
         (S::Checking, E::Checked(Ok(c))) if c.replaces.is_some() => (S::ConfirmReplace(c), vec![]),
         (S::Checking, E::Checked(Ok(c))) | (S::ConfirmReplace(c), E::Confirm) => (S::Copying { name: c.name.clone() }, vec![Effect::Copy(c)]),
-        (S::ConfirmReplace(_), E::Cancel) => (S::Idle, vec![]),
+        (S::ConfirmReplace(_) | S::ConfirmUninstall { .. }, E::Cancel) => (S::Idle, vec![]),
         (S::Copying { name }, E::Copied(Ok(found))) => {
             (S::Idle, vec![Effect::Adopt(found), Effect::Done(t!("rune.plugins.install.done", name = name))])
         }
         (S::Copying { .. }, E::Copied(Err(why))) => (S::Idle, vec![install_failed(why)]),
+        (S::ConfirmUninstall { id, name, dir }, E::Confirm) => (S::Removing { name }, vec![Effect::Unload(id), Effect::Remove(dir)]),
+        (S::Removing { name }, E::Removed(Ok(()))) => (S::Idle, vec![Effect::Done(t!("rune.plugins.uninstall.done", name = name))]),
+        (S::Removing { .. }, E::Removed(Err(why))) => (S::Idle, vec![Effect::Fail(t!("rune.plugins.uninstall.failed"), why)]),
         (state, _) => (state, vec![]),
     };
     *state = next;
@@ -113,6 +126,14 @@ pub fn dispatch(app: &mut App, event: Event, tx: &mut Tx) {
                 boot::adopt_one(app, found, None);
                 boot::watch(app);
             }
+            Effect::Unload(id) => {
+                unload(app, &id);
+                boot::watch(app);
+                app.plugins.trusted.remove(&id);
+                app.plugins.disabled.remove(&id);
+                save_record(app, &id, None);
+            }
+            Effect::Remove(dir) => work(app, move || Event::Removed(std::fs::remove_dir_all(&dir).map_err(|e| e.to_string()))),
             Effect::Done(title) => crate::status_toast::succeed(app, title, ""),
             Effect::Fail(title, why) => crate::status_toast::fail(app, title, why),
         }

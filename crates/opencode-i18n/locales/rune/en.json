@@ -489,5 +489,10 @@
   "rune.plugins.install.pick": "Choose a plugin folder",
   "rune.plugins.replace.body": "{{name}} ({{id}}) is installed already. Replace it with the picked folder?",
   "rune.plugins.replace.button": "Replace",
-  "rune.plugins.replace.title": "Replace plugin?"
+  "rune.plugins.replace.title": "Replace plugin?",
+  "rune.plugins.uninstall": "Uninstall",
+  "rune.plugins.uninstall.body": "{{name}} stops and its folder is deleted: {{path}}",
+  "rune.plugins.uninstall.done": "Uninstalled {{name}}",
+  "rune.plugins.uninstall.failed": "Couldn't uninstall plugin",
+  "rune.plugins.uninstall.title": "Uninstall plugin?"
 }

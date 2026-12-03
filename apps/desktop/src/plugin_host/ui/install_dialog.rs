@@ -1,4 +1,4 @@
-//! The confirmation Settings › Plugins' install asks for (`runtime::install`), drawn
+//! The confirmations Settings › Plugins' install and uninstall ask for (`runtime::install`), drawn
 //! as the automations delete confirmation is (`surfaces/automations/delete_dialog.rs`).
 
 use opencode_i18n::t;
@@ -20,6 +20,11 @@ pub fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
             t!("rune.plugins.replace.title"),
             t!("rune.plugins.replace.body", name = c.name, id = c.id),
             t!("rune.plugins.replace.button"),
+        ),
+        State::ConfirmUninstall { name, dir, .. } => (
+            t!("rune.plugins.uninstall.title"),
+            t!("rune.plugins.uninstall.body", name = name, path = dir.display()),
+            t!("rune.plugins.uninstall"),
         ),
         _ => return Vec::new(),
     };
