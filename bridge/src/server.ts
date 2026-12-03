@@ -13,6 +13,7 @@ import { createWorkspace } from "./routes/workspace";
 import { createCatalogRoutes } from "./routes/catalog";
 import { declinedRoutes } from "./routes/declined";
 import { createBrowser } from "./browser/routes";
+import { startPiDownload } from "./pi/download";
 
 /** Start the HTTP bridge without launching Pi. A password is required in managed service mode. */
 export function startBridgeServer(options: {
@@ -37,6 +38,15 @@ export function startBridgeServer(options: {
       custom: options.spawnOptions,
     }),
   });
+  if (options.stateDirectory) {
+    startPiDownload(options.stateDirectory, () => {
+      runtime.catalog.invalidate();
+      // packages/client/src/solid/data.ts: catalog readers refetch on these events.
+      for (const type of ["integration.updated", "provider.updated", "model.updated", "agent.updated", "command.updated", "skill.updated"]) {
+        events.publish(type, {});
+      }
+    });
+  }
   const credentials = options.password === undefined
     ? undefined
     : Buffer.from(`opencode:${options.password}`).toString("base64");

@@ -54,13 +54,13 @@ Pi Rune gives Pi a GPU-accelerated desktop workspace — multi-session tabs, nes
 
 ```text
 Pi Rune desktop  ──HTTP + SSE──▶  pi-rune-bridge  ──JSON lines──▶  pi --mode rpc
-(native Rust / Rune)              (bundled sidecar)                (your pi on PATH,
-                                                                    unmodified)
+(native Rust / Rune)              (bundled sidecar)                (your pi, or the latest
+                                                                    release, unmodified)
 ```
 
 - **Desktop app** starts and manages the bundled `pi-rune-bridge` sidecar automatically.
 - **Bridge (`bridge/`)** exposes a local HTTP/SSE workspace service (file browsing, git diffs, worktrees, PTY terminals, and session indexing) and maintains a pool of unmodified `pi --mode rpc` processes (up to 4 concurrent processes by default, evicting idle ones after 5 minutes).
-- **Pi (`pi`)** is the `pi` binary on your `PATH` (override with `PI_RUNE_PI_BIN`). Because the bridge reads and resumes Pi's own session files, `pi --session <id>` opens any session started in Pi Rune directly in the terminal.
+- **Pi (`pi`)** is the `pi` binary on your `PATH`, or where Pi's installer puts it (`~/.pi/agent/bin`). Without one, the bridge downloads Pi's latest standalone release into its state folder (`~/.local/state/pi-rune/pi`) and keeps it updated at startup. Override with `PI_RUNE_PI_BIN`. Because the bridge reads and resumes Pi's own session files, `pi --session <id>` opens any session started in Pi Rune directly in the terminal.
 
 ### What Pi Rune reads from your Pi setup
 
@@ -114,7 +114,7 @@ For full build instructions on **macOS, Windows, and Linux**, running developmen
 - **Plugins:** develop a plugin in its own repository and install it from the data directory's `plugins/` folder; see [`docs/external-plugins.md`](docs/external-plugins.md).
 - **Throwaway profile:** set `RUNE_DIRS_ROOT=<folder>` to keep all app data under a single directory.
 - **Bridge options:**
-  - `PI_RUNE_PI_BIN` — path to the `pi` executable (defaults to `pi` on `PATH`).
+  - `PI_RUNE_PI_BIN` — path to the `pi` executable (defaults to your `pi`, else a downloaded latest release).
   - `PI_RUNE_MAX_PROCESSES` — max concurrent `pi --mode rpc` processes (default `4`).
   - `PI_RUNE_IDLE_MS` — idle process eviction delay in milliseconds (default `300000`).
 

@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { CatalogStore } from "../catalog/store";
 import type { EventBus } from "../events";
+import { piBin } from "../pi/download";
 import { resolvePiCommand } from "../pi/rpc";
 import type { CatalogRoute } from "./catalog";
 
@@ -151,7 +152,7 @@ export type PackageRouteOptions = {
 export function createPiPackageRunner(envOverrides?: NodeJS.ProcessEnv): PiPackageRunner {
   const spawnArgs = (cwd: string, args: string[]) => {
     const env: NodeJS.ProcessEnv = { ...process.env, ...envOverrides, NO_COLOR: "1", FORCE_COLOR: "0" };
-    const bin = env.PI_RUNE_PI_BIN ?? "pi";
+    const bin = piBin(env);
     const resolved = resolvePiCommand(bin, cwd, env, args);
     return { cmd: [resolved.command, ...resolved.args], env };
   };
