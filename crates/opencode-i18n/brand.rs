@@ -38,8 +38,15 @@ const RULES: &[(&str, &str, &str)] = &[
     ("settings.about.trademark", "OpenCode", "OpenCode"),
     // About's link to the website, which `about.rs` points at Pi Rune's repository.
     ("settings.about.website", "www.opencode.ai", "github.com/pau-aran/pi-rune"),
+    // Pi Rune's ssh plugin starts the bridge on the host (bridge/docs/remote-ssh.md).
+    ("plugin.ssh.error.install", "disk space, and that tar is installed", "and disk space"),
+    (
+        "plugin.ssh.error.unpublished",
+        "This Desktop version has no published remote server. For development builds, install and start V2 on the host, then retry.",
+        "This Pi Rune version has no published bridge. For development builds, copy a bridge you compiled to the host, then retry.",
+    ),
+    ("plugin.ssh.", "OpenCode", "Pi"),
     // Built-in plugins that run or reach real OpenCode servers.
-    ("plugin.ssh.", "OpenCode", "OpenCode"),
     ("plugin.wsl.", "OpenCode", "OpenCode"),
     // The agent and its server.
     ("plugin.pairing.", "OpenCode app", "OpenCode app"),
