@@ -491,7 +491,8 @@ impl Feature<App> for SessionMenuFeature {
                 crate::commands::order::EXPORT,
                 |s, _| {
                     let Some(id) = s.open_root_session() else { return };
-                    s.export_session_on(&crate::servers::runtime::current(), &id);
+                    let server = crate::servers::runtime::active(s).clone();
+                    s.export_session_on(&server, &id);
                 },
             )
             .describe(opencode_i18n::key!("command.session.export.description"))
