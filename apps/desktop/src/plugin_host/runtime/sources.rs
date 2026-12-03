@@ -15,8 +15,6 @@ pub fn intern_icons(plugin: &str, files: &[(String, String)]) {
     }
 }
 
-#[cfg(all(debug_assertions, not(disk_builtins)))]
-use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(not(disk_builtins))]
@@ -137,8 +135,8 @@ pub fn builtins() -> Vec<Found> {
     upstream_builtins().into_iter().filter(|f| !skip.lines().any(|l| l.trim() == f.manifest.id)).collect()
 }
 
-/// The built-ins: the copies built into the binary, after (in a debug build) the repository's
-/// folders, so saving one reloads it. A release build reads no file here.
+/// Embedded builds use their own built-ins, even in debug: an installed binary must not pick up
+/// incompatible scripts after its build checkout changes. Disk builds still hot-reload the checkout.
 fn upstream_builtins() -> Vec<Found> {
     #[cfg(disk_builtins)]
     {
@@ -146,12 +144,7 @@ fn upstream_builtins() -> Vec<Found> {
     }
     #[cfg(not(disk_builtins))]
     {
-        let embedded = embedded::BUILTINS.iter().filter_map(|(_, files, catalogs)| opencode_plugin_runtime::sources::read_embedded(files, catalogs));
-        #[cfg(debug_assertions)]
-        let repo = opencode_plugin_runtime::sources::scan(Tier::Bundled, Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins")));
-        #[cfg(not(debug_assertions))]
-        let repo = Vec::new();
-        repo.into_iter().chain(embedded).collect()
+        embedded::BUILTINS.iter().filter_map(|(_, files, catalogs)| opencode_plugin_runtime::sources::read_embedded(files, catalogs)).collect()
     }
 }
 
