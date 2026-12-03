@@ -94,7 +94,8 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, json: String) {
-    let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() };
+    let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() }
+        .filter("JSON", &["json"]);
     host.save_file(
         opts,
         tx,
@@ -111,7 +112,10 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
                 if let Err(e) = rune::task::spawn("session-export-save", move || {
                     let result = std::fs::write(&path, json);
                     deliver(Box::new(move |h, _| match result {
-                        Ok(()) => saved(h, &job, &name),
+                        Ok(()) => {
+                            let chosen = path.file_name().and_then(|s| s.to_str()).unwrap_or(&name);
+                            saved(h, &job, chosen);
+                        }
                         Err(e) => failed(h, &job, format!("{}: {e}", path.display())),
                     }));
                 }) {
