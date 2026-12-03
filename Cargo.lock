@@ -3695,6 +3695,7 @@ dependencies = [
  "opencode-kernel",
  "opencode-platform",
  "opencode-storage",
+ "ring",
  "rune",
  "serde",
  "serde_json",
