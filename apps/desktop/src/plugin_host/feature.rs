@@ -96,12 +96,23 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.register_slot(&services::comments::COMMENTS_BRIDGE);
         builder.register_slot(&native::custom_diff::CUSTOM_DIFFS);
         builder.register_slot(&runtime::install::INSTALL);
+        builder.register_slot(&ui::install_dialog::LINK);
         builder.add_command(
             opencode_kernel::CommandEntry::<App>::from_key(
                 "plugins.install",
                 opencode_i18n::key!("command.plugins.install"),
                 crate::commands::order::PLUGINS_INSTALL,
                 |s, tx| runtime::install::dispatch(s, runtime::install::Event::Install, tx),
+            )
+            .section("settings")
+            .when(|s| s.plugins.boot.is_started()),
+        );
+        builder.add_command(
+            opencode_kernel::CommandEntry::<App>::from_key(
+                "plugins.installLink",
+                opencode_i18n::key!("command.plugins.installLink"),
+                crate::commands::order::PLUGINS_INSTALL_LINK,
+                |s, tx| runtime::install::dispatch(s, runtime::install::Event::InstallLink, tx),
             )
             .section("settings")
             .when(|s| s.plugins.boot.is_started()),
