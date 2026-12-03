@@ -10,6 +10,7 @@
 //! Idle ─ InstallLink ▶ EnteringLink ─ Submit(link) ▶ Cloning ─ Cloned(one) ▶ Checking
 //!                                  └ Submit(bad) ▶ EnteringLink  ├ Cloned(several) ▶ Choosing ─ Choose ▶ Checking
 //!                                                                └ Cloned(Err) ▶ Idle + Fail
+//! Idle ─ Update ▶ Cloning (the recorded link)
 //! Idle ─ Uninstall ▶ ConfirmUninstall ─ Confirm ▶ Removing + Unload ─ Removed ▶ Idle
 //!                                    └ Cancel ▶ Idle
 //! ```
@@ -74,6 +75,8 @@ pub enum Event {
     Submit(String),
     Cloned(Result<Cloned, String>),
     Choose(String),
+    /// Clone again the link installed plugin `name`'s folder `dir` came from.
+    Update { name: String, dir: PathBuf },
     Checked(Result<Candidate, String>),
     Confirm,
     Cancel,
@@ -87,6 +90,8 @@ pub enum Effect {
     /// Empty the link field.
     ClearLink,
     Clone(Link),
+    /// Clone the link recorded in an installed plugin's folder.
+    Reclone(PathBuf),
     Check(PathBuf, Option<Fetched>),
     Copy(Candidate),
     /// Take the copied plugin in, in place of the installed one with its id.
@@ -112,6 +117,7 @@ pub fn step(state: &mut State, event: Event) -> Vec<Effect> {
             Ok(link) => (S::Cloning { what: link.url.clone() }, vec![Effect::Clone(link)]),
             Err(error) => (S::EnteringLink { error: Some(error) }, vec![]),
         },
+        (S::Idle, E::Update { name, dir }) => (S::Cloning { what: name }, vec![Effect::Reclone(dir)]),
         (S::Cloning { .. }, E::Cloned(Ok(Cloned::One(f)))) => (S::Checking, vec![Effect::Check(f.dir(), Some(f))]),
         (S::Cloning { .. }, E::Cloned(Ok(Cloned::Several(f, subs)))) => (S::Choosing(f, subs), vec![]),
         (S::Choosing(mut f, subs), E::Choose(sub)) if subs.contains(&sub) => {
@@ -150,6 +156,7 @@ pub fn dispatch(app: &mut App, event: Event, tx: &mut Tx) {
             }
             Effect::ClearLink => *app.kernel.slots.get_mut(&install_dialog::LINK) = rune::TextEdit::default(),
             Effect::Clone(link) => work(app, move || Event::Cloned(git_link::fetch(link))),
+            Effect::Reclone(dir) => work(app, move || Event::Cloned(git_link::recorded(&dir).and_then(git_link::fetch))),
             Effect::Check(src, from) => {
                 let installed: Vec<(String, PathBuf)> = app
                     .plugins

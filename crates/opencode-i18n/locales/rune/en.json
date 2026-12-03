@@ -512,5 +512,6 @@
   "rune.plugins.uninstall.body": "{{name}} stops and its folder is deleted: {{path}}",
   "rune.plugins.uninstall.done": "Uninstalled {{name}}",
   "rune.plugins.uninstall.failed": "Couldn't uninstall plugin",
-  "rune.plugins.uninstall.title": "Uninstall plugin?"
+  "rune.plugins.uninstall.title": "Uninstall plugin?",
+  "rune.plugins.update": "Update"
 }
