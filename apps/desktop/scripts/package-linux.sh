@@ -57,6 +57,9 @@ office_out=$("$root/usr/bin/pi-rune" --office-check 2>&1) || {
 echo "package-linux: $office_out" >&2
 cli_rpm_files=""
 if [ "${OPENCODE_RUNE_BUNDLE_CLI:-1}" != "0" ]; then
+  # Pi Rune: the bridge imports Pi at runtime, so its dependencies must be installed to compile it
+  # (as apps/installer/scripts/package.ps1 does).
+  bun install --cwd "$repo_root/bridge" --frozen-lockfile
   bun run --cwd "$repo_root/bridge" compile -- \
     --target "bun-linux-$arch" --outfile "$root/usr/share/opencode-rune/pi-rune-bridge"
   cli_rpm_files='/usr/share/opencode-rune/pi-rune-bridge'
