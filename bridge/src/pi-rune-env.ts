@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { delimiter, join, resolve } from "node:path";
 import skillMarkdown from "../../skills/pi-rune/SKILL.md" with { type: "text" };
 import browserExtensionSource from "./browser/extension.ts" with { type: "text" };
+import hostExtensionSource from "./pi-rune-extension.ts" with { type: "text" };
 import type { PiPoolOptions } from "./pi/index";
 import { openCodeSessionId } from "./translate/session/history";
 
@@ -30,6 +31,17 @@ export function resolvePiRuneSkillDirectory(stateDirectory?: string, env: NodeJS
   const targetFile = join(targetDir, "SKILL.md");
   writeFileIfChanged(targetDir, targetFile, PI_RUNE_SKILL_MARKDOWN, 0o644);
   return targetDir;
+}
+
+/** The host UI Pi extension (`pi-rune-extension.ts`), written to the state directory in a compiled bridge. */
+export function resolveHostExtension(stateDirectory?: string): string | undefined {
+  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "pi-rune-extension.ts");
+  if (!stateDirectory) return undefined;
+  const targetDir = join(stateDirectory, "extensions");
+  const targetFile = join(targetDir, "pi-rune-host.ts");
+  // SAFETY: Bun's text import returns source, but TypeScript checks the module's normal export.
+  writeFileIfChanged(targetDir, targetFile, hostExtensionSource as unknown as string, 0o644);
+  return targetFile;
 }
 
 /** The browser tools' Pi extension (`browser/extension.ts`), written to the state directory in a compiled bridge. */
@@ -74,6 +86,7 @@ export function createBridgeSpawnOptions(options: {
   custom?: PiPoolOptions["spawnOptions"];
 }): PiPoolOptions["spawnOptions"] {
   const skillDir = resolvePiRuneSkillDirectory(options.stateDirectory);
+  const hostExtension = resolveHostExtension(options.stateDirectory);
   const browserExtension = options.browserEnv ? resolveBrowserExtension(options.stateDirectory) : undefined;
   const binDir = ensurePiRuneCliShim(options.stateDirectory);
 
@@ -91,6 +104,7 @@ export function createBridgeSpawnOptions(options: {
     };
     const args: string[] = [
       ...(skillDir ? ["--skill", skillDir] : []),
+      ...(hostExtension ? ["--extension", hostExtension] : []),
       ...(browserExtension ? ["--extension", browserExtension] : []),
       ...(extra?.args ?? []),
     ];
