@@ -66,7 +66,7 @@ pub struct TempClone(PathBuf);
 
 impl Drop for TempClone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        std::fs::remove_dir_all(&self.0).ok();
     }
 }
 
@@ -94,7 +94,7 @@ pub enum Cloned {
 
 /// Clones `link` into the temp folder and finds the plugin in it. Runs on a worker.
 pub fn fetch(link: Link) -> Result<Cloned, String> {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let stamp = opencode_platform::wall_ms();
     let clone = TempClone(std::env::temp_dir().join(format!("pi-rune-plugin-{}-{stamp}", std::process::id())));
     let mut git = Command::new("git");
     git.args(["clone", "--quiet", "--depth", "1"]);
