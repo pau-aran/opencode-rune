@@ -33,6 +33,7 @@ pub const SIDEBAR: u16 = 70;
 pub const SETTINGS: u16 = 80;
 pub const SETTINGS_WINDOW: u16 = 85;
 pub const PLUGINS_INSTALL: u16 = 87;
+pub const PLUGINS_INSTALL_LINK: u16 = 88;
 #[cfg(not(target_arch = "wasm32"))]
 pub const OPEN_PROJECT: u16 = 90;
 pub const SELECT_PROJECT: u16 = 100;
