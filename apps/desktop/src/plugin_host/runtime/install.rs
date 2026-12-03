@@ -53,7 +53,7 @@ pub enum Event {
     Checked(Result<Candidate, String>),
     Confirm,
     Cancel,
-    Copied(Result<sources::Found, String>),
+    Copied(Result<Box<sources::Found>, String>),
     Uninstall { id: String, name: String, dir: PathBuf },
     Removed(Result<(), String>),
 }
@@ -63,7 +63,7 @@ pub enum Effect {
     Check(PathBuf),
     Copy(Candidate),
     /// Take the copied plugin in, in place of the installed one with its id.
-    Adopt(sources::Found),
+    Adopt(Box<sources::Found>),
     /// Stop plugin `id`, take it off the list and forget its record.
     Unload(String),
     Remove(PathBuf),
@@ -123,7 +123,7 @@ pub fn dispatch(app: &mut App, event: Event, tx: &mut Tx) {
                 if app.plugins.find(&found.manifest.id).is_some_and(|i| app.plugins.list[i].tier == Tier::User) {
                     unload(app, &found.manifest.id);
                 }
-                boot::adopt_one(app, found, None);
+                boot::adopt_one(app, *found, None);
                 boot::watch(app);
             }
             Effect::Unload(id) => {
@@ -188,12 +188,12 @@ fn check(src: &Path, installed: &[(String, PathBuf)]) -> Result<Candidate, Strin
 
 /// Copies the plugin to a staging folder, then puts it at `<data>/plugins/<id>` in place of what
 /// it replaces, and reads it as launch does.
-fn copy(c: &Candidate) -> Result<sources::Found, String> {
+fn copy(c: &Candidate) -> Result<Box<sources::Found>, String> {
     let io = |e: std::io::Error| e.to_string();
     let root = plugins_dir()?;
     let staging = root.with_file_name("plugins-installing").join(&c.id);
     let dest = root.join(&c.id);
-    let _ = std::fs::remove_dir_all(&staging);
+    std::fs::remove_dir_all(&staging).ok();
     copy_dir(&c.src, &staging).map_err(io)?;
     for old in c.replaces.iter().chain([&dest]).filter(|d| d.exists()) {
         std::fs::remove_dir_all(old).map_err(io)?;
@@ -203,7 +203,7 @@ fn copy(c: &Candidate) -> Result<sources::Found, String> {
     let _ = staging.parent().map(std::fs::remove_dir);
     let mut found = opencode_plugin_runtime::sources::read(Tier::User, &dest).ok_or_else(|| t!("rune.plugins.install.noManifest").to_owned())?;
     found.hash = Some(sources::content_hash(&found.origin.files()));
-    Ok(found)
+    Ok(Box::new(found))
 }
 
 /// Copies folder `from` to `to`, without `.git` and `node_modules`.
