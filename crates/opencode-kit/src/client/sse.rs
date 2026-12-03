@@ -34,6 +34,7 @@ pub(super) enum FrameAccumulator {
     Collecting { data: String },
 }
 
+#[allow(clippy::large_enum_variant, reason = "An outcome is handed straight to `stream_step`; boxing each event would allocate per frame")]
 pub(super) enum FrameOutcome {
     /// Still collecting, or an ignored comment / empty block / `server.heartbeat`.
     None,

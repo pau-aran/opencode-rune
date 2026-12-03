@@ -89,6 +89,7 @@ enum PrEntry {
 enum CacheEvent {
     Load { key: String, now: Instant },
     Finished { key: String, now: Instant, info: Option<PullRequestInfo> },
+    #[cfg(feature = "stories")]
     Seed { key: String, now: Instant, info: PullRequestInfo },
 }
 
@@ -114,6 +115,7 @@ fn step(entries: &mut HashMap<String, PrEntry>, event: CacheEvent) -> CacheEffec
             entries.insert(key, PrEntry::Cached { fetched_at: now, info });
             CacheEffect::Updated
         }
+        #[cfg(feature = "stories")]
         CacheEvent::Seed { key, now, info } => {
             entries.insert(key, PrEntry::Cached { fetched_at: now, info: Some(info) });
             CacheEffect::Updated
@@ -237,7 +239,7 @@ pub fn load(url: &str, waker: Option<rune::Waker>) {
     if !spawn {
         return;
     }
-    let _ = rune::task::spawn("browser-github-pr", move || {
+    rune::task::spawn("browser-github-pr", move || {
         let endpoint = format!("https://api.github.com/repos/{}/{}/pulls/{}", pr.owner, pr.repo, pr.number);
         let agent: ureq::Agent = net_trust::agent_config()
             .timeout_global(Some(Duration::from_secs(8)))
@@ -263,10 +265,12 @@ pub fn load(url: &str, waker: Option<rune::Waker>) {
         if let Some(w) = waker {
             w();
         }
-    });
+    })
+    .ok();
 }
 
 /// Seeds deterministic PR metadata for offline fixture scenes.
+#[cfg(feature = "stories")]
 pub(crate) fn seed_fixture(url: &str, info: PullRequestInfo) {
     let Some(pr) = parse_github_pr(url) else { return };
     let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());

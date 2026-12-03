@@ -456,7 +456,7 @@ pub fn project(input: &ViewInput, settings: &NavigationSettings) -> ListView {
     let archived_entries = build_entries(archived_list, cmp_recent);
 
     let mut drafts_sorted = input.drafts.clone();
-    drafts_sorted.sort_by(|a, b| b.updated.cmp(&a.updated));
+    drafts_sorted.sort_by_key(|a| std::cmp::Reverse(a.updated));
     let draft_entries: Vec<Entry> = drafts_sorted
         .into_iter()
         .filter(|d| input.selected.as_deref() == Some(d.key.as_str()) || draft_matches(d, &input.filters))
