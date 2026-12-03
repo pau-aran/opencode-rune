@@ -1,4 +1,4 @@
-//! Settings › Plugins: Install from folder…, each plugin with where it
+//! Settings › Plugins: Open plugins folder and Install from folder…, each plugin with where it
 //! runs from, its state, Uninstall (an installed one), Reload and its switch, then the settings
 //! rows each running plugin registered, under its name.
 
@@ -27,6 +27,7 @@ pub fn settings_section(s: &App, p: &Pal) -> Option<El> {
         .w_full()
         .gap(12.0)
         .justify_end()
+        .child(action(p, "plugins-open-folder", t!("rune.plugins.openFolder")).on_press(|_: &mut App| install::open_folder()))
         .child(action(p, "plugins-install", t!("rune.plugins.install")).on_press_tx(|app: &mut App, tx: &mut Tx| install::dispatch(app, Event::Install, tx)));
     let content = col().w_full().gap(16.0).child(actions).child(list);
     Some(col().key("plugins-settings").w_full().gap(32.0).child(crate::settings::section(p, "Plugins", content)).children(own))
