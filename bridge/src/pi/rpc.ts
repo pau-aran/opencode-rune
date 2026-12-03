@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import type {
   JsonAgentSessionEvent, RpcCommand, RpcExtensionUIRequest, RpcExtensionUIResponse, RpcResponse, RpcSessionState,
 } from "@earendil-works/pi-coding-agent";
+import { piBin } from "./download";
 
 /** A session event or an extension UI request emitted by Pi. */
 export type PiRpcEvent = JsonAgentSessionEvent | RpcExtensionUIRequest;
@@ -127,7 +128,7 @@ export class PiRpc {
 
   private constructor(private readonly options: PiRpcOptions) {
     const env = options.env ?? process.env;
-    const bin = options.bin ?? env.PI_RUNE_PI_BIN ?? "pi";
+    const bin = options.bin ?? piBin(env);
     const resolved = resolvePiCommand(bin, options.cwd, env, ["--mode", "rpc", ...(options.args ?? [])]);
     this.#child = spawn(resolved.command, resolved.args, {
       cwd: options.cwd, env, stdio: "pipe", windowsHide: true,
