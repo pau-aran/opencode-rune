@@ -1,7 +1,8 @@
 {
   "name": "pi-rune",
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.7.0"
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@modelcontextprotocol/sdk": "1.32.2"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

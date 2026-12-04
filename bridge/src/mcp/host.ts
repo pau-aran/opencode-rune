@@ -1,0 +1,242 @@
+// The bridge's MCP clients: one per connected catalog server, opened when something needs it, closed
+// on disconnect and shutdown. Each server's lifecycle is the machine in `machine.ts`; this file runs
+// its effects and keeps the credentials (`store.ts`) and their tokens fresh.
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { EventBus } from "../events";
+import { initialMachine, step, type McpEvent, type McpMachine, type McpState, type McpTool } from "./machine";
+import { refreshTokens } from "./oauth";
+import { PROVIDERS, providerByName, type McpProvider } from "./providers";
+import { readCredentials, writeCredentials, type McpCredential } from "./store";
+
+/** How long a status list or a tool sync waits for servers that are connecting. */
+const SETTLE_MS = 10_000;
+/** Refresh an OAuth token this long before it expires. */
+const REFRESH_EARLY_MS = 60_000;
+/** gcloud's access tokens last an hour; ask again before then. */
+const GCLOUD_TOKEN_MS = 50 * 60_000;
+
+export const RECONNECT_HINT = "Reconnect in Settings › Extensions › MCPs.";
+
+/** A failure only a fresh sign-in fixes. */
+class AuthError extends Error {}
+
+type Open = { attempt: number; client: Client };
+
+export type McpHost = ReturnType<typeof createMcpHost>;
+
+export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
+  const credentials = readCredentials(file);
+  const machines = new Map<string, McpMachine>(PROVIDERS.map((provider) => [provider.name, initialMachine(credentials[provider.name])]));
+  const clients = new Map<string, Open>();
+  const waiters = new Map<string, Array<() => void>>();
+  let gcloud: { token: string; at: number } | undefined;
+
+  function machine(name: string): McpMachine {
+    const found = machines.get(name);
+    if (!found) throw new Error(`Unknown MCP server ${name}`);
+    return found;
+  }
+
+  function dispatch(name: string, event: McpEvent): void {
+    for (const effect of step(machine(name), event)) {
+      switch (effect.type) {
+        case "open": void open(name, effect.attempt); break;
+        case "close": close(name, effect.attempt); break;
+        case "save-switch": {
+          const credential = credentials[name];
+          if (credential) save(name, { ...credential, enabled: effect.enabled });
+          break;
+        }
+        case "changed": {
+          events.publish("mcp.status.changed", { server: name });
+          if (machine(name).state.type !== "connecting") for (const wake of waiters.get(name)?.splice(0) ?? []) wake();
+          break;
+        }
+      }
+    }
+  }
+
+  function save(name: string, credential: McpCredential | undefined): void {
+    if (credential) credentials[name] = credential;
+    else delete credentials[name];
+    writeCredentials(file, credentials);
+  }
+
+  async function open(name: string, attempt: number): Promise<void> {
+    const provider = providerByName(name)!;
+    const credential = credentials[name];
+    try {
+      if (!credential) throw new AuthError("Not signed in.");
+      const client = new Client({ name: "pi-rune", version: "1" });
+      const transport = new StreamableHTTPClientTransport(new URL(credential.url), { fetch: (input, init) => authorizedFetch(name, input, init) });
+      clients.set(`${name}#${attempt}`, { attempt, client });
+      await client.connect(transport);
+      const tools: McpTool[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await client.listTools(cursor ? { cursor } : undefined);
+        tools.push(...page.tools.map((tool) => ({
+          name: tool.name,
+          ...(tool.description ? { description: tool.description } : {}),
+          inputSchema: tool.inputSchema as Record<string, unknown>,
+          ...(tool.annotations ? { annotations: tool.annotations as Record<string, unknown> } : {}),
+        })));
+        cursor = page.nextCursor;
+      } while (cursor);
+      dispatch(name, { type: "opened", attempt, tools });
+    } catch (error) {
+      dispatch(name, { type: "open-failed", attempt, ...failure(provider, error) });
+    }
+  }
+
+  function close(name: string, attempt: number): void {
+    const key = `${name}#${attempt}`;
+    const open = clients.get(key);
+    clients.delete(key);
+    void open?.client.close().catch(() => {});
+  }
+
+  // Every request carries a fresh credential; a 401 refreshes it once and retries.
+  async function authorizedFetch(name: string, input: string | URL, init?: RequestInit): Promise<Response> {
+    const send = async (fresh: boolean) => {
+      const headers = new Headers(init?.headers);
+      for (const [key, value] of Object.entries(await authHeaders(name, fresh))) headers.set(key, value);
+      return fetch(input, { ...init, headers });
+    };
+    const response = await send(false);
+    if (response.status !== 401 || credentials[name]?.method === "key") return response;
+    return send(true);
+  }
+
+  async function authHeaders(name: string, fresh: boolean): Promise<Record<string, string>> {
+    const credential = credentials[name];
+    if (!credential) throw new AuthError("Not signed in.");
+    if (credential.method === "key" && credential.key) return { authorization: `Bearer ${credential.key}` };
+    if (credential.method === "external") {
+      return { authorization: `Bearer ${await gcloudToken(fresh)}`, ...(credential.project ? { "x-goog-user-project": credential.project } : {}) };
+    }
+    let tokens = credential.tokens;
+    if (!tokens) throw new AuthError("Not signed in.");
+    if (fresh || (tokens.expires !== undefined && tokens.expires - REFRESH_EARLY_MS < Date.now())) {
+      tokens = await refreshTokens(tokens).catch((error: unknown) => {
+        throw new AuthError(error instanceof Error ? error.message : "The sign-in could not be refreshed.");
+      });
+      // A disconnect while refreshing wins.
+      if (credentials[name]) save(name, { ...credentials[name], tokens });
+    }
+    return { authorization: `Bearer ${tokens.access}` };
+  }
+
+  async function gcloudToken(fresh: boolean): Promise<string> {
+    if (!fresh && gcloud && Date.now() - gcloud.at < GCLOUD_TOKEN_MS) return gcloud.token;
+    const args = ["auth", "application-default", "print-access-token"];
+    const command = process.platform === "win32" ? ["cmd.exe", "/d", "/s", "/c", `gcloud ${args.join(" ")}`] : ["gcloud", ...args];
+    let proc: Bun.Subprocess<"ignore", "pipe", "pipe">;
+    try {
+      proc = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "pipe", signal: AbortSignal.timeout(30_000) });
+    } catch {
+      throw new AuthError("gcloud is not installed. Install the Google Cloud CLI and run gcloud auth application-default login.");
+    }
+    const [token, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+    if (code !== 0 || !token.trim()) {
+      gcloud = undefined;
+      throw new AuthError("gcloud has no application-default credentials. Run gcloud auth application-default login.");
+    }
+    gcloud = { token: token.trim(), at: Date.now() };
+    return gcloud.token;
+  }
+
+  function failure(provider: McpProvider, error: unknown): { error: string; auth: boolean } {
+    const auth = error instanceof AuthError || (error instanceof StreamableHTTPError && (error.code === 401 || error.code === 403));
+    const message = error instanceof Error ? error.message : String(error);
+    return auth
+      ? { error: `${provider.title} sign-in expired or was refused (${message}). ${RECONNECT_HINT}`, auth }
+      : { error: `${provider.title} is unreachable: ${message}`, auth };
+  }
+
+  /** Wait until `name` is not connecting, or `ms` passes. */
+  function settle(name: string, ms = SETTLE_MS): Promise<void> {
+    if (machine(name).state.type !== "connecting") return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      const list = waiters.get(name) ?? [];
+      list.push(() => { clearTimeout(timer); resolve(); });
+      waiters.set(name, list);
+    });
+  }
+
+  async function need(names: readonly string[], retry: boolean): Promise<void> {
+    for (const name of names) dispatch(name, { type: "need", retry });
+    await Promise.all(names.map((name) => settle(name)));
+  }
+
+  return {
+    state: (name: string): McpState => machine(name).state,
+    credential: (name: string): McpCredential | undefined => credentials[name],
+
+    /** Every catalog server's state, connecting the ones that are on but not yet open. */
+    async states(): Promise<Array<{ provider: McpProvider; state: McpState }>> {
+      await need(PROVIDERS.map((provider) => provider.name), false);
+      return PROVIDERS.map((provider) => ({ provider, state: machine(provider.name).state }));
+    },
+
+    /** Store a credential and connect with it; on failure forget it again and say why. */
+    async connect(name: string, credential: McpCredential): Promise<string | undefined> {
+      save(name, credential);
+      dispatch(name, { type: "credential-saved" });
+      await need([name], true);
+      const state = machine(name).state;
+      if (state.type === "connected") return;
+      const message = state.type === "failed" ? state.error : `${providerByName(name)!.title} did not answer in time.`;
+      save(name, undefined);
+      dispatch(name, { type: "credential-removed" });
+      return message;
+    },
+
+    forget(name: string): void {
+      save(name, undefined);
+      dispatch(name, { type: "credential-removed" });
+    },
+
+    async toggle(name: string, enabled: boolean): Promise<void> {
+      dispatch(name, { type: enabled ? "enable" : "disable" });
+      if (enabled) await need([name], true);
+    },
+
+    /** Connected servers' tools, after connecting (or retrying) the ones that are on. */
+    async tools(): Promise<Array<{ provider: McpProvider; tools: McpTool[] }>> {
+      await need(PROVIDERS.map((provider) => provider.name), true);
+      return PROVIDERS.flatMap((provider) => {
+        const state = machine(provider.name).state;
+        return state.type === "connected" ? [{ provider, tools: state.tools }] : [];
+      });
+    },
+
+    /** Call a tool; a failure of the connection itself comes back as `Error`. */
+    async call(name: string, tool: string, input: Record<string, unknown>, signal: AbortSignal): Promise<CallToolResult> {
+      const provider = providerByName(name)!;
+      await need([name], true);
+      const state = machine(name).state;
+      if (state.type !== "connected") {
+        throw new Error(state.type === "failed" ? state.error : `${provider.title} is not connected. ${RECONNECT_HINT}`);
+      }
+      const open = clients.get(`${name}#${state.attempt}`);
+      try {
+        return await open!.client.callTool({ name: tool, arguments: input }, undefined, { signal, timeout: 15 * 60_000 }) as CallToolResult;
+      } catch (error) {
+        // The server answered with a JSON-RPC error: the connection is fine.
+        if (signal.aborted || error instanceof McpError) throw error;
+        const lost = failure(provider, error);
+        dispatch(name, { type: "lost", attempt: state.attempt, ...lost });
+        throw new Error(lost.error);
+      }
+    },
+
+    close(): void {
+      for (const provider of PROVIDERS) dispatch(provider.name, { type: "shutdown" });
+    },
+  };
+}

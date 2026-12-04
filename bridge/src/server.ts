@@ -13,6 +13,8 @@ import { createWorkspace } from "./routes/workspace";
 import { createCatalogRoutes } from "./routes/catalog";
 import { declinedRoutes } from "./routes/declined";
 import { createBrowser } from "./browser/routes";
+import { createMcpHost } from "./mcp/host";
+import { credentialFile } from "./mcp/store";
 import { startPiDownload } from "./pi/download";
 
 /** Start the HTTP bridge without launching Pi. A password is required in managed service mode. */
@@ -29,6 +31,7 @@ export function startBridgeServer(options: {
   const workspace = createWorkspace(events, options.stateDirectory, () => runtime.pool.sessions.list());
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
+  const mcp = createMcpHost(events, credentialFile());
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
     spawnOptions: createBridgeSpawnOptions({
@@ -115,6 +118,7 @@ export function startBridgeServer(options: {
     },
     async close() {
       browser.close();
+      mcp.close();
       await Promise.all([workspace.close(), server.stop(true), runtime.close()]);
     },
   });
