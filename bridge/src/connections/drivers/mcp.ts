@@ -20,12 +20,13 @@
 
 import { resolve } from "node:path";
 import type { Driver, DriverContext, DriverRequest, DriverResult } from "../types";
+import { fitJsonString, jsonBytes } from "./json-cap";
 
 const PROTOCOL_VERSION = "2025-03-26";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_PAGES = 20;
-// A pull or push result larger than this, as JSON, comes back cut to its first characters.
-const MAX_RESULT_CHARS = 64_000;
+// A pull or push result or error larger than this many UTF-8 bytes of JSON comes back cut to its start.
+const MAX_RESULT_BYTES = 64_000;
 
 type JsonRpcResponse = {
   jsonrpc?: string;
@@ -80,7 +81,7 @@ export const mcpDriver: Driver = {
           return { ok: true, data: capResult(await runPush(transport, request.args)) };
       }
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, error: fitJsonString(error instanceof Error ? error.message : String(error), MAX_RESULT_BYTES, "head") };
     } finally {
       await transport?.close().catch(() => {});
     }
@@ -459,9 +460,11 @@ function extractToolError(result: { content?: unknown[] }): string {
 }
 
 function capResult(result: unknown): unknown {
-  const text = JSON.stringify(result);
-  if (text === undefined || text.length <= MAX_RESULT_CHARS) return result;
-  return { truncated: true, total_chars: text.length, text: text.slice(0, MAX_RESULT_CHARS) };
+  const totalBytes = jsonBytes(result);
+  if (totalBytes <= MAX_RESULT_BYTES) return result;
+  const wrapper = { truncated: true, total_bytes: totalBytes, text: "" };
+  // The wrapper's empty `""` already counts the quotes `fitJsonString` budgets for.
+  return { ...wrapper, text: fitJsonString(JSON.stringify(result), MAX_RESULT_BYTES - jsonBytes(wrapper) + 2, "head") };
 }
 
 function formatRpcError(error: { code?: number; message?: string; data?: unknown }): string {

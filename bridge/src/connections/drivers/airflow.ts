@@ -10,6 +10,7 @@
 //   timeout_ms  — Per-request timeout in ms (default 30_000)
 
 import type { Driver, DriverContext, DriverRequest, DriverResult } from "../types";
+import { fitJsonString, jsonBytes } from "./json-cap";
 
 type ApiVersion = "v1" | "v2";
 
@@ -20,8 +21,8 @@ type AirflowClient = {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_LIMIT = 50;
-// A task log longer than this, as text, comes back as its last characters (where a failure shows).
-const MAX_LOG_CHARS = 64_000;
+// A task log larger than this many UTF-8 bytes of JSON comes back as its end (where a failure shows).
+const MAX_LOG_BYTES = 64_000;
 
 export const airflowDriver: Driver = {
   async run(request: DriverRequest, context: DriverContext): Promise<DriverResult> {
@@ -360,6 +361,8 @@ class AirflowHttpError extends Error {
 
 function capLog(log: unknown): Record<string, unknown> {
   const text = typeof log === "string" ? log : (JSON.stringify(log) ?? "");
-  if (text.length <= MAX_LOG_CHARS) return { log };
-  return { log: text.slice(-MAX_LOG_CHARS), log_truncated: true, log_chars: text.length };
+  if (jsonBytes(log) <= MAX_LOG_BYTES) return { log };
+  const wrapper = { log: "", log_truncated: true, log_bytes: Buffer.byteLength(text) };
+  // The wrapper's empty `""` already counts the quotes `fitJsonString` budgets for.
+  return { ...wrapper, log: fitJsonString(text, MAX_LOG_BYTES - jsonBytes(wrapper) + 2, "tail") };
 }
