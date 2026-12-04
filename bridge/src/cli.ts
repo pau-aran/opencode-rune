@@ -527,7 +527,7 @@ const CONNECTIONS_HELP = [
   "",
   "Options:",
   "  --cwd <dir>   Workspace whose .pi-rune/connections.json is merged on top of the global one",
-  "  --yes         Approve a push the connection's confirm-writes policy would ask about",
+  "  --yes         Approve a push the connection's confirm-writes policy would ask about (needs a terminal; refused in a Pi session)",
   "",
   "Connections live in <state>/pi-rune/connections.json (or PI_RUNE_CONNECTIONS) and <cwd>/.pi-rune/connections.json.",
 ].join("\n");
@@ -589,20 +589,22 @@ export async function runConnectionsCli(args: string[], io: SessionCliIo = {}): 
     const raw = values.payload === "-" ? await readStdin() : values.payload;
     const payload = raw === undefined ? undefined : parseJsonOrText(raw);
     // Inside a Pi session the person approves in Pi Rune (`platform_push`), not through the agent's --yes.
-    const insideAgent = Boolean(env.PI_RUNE_SESSION_ID?.trim());
+    // Pi's bash tool runs commands without a terminal, so --yes also needs one. Both only stop
+    // mistakes: a shell command can unset PI_RUNE_SESSION_ID and fake a terminal.
+    const refused = Boolean(env.PI_RUNE_SESSION_ID?.trim()) || !process.stdin.isTTY;
     const outcome = await gatedPush(connection, { action: values.action, payload, dryRun: values["dry-run"] }, {
       ...context,
       sessionID: env.PI_RUNE_SESSION_ID?.trim() || "cli",
       confirm: async (prompt) => {
         stderr(`${prompt.title}\n${prompt.message}\n`);
-        return values.yes && !insideAgent;
+        return values.yes && !refused;
       },
     });
     switch (outcome.type) {
       case "done": return report(outcome.result);
       case "denied": throw new CliRuntimeError("push_denied", outcome.reason);
-      case "declined": throw new CliRuntimeError("push_declined", insideAgent
-        ? "confirm-writes pushes from a Pi session need the person's approval: use the platform_push tool"
+      case "declined": throw new CliRuntimeError("push_declined", values.yes
+        ? "--yes works only in a terminal outside a Pi session: from a Pi session, use the platform_push tool so the person approves"
         : "Not approved: review the push above and re-run with --yes");
     }
   } catch (error) {

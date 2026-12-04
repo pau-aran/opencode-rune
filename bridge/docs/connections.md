@@ -18,7 +18,7 @@ The platform connection registry the plan (`connections-plan.md`) describes. Cod
 ## Flow
 
 - **Agent:** `extension.ts` (passed to every Pi with `--extension`) registers `connections_list`, `platform_inspect`, `platform_pull` and `platform_push`, active only while the workspace has connections. They call `POST /pi-rune/connections/{list,run,push}` with the session's token (`routes.ts`), as the browser tools do.
-- **CLI:** `pi-rune connections list|test|inspect|pull|push` runs in its own process, with no bridge. A `confirm-writes` push needs `--yes`, which is refused inside a Pi session (`PI_RUNE_SESSION_ID` set): there the person approves through `platform_push`.
+- **CLI:** `pi-rune connections list|test|inspect|pull|push` runs in its own process, with no bridge. A `confirm-writes` push needs `--yes`, which is refused inside a Pi session (`PI_RUNE_SESSION_ID` set) and when stdin is not a terminal (Pi's bash tool gives commands none): there the person approves through `platform_push`. Both checks stop mistakes, not a determined agent, which can unset the variable and fake a terminal.
 - **Push gate:** `policy.ts`, an explicit state machine (`stepGate`). `read-only` denies, `full` runs, `confirm-writes` runs the driver's dry run when it has one and asks the person: the bridge itself opens a confirm form in the session's form dock (`extensionUI.confirm`, `translate/extension-ui.ts`) while the `push` request waits, and only Pi Rune's form reply answers it, so neither the extension nor the agent's token can approve a push. Dismissing it, 10 minutes without an answer, stopping the session or aborting the tool call declines. Executed pushes append a redacted line to `<state>/pi-rune/connections-audit.jsonl`.
 
 ## Adding a driver
