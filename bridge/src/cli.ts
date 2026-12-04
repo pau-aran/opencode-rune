@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
@@ -589,9 +589,11 @@ export async function runConnectionsCli(args: string[], io: SessionCliIo = {}): 
     const raw = values.payload === "-" ? await readStdin() : values.payload;
     const payload = raw === undefined ? undefined : parseJsonOrText(raw);
     // Inside a Pi session the person approves in Pi Rune (`platform_push`), not through the agent's --yes.
-    // Pi's bash tool runs commands without a terminal, so --yes also needs one. Both only stop
-    // mistakes: a shell command can unset PI_RUNE_SESSION_ID and fake a terminal.
-    const refused = Boolean(env.PI_RUNE_SESSION_ID?.trim()) || !process.stdin.isTTY;
+    // Pi's bash tool runs commands detached, without a controlling terminal, so --yes also needs
+    // one; it is checked apart from stdin so `--payload -` can still be piped. Windows has no
+    // controlling terminal to open, so there stdin must be one. Both only stop mistakes: a shell
+    // command can unset PI_RUNE_SESSION_ID and fake a terminal.
+    const refused = Boolean(env.PI_RUNE_SESSION_ID?.trim()) || !hasControllingTerminal();
     const outcome = await gatedPush(connection, { action: values.action, payload, dryRun: values["dry-run"] }, {
       ...context,
       sessionID: env.PI_RUNE_SESSION_ID?.trim() || "cli",
@@ -622,6 +624,17 @@ export async function runConnectionsCli(args: string[], io: SessionCliIo = {}): 
     if (!result.ok) throw new CliRuntimeError("driver_error", result.error);
     stdout(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
+  }
+}
+
+/** Whether this process has a controlling terminal, whatever its stdin is (Windows: stdin is one). */
+function hasControllingTerminal(): boolean {
+  if (process.platform === "win32") return Boolean(process.stdin.isTTY);
+  try {
+    closeSync(openSync("/dev/tty", "r"));
+    return true;
+  } catch {
+    return false;
   }
 }
 
