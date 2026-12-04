@@ -3,6 +3,7 @@
 Plan: `bridge/docs/connections-plan.md` (read it fully). Read `bridge/AGENTS.md` and `bridge/PLAN.md` §2 and §7 first.
 
 ## Git
+- Commit and push only as the GitLab user: author/committer `Pau Aran Miguel <paran@hiberus.com>` (set per worktree with `git config --worktree user.name/user.email`; check `git log -1 --format='%an <%ae>'` before pushing). Pushes authenticate as `paran` via the `glab` credential helper already configured.
 - Integration branch: `feat/connections` on remote `gitlab` (https://gitlabdes.hiberus.com/paran/pi-rune). Never push to `main`, `origin` or `upstream`.
 - Your worktree is `~/dev/stack/pi-rune-wt/<unit>` on branch `feat/connections-<unit>`, cut from `gitlab/feat/connections`.
 - Commit each work unit as you go (behaviour + its `bun test` + docs, short imperative subject, no AI trailers) and `git push gitlab feat/connections-<unit>` after each commit.
