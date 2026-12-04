@@ -4,6 +4,9 @@
 use rune::Icon;
 use rune_theme_opencode::provider_icons;
 
+mod mcp_catalog_marks;
+pub use mcp_catalog_marks::mcp_catalog_mark;
+
 /// The mark for the provider of a row `key` ("provider:model"). A provider with no mark of its
 /// own by id tries its id without a `console-` prefix, hyphens or suffix, then takes Desktop's
 /// stand-in, its custom provider mark ([`CUSTOM`]).

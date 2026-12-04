@@ -3,11 +3,11 @@
 use opencode_i18n::t;
 use opencode_kit::integration::{Connection, Integration, McpServer};
 use opencode_ui::palette::{Pal, kit};
+use opencode_ui::provider_mark::{CUSTOM, mcp_catalog_mark};
 use opencode_ui::widgets;
 use rune::{El, Tx, col, icon, text};
 use rune::machine::{Attempt, Seq};
 use rune_kit::{ButtonVariant, ControlSize};
-use rune_theme_opencode::icons as ic;
 
 use super::{BODY, NAME, catalog_with, extension_row};
 use crate::host::SettingsHost;
@@ -176,7 +176,7 @@ pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, lis
         extension_row(
             p,
             format!("settings-mcp-catalog-{}", entry.server),
-            icon(&ic::CUBE, 16.0).color(p.icon_muted),
+            icon(mcp_catalog_mark(entry.integration).unwrap_or(&CUSTOM), 16.0),
             col().min_w(0.0).shrink().gap(2.0)
                 .child(text(entry.name).font(NAME).color(p.text).truncate())
                 .child(text((entry.description)()).font(BODY).color(p.muted).truncate()),
