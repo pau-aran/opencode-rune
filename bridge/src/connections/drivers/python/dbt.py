@@ -70,7 +70,7 @@ class DbtDriver(Driver):
         """Run `dbt <command>` on the project with the connection's profile and target."""
         binary = self.config.get("dbt_bin") or "dbt"
         argv = [binary] if isinstance(binary, str) else [str(part) for part in binary]
-        argv += ["--no-use-colors", *(["--quiet"] if quiet else []), *command, "--project-dir", self.project_dir]
+        argv += ["--no-use-colors", "--no-send-anonymous-usage-stats", *(["--quiet"] if quiet else []), *command, "--project-dir", self.project_dir]
         if self.config.get("profiles_dir"):
             argv += ["--profiles-dir", os.path.abspath(os.path.join(self.cwd, str(self.config["profiles_dir"])))]
         for name in ("profile", "target"):
@@ -188,9 +188,10 @@ class DbtDriver(Driver):
         node = self.find(self.manifest(), str(resource))
         if node.get("resource_type") == "source":
             raise DriverError(f"{resource} is a source; it has no SQL to compile")
-        self.checked(["compile", "--select", ".".join(node["fqn"])], quiet=True)
-        compiled = self.manifest().get("nodes", {}).get(node["unique_id"], {})
-        return {"unique_id": node["unique_id"], "relation": relation(compiled), "compiled_code": compiled.get("compiled_code")}
+        # dbt compile can execute project SQL through macros; a pull only reads artifacts.
+        if not node.get("compiled_code"):
+            raise DriverError(f"No compiled SQL for {resource}; compile or build it before pulling")
+        return {"unique_id": node["unique_id"], "relation": relation(node), "compiled_code": node["compiled_code"]}
 
     def run_results(self, limit: int) -> Dict[str, Any]:
         """`run_results.json`, in the terms of DataHub's `DBTRunResult`."""
@@ -228,16 +229,15 @@ class DbtDriver(Driver):
         for name in ("select", "exclude"):
             if options.get(name):
                 flags += [f"--{name}", *selection(options[name], name)]
+        variables = ["--vars", json.dumps(options["vars"])] if options.get("vars") else []
         if args.get("dry_run"):
-            listed = self.checked(["ls", *flags, "--output", "json", "--output-keys", "unique_id", "resource_type"], quiet=True)
+            listed = self.checked(["ls", *flags, *variables, "--output", "json", "--output-keys", "unique_id", "resource_type"], quiet=True)
             nodes = [json.loads(line) for line in listed.splitlines() if line.startswith("{")]
             would_run = [node["unique_id"] for node in nodes if node.get("resource_type") in ACTION_RESOURCES[action]]
             return {"dry_run": True, "command": f"dbt {' '.join([action, *flags])}", "nodes": would_run}
         if options.get("full_refresh") and action != "test":
             flags.append("--full-refresh")
-        if options.get("vars"):
-            flags += ["--vars", json.dumps(options["vars"])]
-        done = self.dbt([action, *flags])
+        done = self.dbt([action, *flags, *variables])
         if done.returncode not in (0, 1):
             raise DriverError(f"dbt {action} failed (exit {done.returncode}):\n{tail(done.stdout + done.stderr)}")
         summary = self.run_results(DEFAULT_LIST_LIMIT)
