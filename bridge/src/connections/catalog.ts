@@ -4,7 +4,38 @@
 
 import type { Catalog, Connection, ConnectionSummary, PlatformSpec } from "./types";
 
-export const CATALOG: Catalog = {};
+export const CATALOG: Catalog = {
+  airflow: {
+    label: "Apache Airflow",
+    driver: { kind: "ts", load: async () => (await import("./drivers/airflow")).airflowDriver },
+    fields: [
+      { name: "base_url", required: true },
+      { name: "api_version" },
+      { name: "username" },
+      { name: "password", secret: true },
+      { name: "token", secret: true },
+      { name: "headers" },
+      { name: "timeout_ms" },
+    ],
+    dryRun: true,
+  },
+  mcp: {
+    label: "MCP Server",
+    driver: { kind: "ts", load: async () => (await import("./drivers/mcp")).mcpDriver },
+    fields: [
+      { name: "transport" },
+      { name: "command" },
+      { name: "args" },
+      { name: "env" },
+      { name: "cwd" },
+      { name: "url" },
+      { name: "token", secret: true },
+      { name: "headers" },
+      { name: "timeout_ms" },
+    ],
+    dryRun: false,
+  },
+};
 
 /** The config problems that stop a connection's driver from running: missing required fields. */
 export function validateConfig(spec: PlatformSpec, config: Record<string, unknown>): string[] {
