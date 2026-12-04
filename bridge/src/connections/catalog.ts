@@ -44,7 +44,7 @@ export const CATALOG: Catalog = {
   // DataHub `RecipeForm/postgres.ts`, plus `sqlalchemy_uri` and `options` from its `sql_config.py`.
   postgres: {
     label: "PostgreSQL",
-    driver: { kind: "python", script: "postgres.py", deps: ["sqlalchemy>=2", "psycopg[binary]>=3.1", "sqlparse", "pyarrow"] },
+    driver: { kind: "python", script: "postgres.py", deps: ["sqlalchemy>=2,<3", "psycopg[binary]>=3.1,<4", "sqlparse>=0.5,<0.7", "pyarrow>=14,<27"] },
     fields: [
       { name: "host_port" },
       { name: "database" },
@@ -65,7 +65,7 @@ export const CATALOG: Catalog = {
   // DataHub `aws/aws_common.py` (`AwsConnectionConfig`), plus a default `bucket`.
   s3: {
     label: "Amazon S3",
-    driver: { kind: "python", script: "s3.py", deps: ["boto3", "pyarrow"] },
+    driver: { kind: "python", script: "s3.py", deps: ["boto3>=1.28,<2", "pyarrow>=14,<27"] },
     fields: [
       { name: "aws_profile" },
       { name: "aws_region" },
@@ -82,7 +82,7 @@ export const CATALOG: Catalog = {
   // DataHub `RecipeForm/snowflake.ts`, plus `database`, `schema`, `private_key_path`, `token`, `options`.
   snowflake: {
     label: "Snowflake",
-    driver: { kind: "python", script: "snowflake_driver.py", deps: ["sqlalchemy>=2", "snowflake-sqlalchemy", "sqlparse", "pyarrow"] },
+    driver: { kind: "python", script: "snowflake_driver.py", deps: ["sqlalchemy>=2,<3", "snowflake-sqlalchemy>=1.6,<3", "sqlparse>=0.5,<0.7", "pyarrow>=14,<27"] },
     fields: [
       { name: "account_id", required: true },
       { name: "username" },
@@ -103,14 +103,14 @@ export const CATALOG: Catalog = {
   // DataHub `bigquery_v2/bigquery_config.py`; credentials are the person's `gcloud` Application Default Credentials.
   bigquery: {
     label: "BigQuery",
-    driver: { kind: "python", script: "bigquery.py", deps: ["google-cloud-bigquery", "sqlalchemy>=2", "sqlparse", "pyarrow"] },
+    driver: { kind: "python", script: "bigquery.py", deps: ["google-cloud-bigquery>=3,<4", "sqlalchemy>=2,<3", "sqlparse>=0.5,<0.7", "pyarrow>=14,<27"] },
     fields: [{ name: "project_id" }, { name: "location" }, { name: "maximum_bytes_billed" }],
     dryRun: true,
   },
   // DataHub `RecipeForm/unity_catalog.tsx`, plus `profile`, `auth_type`, `catalog`, `schema`, `options`.
   databricks: {
     label: "Databricks",
-    driver: { kind: "python", script: "databricks_driver.py", deps: ["sqlalchemy>=2", "databricks-sqlalchemy", "databricks-sdk", "sqlparse", "pyarrow"] },
+    driver: { kind: "python", script: "databricks_driver.py", deps: ["sqlalchemy>=2,<3", "databricks-sqlalchemy>=2,<3", "databricks-sdk>=0.20,<1", "sqlparse>=0.5,<0.7", "pyarrow>=14,<27"] },
     fields: [
       { name: "workspace_url" },
       { name: "profile" },
