@@ -1,6 +1,6 @@
 # Plugins in their own repository
 
-A Pi Rune plugin does not have to live in this repository. It is a folder of Psychoscript JavaScript (CommonJS) and a `plugin.toml`; the app loads it from disk, with no build step and no change to Pi Rune. This page covers developing one in a repository of its own and installing it. How to write the plugin itself is in [`writing-a-plugin.md`](../crates/opencode-plugin-spec/docs/writing-a-plugin.md); the API is in [`api.md`](../crates/opencode-plugin-spec/docs/api.md).
+A Pi Rune plugin does not have to live in this repository. It is a folder of Psychoscript sources and a `plugin.toml`; the app loads it from disk, with no build step and no change to Pi Rune. This page covers developing one in a repository of its own and installing it. How to write the plugin itself is in [`writing-a-plugin.md`](../crates/opencode-plugin-spec/docs/writing-a-plugin.md); the API is in [`api.md`](../crates/opencode-plugin-spec/docs/api.md).
 
 ## Plugin or Pi extension
 
@@ -27,7 +27,9 @@ my-plugin/
   opencode.d.ts      # editor only: copied from this repo's plugins/
 ```
 
-The app reads only `plugin.toml`, `*.js`, `*.json` and `icons/*.svg`, but it walks **every** folder under the plugin's root that does not start with `.` (`crates/opencode-plugin-runtime/src/sources.rs`, `kept` and `walk`), and every `*.js` and `*.json` it finds counts towards the trust hash. Keep `node_modules/`, a Pi extension's sources, or anything large out of the plugin folder: put the plugin in a subfolder (`plugin/`) when the repository holds more than the plugin.
+External plugins can use CommonJS or ES modules in `.js`, `.ts`, `.tsx`, and `.jsx` files. Set `entry` (and the optional `app` entry) in `plugin.toml`, or leave `entry` out to use the first available of `init.js`, `init.ts`, `init.tsx`, and `init.jsx`. Use a `.ts` or `.tsx` entry for a half that imports TypeScript modules.
+
+The trust hash covers the manifest, script sources (excluding `.d.ts`), JSON, catalogs, and plugin icons outside hidden directories. Keep `node_modules/`, a Pi extension's sources, or anything large out of the plugin folder: put the plugin in a subfolder (`plugin/`) when the repository holds more than the plugin.
 
 For type checking outside this repository, copy `plugins/opencode.d.ts`, `plugins/types/` and `plugins/tsconfig.json` next to the plugin, point the `include` globs at its files, and run:
 
@@ -52,7 +54,9 @@ The binary is `pi-rune` when installed with `scripts/install-local.sh`, and `tar
 
 ## Install it for every launch
 
-Put the folder, or a symlink to it, in the app's data folder under `plugins/<id>/`:
+In **Settings › Extensions › Plugins**, choose **Install from folder** or **Install from Git link**. **Update** fetches a Git-installed plugin again; **Uninstall** removes the installed copy. **Inspect** shows the live Plugin Inspector, and the plugin row shows heap usage when available.
+
+You can also put the folder, or a symlink to it, in the app's data folder under `plugins/<id>/`:
 
 | Build | Linux | Windows | macOS |
 |---|---|---|---|

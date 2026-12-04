@@ -110,7 +110,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                 |s, tx| runtime::install::dispatch(s, runtime::install::Event::Install, tx),
             )
             .section("settings")
-            .when(|s| s.plugins.boot.is_started()),
+            .when(runtime::install::plugin_folders_ready),
         );
         builder.add_command(
             opencode_kernel::CommandEntry::<App>::from_key(
@@ -120,7 +120,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                 |s, tx| runtime::install::dispatch(s, runtime::install::Event::InstallLink, tx),
             )
             .section("settings")
-            .when(|s| s.plugins.boot.is_started()),
+            .when(runtime::install::plugin_folders_ready),
         );
         builder.add_visibility("plugin_host.visibility", |s, shown, _tx| {
             if services::app_meta::step_visibility(s, services::app_meta::VisibilityEvent::OsShown(shown)) {
@@ -218,6 +218,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                     ui::install_dialog::view(s, p, cx)
                 })
                 .above(ui::prompt_dialog::OVERLAY_ID)
+                .with_key(ui::install_dialog::key)
                 .with_dismiss(ui::install_dialog::dismiss),
         );
         builder.add_rest("plugin_host.rest", |s, keep| {

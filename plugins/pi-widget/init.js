@@ -23,7 +23,9 @@ module.exports = plugin.defineWindow((ctx) => {
         widgets[data.sessionID] = session;
         // JSON `null` lines are a clear.
         if (Array.isArray(data.lines)) {
-            session[data.key] = { lines: data.lines, placement: data.placement || "aboveEditor" };
+            const lines = data.lines.filter((line) => typeof line === "string");
+            const placement = data.placement === "belowEditor" ? "belowEditor" : "aboveEditor";
+            session[data.key] = { lines, placement };
         } else {
             delete session[data.key];
         }

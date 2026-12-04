@@ -434,6 +434,12 @@ fn start_one_later(app: &mut App, tx: &mut Tx) {
     // waits for one piece.
     let Some(first) = app.plugins.boot.later().first() else { return };
     if let Some(entry) = first.manifest.app.clone()
+        && first.tier == Tier::Bundled
+        && first.error.is_none()
+        && first.manifest.id != "opencode"
+        && runs_here(&first.manifest)
+        && app.plugins.find(&first.manifest.id).is_none()
+        && !app.plugins.disabled.contains(&first.manifest.id)
         && !app_half::runs(&first.manifest.id)
         && stores::answers_for(&first.manifest.id)
     {
