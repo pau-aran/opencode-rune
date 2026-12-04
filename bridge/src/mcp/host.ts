@@ -18,7 +18,7 @@ const REFRESH_EARLY_MS = 60_000;
 /** gcloud's access tokens last an hour; ask again before then. */
 const GCLOUD_TOKEN_MS = 50 * 60_000;
 
-export const RECONNECT_HINT = "Reconnect in Settings › Extensions › MCPs.";
+const RECONNECT_HINT = "Reconnect in Settings › Extensions › MCPs.";
 
 /** A failure only a fresh sign-in fixes. */
 class AuthError extends Error {}
@@ -89,7 +89,7 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       } while (cursor);
       dispatch(name, { type: "opened", attempt, tools });
     } catch (error) {
-      dispatch(name, { type: "open-failed", attempt, ...failure(provider, error) });
+      dispatch(name, { type: "open-failed", attempt, ...mcpFailure(provider, credential, error) });
     }
   }
 
@@ -161,14 +161,6 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
     return gcloud.token;
   }
 
-  function failure(provider: McpProvider, error: unknown): { error: string; auth: boolean } {
-    const auth = error instanceof AuthError || (error instanceof StreamableHTTPError && (error.code === 401 || error.code === 403));
-    const message = error instanceof Error ? error.message : String(error);
-    return auth
-      ? { error: `${provider.title} sign-in expired or was refused (${message}). ${RECONNECT_HINT}`, auth }
-      : { error: `${provider.title} is unreachable: ${message}`, auth };
-  }
-
   /** Wait until `name` is not connecting, or `ms` passes. */
   function settle(name: string, ms = SETTLE_MS): Promise<void> {
     if (machine(name).state.type !== "connecting") return Promise.resolve();
@@ -233,9 +225,8 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       const provider = providerByName(name)!;
       await need([name], true);
       const state = machine(name).state;
-      if (state.type !== "connected") {
-        throw new Error(state.type === "failed" ? state.error : `${provider.title} is not connected. ${RECONNECT_HINT}`);
-      }
+      if (state.type === "failed") throw new Error(mcpToolFailure(state));
+      if (state.type !== "connected") throw new Error(`${provider.title} is not connected. ${RECONNECT_HINT}`);
       const tool = state.tools.find((candidate) => piToolName(name, candidate.name) === piName);
       if (!tool) throw new Error(`${provider.title} has no tool ${piName} any more.`);
       const open = clients.get(`${name}#${state.attempt}`);
@@ -244,9 +235,9 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       } catch (error) {
         // The server answered with a JSON-RPC error: the connection is fine.
         if (signal.aborted || error instanceof McpError) throw error;
-        const lost = failure(provider, error);
+        const lost = mcpFailure(provider, credentials[name], error);
         dispatch(name, { type: "lost", attempt: state.attempt, ...lost });
-        throw new Error(lost.error);
+        throw new Error(mcpToolFailure(lost));
       }
     },
 
@@ -254,4 +245,42 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       for (const provider of PROVIDERS) dispatch(provider.name, { type: "shutdown" });
     },
   };
+}
+
+function mcpFailure(provider: McpProvider, credential: McpCredential | undefined, error: unknown): { error: string; auth: boolean } {
+  if (error instanceof AuthError) {
+    const message = error.message;
+    return { error: /[.!?]$/.test(message) ? message : `${message}.`, auth: true };
+  }
+  if (error instanceof StreamableHTTPError) {
+    const auth = error.code === 401 || error.code === 403;
+    const reason = mcpTransportReason(error);
+    return { error: `${provider.title} ${auth ? "refused the sign-in" : "could not connect"} (${reason}).`, auth };
+  }
+  if (error instanceof TypeError && credential) {
+    const host = credential.project ? "bigquery.googleapis.com" : credential.label;
+    return { error: `Couldn't reach ${host}.`, auth: false };
+  }
+  const reason = error instanceof Error ? error.message : String(error);
+  return { error: `${provider.title} could not connect (${reason}).`, auth: false };
+}
+
+function mcpTransportReason(error: StreamableHTTPError): string {
+  // The SDK exposes the server's HTTP response body only inside its message.
+  const body = error.message.replace(/^Streamable HTTP error: (?:(?:Error POSTing to endpoint|Failed to open SSE stream): )?/, "").trim();
+  try {
+    const data: unknown = JSON.parse(body);
+    if (data && typeof data === "object") {
+      if ("error_description" in data && typeof data.error_description === "string") return data.error_description;
+      if ("message" in data && typeof data.message === "string") return data.message;
+      if ("error" in data && typeof data.error === "string") return data.error;
+    }
+  } catch {
+    if (body && !body.startsWith("<")) return body;
+  }
+  return error.code ? `HTTP ${error.code}` : "no reason given";
+}
+
+function mcpToolFailure(failure: { error: string; auth: boolean }): string {
+  return failure.auth ? `${failure.error} ${RECONNECT_HINT}` : failure.error;
 }

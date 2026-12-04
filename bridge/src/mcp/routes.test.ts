@@ -67,7 +67,7 @@ describe("MCP catalog routes", () => {
     expect((await call("POST", "/api/integration/mcp-snowflake/connect/key", { key: "nope", answer: { url: "https://example.com/" } })).status).toBe(400);
     const refused = await call("POST", "/api/integration/mcp-snowflake/connect/key", { key: "nope", answer: { url: SNOWFLAKE_URL } });
     expect(refused.status).toBe(400);
-    expect(refused.body.message).toContain("Reconnect in Settings › Extensions › MCPs");
+    expect(refused.body.message).toBe("Snowflake refused the sign-in (invalid_token).");
     expect(existsSync(file)).toBe(false);
     expect(await statusOf("snowflake")).toEqual({ status: "needs_auth", error: "Not connected" });
   });
@@ -131,7 +131,7 @@ describe("MCP catalog routes", () => {
     const expired = await call("POST", "/pi-rune/mcp/call", { name: "snowflake_whoami", input: {} }, agent());
     expect(expired.body.isError).toBe(true);
     expect(expired.body.content[0].text).toContain("Reconnect in Settings › Extensions › MCPs");
-    expect((await statusOf("snowflake")).status).toBe("needs_auth");
+    expect(await statusOf("snowflake")).toEqual({ status: "needs_auth", error: "The sign-in was refused: refresh token expired." });
     expect(mcp.integrations()[0]!.connections[0]).toMatchObject({ type: "credential", status: { status: "needs_auth" } });
   });
 
