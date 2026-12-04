@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { runSessionCli } from "./cli";
+import { runConnectionsCli, runSessionCli } from "./cli";
 import { PI_RUNE_SKILL_MARKDOWN } from "./pi/rune-env";
 import { startBridgeServer } from "./server";
 import { registerBridgeService } from "./service-registration";
@@ -31,6 +31,10 @@ async function main() {
   }
   if (command === "session") {
     process.exitCode = await runSessionCli(args);
+    return;
+  }
+  if (command === "connections") {
+    process.exitCode = await runConnectionsCli(args);
     return;
   }
   if (command !== "serve") return usage();
@@ -100,6 +104,7 @@ const USAGE = [
   "Commands:",
   "  serve [--service [--service-file F]] [--hostname H] [--port P]",
   "  session <list|get|new|prompt|wait|read|stop|open> [options]",
+  "  connections <list|test|inspect|pull|push> [options]",
   "  --skill      Print the bundled Pi Rune agent skill",
   "  --version    Print the bridge version",
 ].join("\n");
