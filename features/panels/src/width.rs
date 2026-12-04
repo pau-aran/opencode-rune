@@ -4,7 +4,7 @@
 //! the side region takes the rest of the row, so it grows with the window rather than the chat.
 
 use crate::host::PanelsHost;
-use crate::state::{BOTTOM_DEFAULT_H, SPLIT_DEFAULT_RATIO, SessionSideState, all_panels};
+use crate::state::{BOTTOM_DEFAULT_H, SPLIT_DEFAULT_RATIO, SessionSideState, SideFit, all_panels, side_open};
 
 /// `DEFAULT_SESSION_WIDTH` (`shell/state/layout.tsx`).
 pub const SESSION_DEFAULT_W: f32 = 600.0;
@@ -60,9 +60,23 @@ pub fn chat_width(host: &dyn PanelsHost, zoomed_w: f32) -> f32 {
     clamp_session_width(width, session_row_available(host, zoomed_w), side_wide(host), resized)
 }
 
-/// The side region's open width: what the chat panel leaves of the row.
+/// The side region's open width: what the chat panel leaves of the row, or the whole row
+/// (its gap included) while the region covers it.
 pub fn side_width(host: &dyn PanelsHost, zoomed_w: f32) -> f32 {
-    (session_row_available(host, zoomed_w) - chat_width(host, zoomed_w)).max(0.0)
+    match side_fit(host) {
+        SideFit::Full => session_row_available(host, zoomed_w) + ROW_GAP,
+        SideFit::Beside => (session_row_available(host, zoomed_w) - chat_width(host, zoomed_w)).max(0.0),
+    }
+}
+
+/// How the routed session's side region shares the row.
+pub fn side_fit(host: &dyn PanelsHost) -> SideFit {
+    routed_side(host).map_or(SideFit::Beside, |st| st.fit)
+}
+
+/// Whether the open side region covers the whole session row, the chat panel behind it.
+pub fn side_covers_row(host: &dyn PanelsHost) -> bool {
+    side_open(host) && side_fit(host) == SideFit::Full
 }
 
 /// The widest a drag takes the chat panel (`panel.max`).
