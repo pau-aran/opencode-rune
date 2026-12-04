@@ -1575,7 +1575,7 @@ All remaining external Rust dependencies locked in `Cargo.lock` and `apps/browse
     - `bridge/src/connections/drivers/python/databricks_driver.py`
     - `bridge/src/connections/drivers/python/dbt.py`
     - `bridge/src/connections/drivers/python/s3.py`
-  - Verbatim `NOTICE` (its header; the rest of DataHub's `NOTICE` attributes Java and Python components such as Gradle, Avro and Kafka that Pi Rune does not include):
+  - Applicable text from [DataHub's `NOTICE`](https://github.com/datahub-project/datahub/blob/master/NOTICE), reproduced verbatim. The other attributions are for components not included in the adapted files:
     ```text
     (c) 2015 LinkedIn Corp. All rights reserved.
 

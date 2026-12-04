@@ -14,7 +14,7 @@ Add a local-first platform connection registry and unified agent layer to `bridg
 
 ## 1. DataHub Reuse Map (8 Initial Platforms)
 
-DataHub source paths below are relative to `<datahub>/metadata-ingestion/src/datahub/ingestion/source/` and `<datahub>/datahub-web-react/src/app/ingestV2/source/builder/RecipeForm/`.
+DataHub Python paths below are relative to `metadata-ingestion/src/datahub/ingestion/source/`. `RecipeForm/` is under `datahub-web-react/src/app/ingestV2/source/builder/`.
 
 The plan first listed more DataHub files than the drivers needed. "Ported" is what the code adapts (each driver's header names its files); "Left out" was listed here and deliberately not ported.
 
@@ -27,7 +27,7 @@ The plan first listed more DataHub files than the drivers needed. "Ported" is wh
 | **dbt** | `dbt/{dbt_common.py, dbt_core.py, dbt_artifacts.py}` | `dbt_cloud.py`, `RecipeForm/dbt_cloud.tsx` (dbt Cloud) | Local `dbt` CLI execution (`inspect` manifest/models, `pull` compiled SQL/run results, `push` `dbt run`/`test`/`build` with `--select`) |
 | **S3** | `s3/{config.py, s3_probe.py}` + `aws/aws_common.py` (STS, profiles, role assumption) | Path specs, profiling, the probe framework | `inspect` (buckets/prefixes/Parquet schema), `pull` (download/sample), `push` (upload/copy/delete with confirm) |
 | **Airflow** | *(DataHub only has an Airflow-side listener in `metadata-ingestion-modules/airflow-plugin`, not a client)* | — | Clean REST API v1/v2 driver in TS (`inspect` DAGs/tasks/runs, `pull` task logs/XCom/history, `push` trigger/pause/clear DAG run) |
-| **MCP** | *(Not in DataHub)* | — | Native MCP client driver in TS (stdio + HTTP/SSE) wrapping any MCP server under the same connection registry & policy layer |
+| **MCP** | *(Not in DataHub)* | — | Native MCP client driver in TS (stdio or Streamable HTTP) wrapping any MCP server under the same connection registry & policy layer |
 
 Adapted modules carry Apache 2.0 attribution headers; `THIRD_PARTY_NOTICES.md` lists them.
 
