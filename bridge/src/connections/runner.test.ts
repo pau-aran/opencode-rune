@@ -22,7 +22,7 @@ test("a TypeScript driver gets the envelope with ${VAR}s expanded", async () => 
     cwd: tmpdir(), env: { AIRFLOW_URL: "http://airflow" }, catalog: catalogWith((request) => (seen.push(request), "ok")),
   });
   expect(result).toEqual({ ok: true, data: "ok" });
-  expect(seen).toEqual([{ op: "inspect", config: { base_url: "http://airflow" }, args: { target: "dags" } }]);
+  expect(seen).toEqual([{ op: "inspect", connection: "af", config: { base_url: "http://airflow" }, args: { target: "dags" } }]);
 });
 
 test("unset variables, missing fields and missing drivers fail before the driver runs", async () => {

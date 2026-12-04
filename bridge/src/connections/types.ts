@@ -26,8 +26,8 @@ export type Connection = {
 
 export type Operation = "test" | "inspect" | "pull" | "push";
 
-/** What a driver receives: the JSON envelope a Python driver reads from stdin. */
-export type DriverRequest = { op: Operation; config: Record<string, unknown>; args: Record<string, unknown> };
+/** What a driver receives: the JSON envelope a Python driver reads from stdin. `connection` is the connection's id. */
+export type DriverRequest = { op: Operation; connection: string; config: Record<string, unknown>; args: Record<string, unknown> };
 
 /** What a driver answers: the JSON envelope a Python driver writes as its last stdout line. */
 export type DriverResult = { ok: true; data: unknown } | { ok: false; error: string };

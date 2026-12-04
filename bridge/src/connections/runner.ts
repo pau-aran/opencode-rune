@@ -1,5 +1,5 @@
 // Runs one operation of a connection's driver. Python drivers run as
-// `uv run --quiet --no-project --with <deps> <script>`: the request envelope `{ op, config, args }`
+// `uv run --quiet --no-project --with <deps> <script>`: the request envelope `{ op, connection, config, args }`
 // goes to stdin and the last stdout line is the answer `{ ok, data, error }`. uv caches each
 // platform's environment, so the platforms' libraries never meet. TypeScript drivers (REST, MCP)
 // are called in process with the same envelope.
@@ -7,6 +7,10 @@
 import { join, resolve } from "node:path";
 import { isVirtualBunfsPath, writeFileIfChanged } from "../pi/rune-env";
 import { CATALOG, validateConfig } from "./catalog";
+import base from "./drivers/python/base.py" with { type: "text" };
+import postgres from "./drivers/python/postgres.py" with { type: "text" };
+import protocol from "./drivers/python/protocol.py" with { type: "text" };
+import sqlBase from "./drivers/python/sql_base.py" with { type: "text" };
 import { expandConfig } from "./store";
 import type { Catalog, Connection, DriverContext, DriverResult, Operation } from "./types";
 
@@ -14,7 +18,7 @@ import type { Catalog, Connection, DriverContext, DriverResult, Operation } from
  * The Python driver files by name, embedded so a compiled bridge can write them out to run them.
  * A driver unit adds its files here as `import x from "./drivers/python/x.py" with { type: "text" }`.
  */
-const PYTHON_SOURCES: Record<string, string> = {};
+const PYTHON_SOURCES: Record<string, string> = { "protocol.py": protocol, "base.py": base, "sql_base.py": sqlBase, "postgres.py": postgres };
 
 export type RunContext = DriverContext & { stateDirectory?: string; catalog?: Catalog };
 
@@ -25,7 +29,7 @@ export async function runDriver(connection: Connection, op: Operation, args: Rec
   if (!expanded.ok) return { ok: false, error: `${connection.id}: environment variables not set: ${expanded.missing.join(", ")}` };
   const problems = validateConfig(spec, expanded.config);
   if (problems.length > 0) return { ok: false, error: `${connection.id}: ${problems.join("; ")}` };
-  const request = { op, config: expanded.config, args };
+  const request = { op, connection: connection.id, config: expanded.config, args };
   try {
     if (spec.driver.kind === "ts") return await (await spec.driver.load()).run(request, context);
     const script = join(pythonDirectory(context.stateDirectory), spec.driver.script);
