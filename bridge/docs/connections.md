@@ -4,7 +4,7 @@ The platform connection registry the plan (`connections-plan.md`) describes. Cod
 
 ## Config
 
-`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names) holds the user's global connections. `<workspace>/.pi-rune/connections.json` merges on top by `id`. A project-only connection is always `read-only`. List includes a `policy_note` explaining why, and inspect returns `{ policy_note, data }` with the driver output in `data`. For a global ID, the project can tighten the policy but gets an error if it tries to change `platform`. `env` and `stage` come from the global entry. A project `config` replaces the whole config; omit it to keep the global config. Fix invalid config reported by `list` before invoking drivers:
+`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names) holds the user's global connections. `<workspace>/.pi-rune/connections.json` merges on top by `id`. A project-only connection is always `read-only`. List includes a `policy_note` explaining why. Successful inspect replies put that note next to `ok` and `data`, without changing the driver output; `platform_inspect` displays the note before the output. For a global ID, the project can tighten the policy but gets an error if it tries to change `platform`. `env` and `stage` come from the global entry. A project `config` replaces the whole config; omit it to keep the global config. Fix invalid config reported by `list` before invoking drivers:
 
 ```json
 { "connections": [
@@ -49,7 +49,7 @@ Operations and their `args`:
 | `pull` | `{ query?, resource?, limit?, output_file? }` |
 | `push` | `{ action, payload, dry_run }`; `dry_run: true` must write nothing |
 
-Python drivers run in the workspace with the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply. They run with `uv --no-config` so a workspace `uv.toml` cannot redirect package indexes. MCP stdio children inherit only `PATH`, `HOME`, `USER`, `LANG` and `TMPDIR` on Unix or the MCP SDK's default allowlist on Windows, with the global connection's `config.env` added on top.
+Python drivers run in the workspace with the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply. They run with `uv --no-config` so a workspace `uv.toml` cannot redirect package indexes and `.python-version` cannot select the interpreter. MCP stdio children inherit only `PATH`, `HOME`, `USER`, `LANG` and `TMPDIR` on Unix or the MCP SDK's default allowlist on Windows, with the global connection's `config.env` added on top.
 
 ## Python drivers
 

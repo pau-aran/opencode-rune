@@ -10,7 +10,7 @@
 
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 
-type Result = { ok: true; data: unknown } | { ok: false; error: string };
+type Result = { ok: true; data: unknown; policy_note?: string } | { ok: false; error: string };
 type PushReply =
   | { type: "done"; result: Result }
   | { type: "denied"; reason: string }
@@ -91,14 +91,14 @@ export default function piRuneConnections(pi: ExtensionAPI) {
     return (await response.json()) as T;
   };
 
-  async function call(name: string, params: Record<string, unknown>, ctx: ExtensionContext, signal?: AbortSignal): Promise<{ data: unknown; isError: boolean }> {
+  async function call(name: string, params: Record<string, unknown>, ctx: ExtensionContext, signal?: AbortSignal): Promise<{ data: unknown; isError: boolean; policy_note?: string }> {
     const cwd = ctx.cwd;
     if (name === "connections_list") return { data: await bridge("list", { cwd }, signal), isError: false };
     const { connection, ...args } = params;
     if (name !== "platform_push") {
       const op = name === "platform_inspect" ? "inspect" : "pull";
       const result = await bridge<Result>("run", { cwd, connection, op, args }, signal);
-      return result.ok ? { data: result.data, isError: false } : { data: result.error, isError: true };
+      return result.ok ? { data: result.data, isError: false, policy_note: result.policy_note } : { data: result.error, isError: true };
     }
     let reply = await bridge<PushReply>("push", { cwd, connection, ...args }, signal);
     if (reply.type === "confirm") {
@@ -120,9 +120,9 @@ export default function piRuneConnections(pi: ExtensionAPI) {
       namespace: { name: "platform", description: "The person's data platforms, through Pi Rune's connection registry." },
       defaultActive: false,
       async execute(_id, params, signal, _onUpdate, ctx) {
-        const { data, isError } = await call(tool.name, params as Record<string, unknown>, ctx, signal);
+        const { data, isError, policy_note } = await call(tool.name, params as Record<string, unknown>, ctx, signal);
         const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
-        return { content: [{ type: "text", text }], details: data, isError };
+        return { content: [{ type: "text", text: policy_note ? `${policy_note}\n\n${text}` : text }], details: data, isError };
       },
     });
   }

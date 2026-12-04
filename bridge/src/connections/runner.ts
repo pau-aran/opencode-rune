@@ -45,20 +45,15 @@ export async function runDriver(connection: Connection, op: Operation, args: Rec
   const problems = validateConfig(spec, expanded.config);
   if (problems.length > 0) return { ok: false, error: `${connection.id}: ${problems.join("; ")}` };
   const request = { op, connection: connection.id, config: expanded.config, args };
+  const policyNote = op === "inspect" ? connection.policy_note : undefined;
+  const withPolicyNote = (result: DriverResult): DriverResult =>
+    result.ok && policyNote ? { ...result, policy_note: policyNote } : result;
   try {
     context.signal?.throwIfAborted();
-    const { driver } = spec;
-    const result = driver.kind === "ts"
-      ? await (await driver.load()).run(request, context)
-      : await runProcess([
-        "uv", "run", "--quiet", "--no-config", "--no-project",
-        ...driver.deps.flatMap((dep) => ["--with", dep]),
-        join(pythonDirectory(context.stateDirectory), driver.script),
-      ], JSON.stringify(request), context);
-    if (op === "inspect" && connection.policy_note && result.ok) {
-      return { ok: true, data: { policy_note: connection.policy_note, data: result.data } };
-    }
-    return result;
+    if (spec.driver.kind === "ts") return withPolicyNote(await (await spec.driver.load()).run(request, context));
+    const script = join(pythonDirectory(context.stateDirectory), spec.driver.script);
+    const command = ["uv", "run", "--quiet", "--no-config", "--no-project", ...spec.driver.deps.flatMap((dep) => ["--with", dep]), script];
+    return withPolicyNote(await runProcess(command, JSON.stringify(request), context));
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

@@ -67,7 +67,7 @@ test("list shows connections without their config; run reaches the driver", asyn
     { id: "ro", platform: "postgres", env: "dev", policy: "read-only", policy_note: expect.stringContaining("only in the workspace"), capabilities: ["test", "inspect", "pull", "dry_run"] },
   ]);
   expect((await post("run", { cwd, connection: "ro", op: "inspect", args: { target: "public" } })).body).toEqual({
-    ok: true, data: { policy_note: expect.stringContaining("only in the workspace"), data: { target: "public" } },
+    ok: true, policy_note: expect.stringContaining("only in the workspace"), data: { target: "public" },
   });
   expect((await post<{ ok: boolean }>("run", { cwd, connection: "nope", op: "pull" })).body.ok).toBe(false);
 });

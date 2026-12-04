@@ -31,7 +31,8 @@ export type Operation = "test" | "inspect" | "pull" | "push";
 export type DriverRequest = { op: Operation; connection: string; config: Record<string, unknown>; args: Record<string, unknown> };
 
 /** What a driver answers: the JSON envelope a Python driver writes as its last stdout line. */
-export type DriverResult = { ok: true; data: unknown } | { ok: false; error: string };
+/** Operation output, with any inspect policy note kept separate from driver data. */
+export type DriverResult = { ok: true; data: unknown; policy_note?: string } | { ok: false; error: string };
 
 /** Where a driver runs: the workspace (pulls spill to `<cwd>/.pi-rune/data/`) and the caller's environment. */
 export type DriverContext = { cwd: string; env: NodeJS.ProcessEnv; signal?: AbortSignal };
