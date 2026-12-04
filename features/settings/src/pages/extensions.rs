@@ -4,7 +4,7 @@
 //! quietly on older servers), and skills (with Console links for virtual `skill://` skills),
 //! under pill tabs (`anomalyco/opencode#63125`, `#64511`, `#64525`, `#64527`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use opencode_i18n::t;
 use opencode_kit::integration::{McpServer, McpStatus};
@@ -41,6 +41,7 @@ pub struct State {
     pub sources: ConsoleSources,
     pub updates: UpdateState,
     mcp_disconnect: mcp_catalog::McpDisconnect,
+    mcp_connect_errors: HashMap<String, String>,
     /// Servers whose `/api/plugin/{check,update}` answered 404/405/501; cleared on reconnect.
     pub unsupported_update_servers: HashSet<ServerKey>,
 }
@@ -55,6 +56,7 @@ impl Default for State {
             sources: ConsoleSources::default(),
             updates: UpdateState::default(),
             mcp_disconnect: mcp_catalog::McpDisconnect::default(),
+            mcp_connect_errors: HashMap::new(),
             unsupported_update_servers: HashSet::new(),
         }
     }
@@ -70,6 +72,7 @@ pub fn load(s: &mut dyn SettingsHost) {
         st.plugins = None;
         st.skills = None;
         st.sources = ConsoleSources::default();
+        st.mcp_connect_errors.clear();
         let _ = st.mcp_disconnect.step(mcp_catalog::McpDisconnectEvent::ServerChanged);
         let unsupported = st.unsupported_update_servers.contains(&key);
         let _ = plugin_update::step(&mut st.updates, UpdateEvent::ServerChanged { unsupported });
@@ -162,6 +165,13 @@ pub fn on_server_reconnected(s: &mut dyn SettingsHost, server: &ServerKey) {
     }
     if s.settings_open() && s.settings_pages().page == Page::Extensions && s.settings_pages().extensions.server == *server {
         load(s);
+    }
+}
+
+/// Shows the error from a dismissed sign-in in its catalog row until the next attempt.
+pub fn show_mcp_catalog_connect_error(s: &mut dyn SettingsHost, integration: &str, error: String) {
+    if is_mcp_catalog_integration(integration) {
+        s.settings_pages_mut().extensions.mcp_connect_errors.insert(integration.to_owned(), error);
     }
 }
 
@@ -364,7 +374,7 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
                 p,
                 format!("settings-mcp-{}", m.name),
                 widgets::status_dot(p, dot_status),
-                name_el,
+                mcp_catalog::mcp_connection_name(s, p, m).unwrap_or(name_el),
                 badge,
                 Some(trailing),
                 k + 1 == n,

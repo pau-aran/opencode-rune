@@ -191,10 +191,7 @@ fn methods<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
 
 /// `ErrorRow` (`dialog.tsx:903-916`, `#63829`): ban sign, error message, right-aligned retry.
 fn failed<H: ConnectHost + 'static>(s: &H, p: &Pal, console: bool) -> El {
-    let error = match current(s) {
-        Conn::Failed(_, e, _) => e.clone(),
-        _ => String::new(),
-    };
+    let error = crate::machine::connect_failure(current(s)).unwrap_or_default().to_owned();
     let retry_label = if console {
         opencode_i18n::t!("provider.connect.console.retry")
     } else {

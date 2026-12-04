@@ -384,6 +384,9 @@ pub trait ConnectHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + 
 
     /// Notifies the host when sign-in finishes, including integrations with no models.
     fn on_integration_connected(&mut self, _integration: &str, _tx: &mut Tx) {}
+
+    /// Preserves a dedicated integration sign-in's error when the user dismisses it.
+    fn on_integration_connect_dismissed(&mut self, _integration: &str, _error: String) {}
     /// Restores composer focus after closing the Connect or Welcome dialog when appropriate.
     fn auto_focus_composer(&mut self, tx: &mut Tx) {
         let _ = tx;
@@ -482,6 +485,12 @@ pub fn close(host: &mut dyn ConnectHost, tx: &mut Tx) {
     }
     tx.instant();
     let show_welcome = host.connect().dialog().is_some_and(|o| o.dialog.chatgpt_welcome) && !host.chatgpt_welcome_seen();
+    if let Some(open) = host.connect().dialog().filter(|o| o.dialog.standalone && o.server == host.server_key())
+        && let Some(provider) = &open.dialog.provider
+        && let Some(error) = provider.step.connect().and_then(machine::connect_failure)
+    {
+        host.on_integration_connect_dismissed(&provider.id.clone(), error.to_owned());
+    }
     connect_event(host, Event::Disposed, tx);
     apply_modal(host, ModalEvent::CloseDialog { show_welcome }, tx);
 }

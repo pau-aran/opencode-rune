@@ -378,6 +378,11 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
         self.open_connect(Some(integration), true, tx);
     }
 
+    /// Whether this row owns the open integration sign-in dialog.
+    fn mcp_catalog_connect_active(&self, _integration: &str) -> bool {
+        false
+    }
+
     fn mcp_servers(&self, dir: &str) -> Option<&[McpServer]> {
         let _ = dir;
         None

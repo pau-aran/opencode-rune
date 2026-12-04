@@ -1,7 +1,7 @@
 //! Built-in MCP entries, shown only when the server advertises the matching integration.
 
 use opencode_i18n::t;
-use opencode_kit::integration::{Connection, Integration, McpServer};
+use opencode_kit::integration::{Connection, Integration, McpServer, McpStatus};
 use opencode_ui::palette::{Pal, kit};
 use opencode_ui::provider_mark::{CUSTOM, mcp_catalog_mark};
 use opencode_ui::widgets;
@@ -51,6 +51,7 @@ fn catalog_mcp(server: &McpServer) -> Option<&'static CatalogMcp> {
 }
 
 fn mcp_integration<'a>(s: &'a dyn SettingsHost, entry: &CatalogMcp) -> Option<&'a Integration> {
+    // The bridge lists the same connection details here as in GET /api/integration/{id}.
     s.integrations(None)?.iter().find(|i| i.id == entry.integration)
 }
 
@@ -64,6 +65,20 @@ pub(super) fn in_mcp_catalog(s: &dyn SettingsHost, server: &McpServer) -> bool {
 /// The credential in a regular list row, even if disabled or expired.
 pub(super) fn mcp_catalog_credential<'a>(s: &'a dyn SettingsHost, server: &McpServer) -> Option<&'a Connection> {
     mcp_integration(s, catalog_mcp(server)?)?.connections.iter().find(|c| c.credential)
+}
+
+/// Shows the service name and account or workspace for a connected catalog MCP.
+pub(super) fn mcp_connection_name(s: &dyn SettingsHost, p: &Pal, server: &McpServer) -> Option<El> {
+    let entry = catalog_mcp(server)?;
+    let label = mcp_catalog_credential(s, server).map(|c| c.label.as_str());
+    Some(
+        col().min_w(0.0).shrink().gap(2.0)
+            .child(text(entry.name).font(NAME).color(if server.status == McpStatus::Disabled { p.muted } else { p.text }).truncate())
+            .children(label.filter(|label| server.status == McpStatus::Connected && !label.is_empty()).map(|label| {
+                let description = t!("rune.mcpCatalog.connectedTo", label = label);
+                text(description.clone()).font(BODY).color(p.muted).truncate().help_when_truncated(description).help_above()
+            })),
+    )
 }
 
 /// A pending credential deletion and its reply fence.
@@ -167,19 +182,34 @@ pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, lis
         return None;
     }
     let rows = entries.iter().copied().enumerate().map(|(index, entry)| {
-        let connect = widgets::button(t!("common.connect"), ButtonVariant::GhostMuted)
+        let active = s.mcp_catalog_connect_active(entry.integration);
+        let error = s.settings_pages().extensions.mcp_connect_errors.get(entry.integration);
+        let label = match (active, error) {
+            (true, _) => t!("rune.mcpCatalog.connecting"),
+            (false, Some(_)) => t!("common.retry"),
+            (false, None) => t!("common.connect"),
+        };
+        let connect = widgets::button(label, ButtonVariant::GhostMuted)
             .control_size(ControlSize::Small)
-            .disabled(!s.can_write())
-            .on_press_tx(move |s: &mut H, tx: &mut Tx| s.open_mcp_catalog_connect(entry.integration, tx))
+            .disabled(active || !s.can_write())
+            .on_press_tx(move |s: &mut H, tx: &mut Tx| {
+                s.settings_pages_mut().extensions.mcp_connect_errors.remove(entry.integration);
+                s.open_mcp_catalog_connect(entry.integration, tx);
+            })
             .build(kit(p))
+            .busy(active)
             .key(format!("settings-mcp-catalog-connect-{}", entry.server));
+        let logo = icon(mcp_catalog_mark(entry.integration).unwrap_or(&CUSTOM), 16.0);
+        // Keep the mark beside the service, not the extra paragraph of error text.
+        let logo = if error.is_some() { logo.self_start().mt(11.0) } else { logo };
         extension_row(
             p,
             format!("settings-mcp-catalog-{}", entry.server),
-            icon(mcp_catalog_mark(entry.integration).unwrap_or(&CUSTOM), 16.0),
+            logo,
             col().min_w(0.0).shrink().gap(2.0)
                 .child(text(entry.name).font(NAME).color(p.text).truncate())
-                .child(text((entry.description)()).font(BODY).color(p.muted).truncate()),
+                .child(text((entry.description)()).font(BODY).color(p.muted).truncate())
+                .children(error.map(|error| text(error.clone()).role("alert").font(BODY).color(p.danger).wrap())),
             None,
             Some(connect),
             index + 1 == entries.len(),
@@ -189,6 +219,8 @@ pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, lis
         p,
         "settings-mcp-catalog",
         Some(t!("rune.mcpCatalog.title")),
-        catalog_with(p, "settings-mcp-catalog-list", rows, false),
+        col().w_full().gap(12.0)
+            .child(text(t!("rune.mcpCatalog.description")).font(BODY).color(p.muted).wrap())
+            .child(catalog_with(p, "settings-mcp-catalog-list", rows, false)),
     ))
 }

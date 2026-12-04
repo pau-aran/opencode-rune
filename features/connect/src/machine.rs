@@ -84,6 +84,7 @@ impl Sel {
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
     Loading { attempt: u32 },
+    LoadFailed { attempt: u32, error: String },
     Choosing { attempt: u32, catalog: Rc<Catalog> },
     Form(Sel, form::Form),
     Starting(Sel),
@@ -110,6 +111,7 @@ pub enum Outcome {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Loaded { attempt: u32, catalog: Catalog, manual: bool },
+    LoadFailed { attempt: u32, error: String },
     MethodSelected(usize),
     Form(form::Input),
     FormBrowserOpened { attempt: u32, browser: u32, opened: bool },
@@ -139,6 +141,7 @@ impl Event {
     fn attempt(&self) -> Option<u32> {
         match self {
             Self::Loaded { attempt, .. }
+            | Self::LoadFailed { attempt, .. }
             | Self::FormBrowserOpened { attempt, .. }
             | Self::OauthStarted { attempt, .. }
             | Self::CommandStarted { attempt, .. }
@@ -211,8 +214,13 @@ pub fn transition(state: &State, event: Event) -> Transition {
         State::Loading { attempt } => match event {
             Event::Loaded { catalog, manual, .. } if !manual && catalog.methods.len() == 1 => select(Rc::new(catalog), 0, attempt + 1, None),
             Event::Loaded { catalog, .. } => (State::Choosing { attempt: *attempt, catalog: Rc::new(catalog) }, vec![]),
+            Event::LoadFailed { error, .. } => (State::LoadFailed { attempt: *attempt, error }, vec![]),
             _ => same(state, vec![]),
         },
+        State::LoadFailed { attempt, .. } if event == Event::Retry => {
+            let attempt = attempt + 1;
+            (State::Loading { attempt }, vec![Effect::Load { attempt }])
+        }
         _ => after_load(state, event),
     }
 }
@@ -329,7 +337,7 @@ pub fn screen(state: &State) -> Screen {
         State::Choosing { catalog, .. } if catalog.methods.is_empty() => Screen::EnvironmentOnly,
         State::Choosing { .. } => Screen::Methods,
         State::Form(..) => Screen::Form,
-        State::Failed(..) => Screen::Failed,
+        State::Failed(..) | State::LoadFailed { .. } => Screen::Failed,
         _ => match signin(state) {
             Some(Signin::Key(_)) => Screen::Key,
             Some(Signin::Code { .. }) => Screen::Code,
@@ -340,9 +348,19 @@ pub fn screen(state: &State) -> Screen {
     }
 }
 
+/// A server error to keep visible after dismissing integration sign-in.
+pub fn connect_failure(state: &State) -> Option<&str> {
+    match state {
+        State::Failed(_, error, _) | State::LoadFailed { error, .. } => Some(error),
+        State::Entering(_, _, Some(EntryError::Rejected(error))) => Some(error),
+        State::Waiting(_, Signin::Browser { paste: Paste::Editing { error: Some(EntryError::Rejected(error)), .. }, .. }) => Some(error),
+        _ => None,
+    }
+}
+
 pub fn attempt(state: &State) -> Option<u32> {
     match state {
-        State::Loading { attempt } | State::Choosing { attempt, .. } => Some(*attempt),
+        State::Loading { attempt } | State::LoadFailed { attempt, .. } | State::Choosing { attempt, .. } => Some(*attempt),
         State::Disposed => None,
         _ => sel(state).map(|s| s.attempt),
     }
