@@ -55,7 +55,7 @@ test.skipIf(!python)("a small pull answers inline; a large one or an output_file
     expect(spilled.ok && (spilled.data as { preview_rows: unknown[] }).preview_rows.length).toBe(10);
     const csv = await readFile(join(cwd, "out", "rows.csv"), "utf8");
     expect(csv.split(/\r?\n/).slice(0, 2)).toEqual(["id,name,meta", `0,row 0,"{""i"": 0}"`]);
-    expect(await call("pull", { rows: 1, output_file: "../outside.csv" }, cwd)).toEqual({ ok: false, error: "output_file must be inside the workspace: ../outside.csv" });
+    expect(await call("pull", { rows: 1, output_file: "../outside.csv" }, cwd)).toEqual({ ok: false, error: "Data file must be inside the workspace" });
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

@@ -34,7 +34,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError, SSOError, TokenRetrievalError
 
-from base import DEFAULT_LIST_LIMIT, DEFAULT_PULL_LIMIT, Driver, DriverError, data_file, int_arg, json_value, table_result
+from base import DEFAULT_LIST_LIMIT, DEFAULT_PULL_LIMIT, Driver, DriverError, data_file, int_arg, json_value, private_data_file, table_result, workspace_data_path
 from protocol import serve
 
 PREVIEW_BYTES = 4_000
@@ -240,9 +240,10 @@ class S3Driver(Driver):
         return columns, rows
 
     def download(self, bucket: str, key: str, output_file: Optional[str]) -> Dict[str, Any]:
-        path = self.workspace_path(output_file) if output_file else self.default_download(key)
+        path = workspace_data_path(self.cwd, output_file or self.default_download(key))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        self.call("download_file", Bucket=bucket, Key=key, Filename=path)
+        with open(path, "xb", opener=private_data_file) as handle:
+            self.call("download_fileobj", Bucket=bucket, Key=key, Fileobj=handle)
         result: Dict[str, Any] = {"file": os.path.relpath(path, self.cwd), "size": os.path.getsize(path)}
         with open(path, "rb") as handle:
             head = handle.read(PREVIEW_BYTES + 1)
@@ -256,14 +257,6 @@ class S3Driver(Driver):
         spill = data_file(self.connection, self.cwd, None)
         name = re.sub(r"[^A-Za-z0-9_.-]", "_", key.rsplit("/", 1)[-1]) or "object"
         return f"{spill[: -len('.parquet')]}-{name}"
-
-    def workspace_path(self, relative: Any) -> str:
-        """A path inside the workspace: downloads land there and uploads come from there."""
-        root = os.path.realpath(self.cwd)
-        path = os.path.realpath(os.path.join(root, str(relative)))
-        if os.path.commonpath([path, root]) != root:
-            raise DriverError(f"{relative} must be inside the workspace")
-        return path
 
     def push(self, args: Dict[str, Any]) -> Any:
         action, payload, dry_run = args.get("action"), args.get("payload"), bool(args.get("dry_run"))
@@ -286,7 +279,7 @@ class S3Driver(Driver):
     def put_object(self, payload: Dict[str, Any], dry_run: bool) -> Any:
         bucket, key = self.object_arg(payload, "key")
         if payload.get("file") is not None:
-            path = self.workspace_path(payload["file"])
+            path = workspace_data_path(self.cwd, payload["file"])
             if not os.path.isfile(path):
                 raise DriverError(f"No file {payload['file']} in the workspace")
             size = os.path.getsize(path)

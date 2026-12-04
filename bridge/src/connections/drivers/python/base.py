@@ -103,8 +103,15 @@ def table_result(
 ) -> Dict[str, Any]:
     """A pull's answer: the rows inline, or spilled to a file with a preview."""
     columns = [str(name) for name in columns]
-    clean = [[json_value(cell) for cell in row] for row in rows[: INLINE_ROWS + 1]]
-    small = len(rows) <= INLINE_ROWS and len(json.dumps(clean)) <= INLINE_BYTES
+    clean = []
+    remaining = INLINE_BYTES - 2  # Array brackets; charge each row for its separator too.
+    for row in rows[: INLINE_ROWS if len(rows) <= INLINE_ROWS and not output_file else PREVIEW_ROWS]:
+        converted = [json_value(cell) for cell in row]
+        remaining -= len(json.dumps(converted)) + 2
+        if remaining < 0:
+            break
+        clean.append(converted)
+    small = len(clean) == len(rows)
     result: Dict[str, Any] = {"columns": columns, "row_count": len(rows)}
     if truncated:
         result["truncated"] = True
@@ -120,18 +127,32 @@ def table_result(
 
 def data_file(connection: str, cwd: str, output_file: Optional[str]) -> str:
     """The workspace file a pull spills to: `output_file`, or `.pi-rune/data/<connection>-<time>.parquet`."""
-    if output_file:
-        path = os.path.realpath(os.path.join(cwd, output_file))
-        if os.path.commonpath([path, os.path.realpath(cwd)]) != os.path.realpath(cwd):
-            raise DriverError(f"output_file must be inside the workspace: {output_file}")
-        if not path.endswith((".parquet", ".csv")):
-            raise DriverError("output_file must end in .parquet or .csv")
-    else:
+    if not output_file:
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         name = re.sub(r"[^A-Za-z0-9_.-]", "_", connection)
-        path = os.path.join(cwd, ".pi-rune", "data", f"{name}-{stamp}.parquet")
+        output_file = os.path.join(".pi-rune", "data", f"{name}-{stamp}.parquet")
+    if not output_file.endswith((".parquet", ".csv")):
+        raise DriverError("output_file must end in .parquet or .csv")
+    path = workspace_data_path(cwd, output_file)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     return path
+
+
+def workspace_data_path(cwd: str, name: str) -> str:
+    """Resolve a data path, rejecting symlinks out of the workspace and other Windows drives."""
+    root = os.path.realpath(cwd)
+    path = os.path.realpath(os.path.join(root, name))
+    try:
+        if os.path.commonpath([path, root]) == root:
+            return path
+    except ValueError:  # Paths on different Windows drives.
+        pass
+    raise DriverError("Data file must be inside the workspace")
+
+
+def private_data_file(path: str, flags: int) -> int:
+    """Open a new spill or download without overwriting existing files."""
+    return os.open(path, flags, 0o600)
 
 
 def cell_text(value: Any) -> str:
@@ -145,7 +166,7 @@ def cell_text(value: Any) -> str:
 
 
 def write_csv(path: str, columns: List[str], rows: Sequence[Sequence[Any]]) -> None:
-    with open(path, "w", newline="", encoding="utf-8") as handle:
+    with open(path, "x", newline="", encoding="utf-8", opener=private_data_file) as handle:
         writer = csv.writer(handle)
         writer.writerow(columns)
         for row in rows:
@@ -164,4 +185,5 @@ def write_parquet(path: str, columns: List[str], rows: Sequence[Sequence[Any]]) 
         except (pa.ArrowException, TypeError, ValueError, OverflowError):
             # Mixed or library-specific values: keep them as text rather than fail the pull.
             arrays.append(pa.array([None if value is None else cell_text(value) for value in values], pa.string()))
-    pq.write_table(pa.Table.from_arrays(arrays, names=columns), path)
+    with open(path, "xb", opener=private_data_file) as handle:
+        pq.write_table(pa.Table.from_arrays(arrays, names=columns), handle)
