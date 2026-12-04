@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 
 use serde_json::{Value, json};
 
-use crate::state::{SessionSideState, SideState, Visibility};
+use crate::state::{SessionSideState, SideFit, SideState, Visibility};
 use crate::tabs::{ClosedSideTab, SessionTabState};
 
 impl SessionSideState {
@@ -38,6 +38,7 @@ impl SessionSideState {
             session_width: finite("sessionWidth"),
             split_ratio: finite("splitRatio"),
             bottom_height: finite("bottomHeight"),
+            fit: SideFit::Beside,
         }
     }
 }
