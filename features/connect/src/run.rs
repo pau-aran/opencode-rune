@@ -50,6 +50,7 @@ pub enum ConnectRequest {
         provider: String,
         dir: Option<String>,
         attempt: u32,
+        standalone: bool,
     },
     StartSignIn {
         session: u32,
@@ -181,18 +182,15 @@ pub fn execute_request(srv: &Server, request: ConnectRequest) -> ConnectReply {
             ConnectReply::CatalogsSynced { dir, read, after }
         }
         ConnectRequest::PickerRead { generation, list, dir, read } => picker_reads::execute(srv, generation, list, dir, read),
-        ConnectRequest::LoadIntegration { session, provider, dir, attempt } => {
-            let catalog = match srv.integration(&provider, dir.as_deref()) {
-                Ok(i) => Catalog { methods: i.connect_methods(), integration: Some(i) },
-                // One the server can't describe can still take an API key.
-                Err(_) => Catalog { integration: None, methods: vec![key_method()] },
+        ConnectRequest::LoadIntegration { session, provider, dir, attempt, standalone } => {
+            let loaded = |catalog| Answer::Loaded { attempt, catalog, manual: false };
+            let event = match srv.integration(&provider, dir.as_deref()) {
+                Ok(i) => loaded(Catalog { methods: i.connect_methods(), integration: Some(i) }),
+                Err(error) if standalone => Answer::LoadFailed { attempt, error },
+                // A model provider the server can't describe can still take an API key.
+                Err(_) => loaded(Catalog { integration: None, methods: vec![key_method()] }),
             };
-            ConnectReply::DialogResult {
-                session,
-                provider,
-                event: Answer::Loaded { attempt, catalog, manual: false },
-                catalog: None,
-            }
+            ConnectReply::DialogResult { session, provider, event, catalog: None }
         }
         ConnectRequest::StartSignIn { session, provider, dir, attempt, method_id, kind, answer, window_id } => {
             let console = provider == CONSOLE;
@@ -402,7 +400,7 @@ pub(crate) fn run_effect(host: &mut dyn ConnectHost, effect: Effect, scope: Opti
             let keys: Vec<String> = crate::connection_models(host, &provider).into_iter().map(|m| m.key).collect();
             host.reveal_models(&keys);
         }
-        Effect::Connected(_) => {}
+        Effect::Connected(integration) => host.on_integration_connected(&integration, tx),
         Effect::Toast(provider) => {
             let name = crate::provider_name(host, &provider);
             let description = if crate::connection_models(host, &provider).is_empty() {
@@ -451,10 +449,13 @@ fn run_sign_in(host: &mut dyn ConnectHost, session: u32, provider: String, effec
     let dir = crate::connect_dir(host).map(str::to_owned);
     let console = provider == CONSOLE;
     match effect {
-        SignIn::Load { attempt } => host.spawn_job(ConnectJob::Server {
-            delay: Duration::ZERO,
-            request: ConnectRequest::LoadIntegration { session, provider, dir, attempt },
-        }),
+        SignIn::Load { attempt } => {
+            let standalone = host.connect().dialog().is_some_and(|open| open.dialog.standalone);
+            host.spawn_job(ConnectJob::Server {
+                delay: Duration::ZERO,
+                request: ConnectRequest::LoadIntegration { session, provider, dir, attempt, standalone },
+            });
+        }
         SignIn::Start { attempt, method, answer } => {
             let answer = answer.map(Value::Object);
             let method_id = method.id.unwrap_or_default();

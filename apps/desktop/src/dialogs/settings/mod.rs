@@ -302,6 +302,17 @@ impl SettingsHost for App {
         App::sync_mcp(self, dir);
     }
 
+    fn open_mcp_catalog_connect(&mut self, integration: &str, tx: &mut Tx) {
+        crate::connect::open_integration_connect(self, integration, tx);
+    }
+
+    fn mcp_catalog_connect_active(&self, integration: &str) -> bool {
+        self.kernel.slots.get(&crate::connect::CONNECT).dialog().is_some_and(|open| {
+            &open.server == crate::servers::runtime::active(self)
+                && open.dialog.provider.as_ref().is_some_and(|p| p.id == integration)
+        })
+    }
+
     fn mcp_servers(&self, dir: &str) -> Option<&[McpServer]> {
         App::mcp_servers(self, dir)
     }

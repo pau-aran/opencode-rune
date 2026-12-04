@@ -1550,6 +1550,15 @@ The following 14 crates in `Cargo.lock` are licensed under the **Mozilla Public 
 
 ---
 
-## 7. Other Rust Dependencies
+## 7. MCP Catalog Marks
+
+The Snowflake, Google BigQuery, and Databricks vector marks are adapted from
+[Simple Icons](https://github.com/simple-icons/simple-icons/tree/9a08d3fb5d045bbc204d01c17c866d2c64377610/icons),
+licensed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The
+marks identify the respective services and remain trademarks of their owners.
+
+---
+
+## 8. Other Rust Dependencies
 
 All remaining external Rust dependencies locked in `Cargo.lock` and `apps/browser-engine/Cargo.lock` are permissively licensed under MIT, Apache-2.0 (including `Apache-2.0 WITH LLVM-exception`), BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CC0-1.0, Unlicense, CDLA-Permissive-2.0, or bzip2-1.0.6. Multi-licensed crates that include a copyleft option alongside permissive options (such as `r-efi`: `MIT OR Apache-2.0 OR LGPL-2.1-or-later`) are used under their MIT or Apache-2.0 license.

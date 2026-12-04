@@ -119,6 +119,11 @@ pub trait McpHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + open
     }
     /// Prepares the shell before opening the MCPs dialog (e.g. closes pickers and blurs composer).
     fn before_dialog_open(&mut self) {}
+
+    /// Opens a host-managed integration sign-in instead of the form-less MCP OAuth dialog.
+    fn open_mcp_integration(&mut self, _integration: &str, _tx: &mut Tx) -> bool {
+        false
+    }
     /// Restores composer focus after closing the MCP or sign-in dialog when appropriate.
     fn auto_focus_composer(&mut self, tx: &mut Tx) {
         let _ = tx;
@@ -679,6 +684,15 @@ pub(crate) fn open_error_from_row(host: &mut dyn McpHost, dir: &str, name: &str,
 
 pub(crate) fn toggle_from_ui(host: &mut dyn McpHost, dir: &str, name: &str, enabled: bool, tx: &mut Tx) {
     tx.instant();
+    let integration = servers(host, dir)
+        .and_then(|list| list.iter().find(|m| m.name == name))
+        .filter(|m| enabled && matches!(m.status, McpStatus::NeedsAuth(_)))
+        .and_then(|m| m.integration.clone());
+    if let Some(id) = integration
+        && host.open_mcp_integration(&id, tx)
+    {
+        return;
+    }
     toggle_server(host, dir, name, enabled);
 }
 

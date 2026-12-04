@@ -257,6 +257,11 @@ pub trait SlashHost {
         None
     }
 
+    /// Whether a server slash command is shadowed by a host command for this connection.
+    fn shadows_server_slash_command(&self, _name: &str) -> bool {
+        false
+    }
+
     /// Built-in app and plugin `/` commands currently offered by the host.
     fn builtin_slash_commands(&self) -> Vec<BuiltinSlashCommand> {
         Vec::new()
@@ -300,13 +305,18 @@ pub fn slash_query(host: &dyn SlashHost) -> Option<String> {
     host.slash_suggest().state.commands().map(|l| l.query.clone())
 }
 
+fn server_slash_commands(host: &dyn SlashHost) -> impl Iterator<Item = &Command> {
+    let server_key = host.slash_server_key();
+    let dir = host.slash_directory();
+    host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter()
+        .filter(|command| !host.shadows_server_slash_command(&command.name))
+}
+
 /// Every `/` command, as Desktop lists them (`composer/model.ts:261-291`): the server's, then
 /// the app's in Desktop's order ([`ORDER`]), each with its description only (none for
 /// `/new` and `/terminal`) and its keys.
 pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
-    let server_key = host.slash_server_key();
-    let dir = host.slash_directory();
-    let server = host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter().map(|c| Item {
+    let server = server_slash_commands(host).map(|c| Item {
         id: c.name.clone(),
         name: c.name.clone(),
         title: c.name.clone(),
@@ -399,9 +409,7 @@ pub fn pick_command(host: &mut dyn SlashHost, id: &str, menu: bool, tx: &mut Tx)
 /// command that takes words runs with the rest (`parseClientSlashCommand`).
 pub fn run_slash(host: &mut dyn SlashHost, text: &str, tx: &mut Tx) -> bool {
     let Some((name, words)) = parse_slash(text.trim()) else { return false };
-    let server_key = host.slash_server_key();
-    let dir = host.slash_directory();
-    if host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter().any(|c| c.name == name) {
+    if server_slash_commands(host).any(|c| c.name == name) {
         return false;
     }
     let Some(item) = slash_list(host).into_iter().find(|c| c.builtin.is_some() && c.name == name) else {
@@ -493,11 +501,7 @@ pub fn poll_commands(host: &mut dyn SlashHost, tx: &mut Tx) -> bool {
 /// A `/name args` draft naming a known command: the name and the arguments.
 pub fn slash_command(host: &dyn SlashHost, text: &str) -> Option<(String, String)> {
     let (name, args) = parse_slash(text)?;
-    let server_key = host.slash_server_key();
-    let dir = host.slash_directory();
-    host.slash()
-        .active_commands(host.slash_is_live(), &server_key, &dir)
-        .iter()
+    server_slash_commands(host)
         .any(|c| c.name == name)
         .then(|| (name.to_owned(), args.to_owned()))
 }

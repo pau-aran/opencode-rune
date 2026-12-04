@@ -4,7 +4,7 @@
 //! quietly on older servers), and skills (with Console links for virtual `skill://` skills),
 //! under pill tabs (`anomalyco/opencode#63125`, `#64511`, `#64525`, `#64527`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use opencode_i18n::t;
 use opencode_kit::integration::{McpServer, McpStatus};
@@ -24,6 +24,11 @@ use super::{BODY, ExtensionsTab, LINE, NAME, Page, catalog_with, header_with, pa
 use crate::host::SettingsHost;
 use crate::jobs::{SettingsJob, SettingsRequest};
 
+mod mcp_catalog;
+
+pub use mcp_catalog::is_mcp_catalog_integration;
+pub(crate) use mcp_catalog::McpDisconnectTarget;
+
 /// A tab's label: 13 on 16 at 440.
 const TAB: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
@@ -35,6 +40,8 @@ pub struct State {
     pub skills: Option<Vec<SkillInfo>>,
     pub sources: ConsoleSources,
     pub updates: UpdateState,
+    mcp_disconnect: mcp_catalog::McpDisconnect,
+    mcp_connect_errors: HashMap<String, String>,
     /// Servers whose `/api/plugin/{check,update}` answered 404/405/501; cleared on reconnect.
     pub unsupported_update_servers: HashSet<ServerKey>,
 }
@@ -48,6 +55,8 @@ impl Default for State {
             skills: None,
             sources: ConsoleSources::default(),
             updates: UpdateState::default(),
+            mcp_disconnect: mcp_catalog::McpDisconnect::default(),
+            mcp_connect_errors: HashMap::new(),
             unsupported_update_servers: HashSet::new(),
         }
     }
@@ -63,6 +72,8 @@ pub fn load(s: &mut dyn SettingsHost) {
         st.plugins = None;
         st.skills = None;
         st.sources = ConsoleSources::default();
+        st.mcp_connect_errors.clear();
+        let _ = st.mcp_disconnect.step(mcp_catalog::McpDisconnectEvent::ServerChanged);
         let unsupported = st.unsupported_update_servers.contains(&key);
         let _ = plugin_update::step(&mut st.updates, UpdateEvent::ServerChanged { unsupported });
     }
@@ -71,7 +82,10 @@ pub fn load(s: &mut dyn SettingsHost) {
     if let Some(dir) = active_dir.as_deref().filter(|d| !d.is_empty()) {
         s.sync_mcp(dir);
     }
-    s.sync_catalogs(active_dir.as_deref());
+    s.sync_catalogs(None);
+    if let Some(dir) = active_dir.as_deref().filter(|d| !d.is_empty()) {
+        s.sync_catalogs(Some(dir));
+    }
     s.spawn_job(SettingsJob::ActiveServer(SettingsRequest::LoadExtensions {
         server: key,
         active_dir,
@@ -152,6 +166,18 @@ pub fn on_server_reconnected(s: &mut dyn SettingsHost, server: &ServerKey) {
     if s.settings_open() && s.settings_pages().page == Page::Extensions && s.settings_pages().extensions.server == *server {
         load(s);
     }
+}
+
+/// Shows the error from a dismissed sign-in in its catalog row until the next attempt.
+pub fn show_mcp_catalog_connect_error(s: &mut dyn SettingsHost, integration: &str, error: String) {
+    if is_mcp_catalog_integration(integration) {
+        s.settings_pages_mut().extensions.mcp_connect_errors.insert(integration.to_owned(), error);
+    }
+}
+
+/// Lands a completed catalog credential removal on the Extensions page.
+pub(crate) fn mcp_disconnect_settled(s: &mut dyn SettingsHost, target: McpDisconnectTarget, result: Result<(), String>, tx: &mut Tx) {
+    mcp_catalog::dispatch_mcp_disconnect(s, mcp_catalog::McpDisconnectEvent::Settled(target, result), tx);
 }
 
 fn select_tab(s: &mut dyn SettingsHost, tab: ExtensionsTab, tx: &mut Tx) {
@@ -297,6 +323,8 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
         })
         .collect();
     list.sort_by(|a, b| rune::text::compare_names(&a.name, &b.name));
+    let catalog = mcp_catalog::mcp_catalog_section(s, p, &list);
+    list.retain(|m| !mcp_catalog::in_mcp_catalog(s, m));
     let n = list.len();
     let rows: Vec<El> = list
         .iter()
@@ -329,7 +357,9 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
             let trailing = match st.sources.connect(&m.name) {
                 Some(connect_url) => console_connect_button::<H>(p, format!("settings-mcp-connect-{}", m.name), &m.name, connect_url),
                 None => {
-                    let ctl = s.mcp_row_trailing(p, dir, m);
+                    let ctl = row().gap(8.0).center_y()
+                        .children(mcp_catalog::mcp_disconnect_button(s, p, m))
+                        .child(s.mcp_row_trailing(p, dir, m));
                     if managed.is_some() {
                         row()
                             .label(format!("{}: {}", m.name, t!("settings.extensions.console.temporary")))
@@ -343,15 +373,15 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
             extension_row(
                 p,
                 format!("settings-mcp-{}", m.name),
-                widgets::status_dot(p, dot_status),
-                name_el,
+                mcp_catalog::mcp_catalog_status_mark(p, m, dot_status).unwrap_or_else(|| widgets::status_dot(p, dot_status)),
+                mcp_catalog::mcp_connection_name(s, p, m).unwrap_or(name_el),
                 badge,
                 Some(trailing),
                 k + 1 == n,
             )
         })
         .collect();
-    let mut out = Vec::new();
+    let mut out: Vec<_> = catalog.into_iter().collect();
     if !rows.is_empty() {
         out.push(catalog_with(p, "settings-mcps", rows, false));
     }

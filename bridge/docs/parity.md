@@ -150,7 +150,7 @@ git merge upstream/dev
 
 # Rebuild the dev-fast debug binary used by bridge captures and local checks
 export PATH="$HOME/.cargo/bin:$PATH"
-cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs
+cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs,mcp
 
 # Run Pi Rune's repo guardrails (must exit 0)
 scripts/guardrails.sh

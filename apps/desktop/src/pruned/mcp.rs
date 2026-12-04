@@ -1,6 +1,5 @@
-//! Pi Rune without `features/mcp` (Cargo feature `mcp` off): the bridge answers `/api/mcp` with
-//! `501` (Pi has no MCP servers), so the MCPs dialog could only show an error. What the rest of
-//! the app reaches for stays here, inert; the two overlays stay registered, empty, because other
+//! Pi Rune without `features/mcp` (Cargo feature `mcp` off). What the rest of the app reaches for
+//! stays here, inert; the two overlays stay registered, empty, because other
 //! overlays order themselves against them. See `bridge/docs/prune.md`.
 
 use opencode_kernel::{Feature, KernelBuilder, OverlayRegistration, Slot};
@@ -37,6 +36,8 @@ impl App {
     }
 
     pub(crate) fn sync_mcp(&mut self, _: &str) {}
+
+    pub(crate) fn refresh_mcp_lists(&mut self) {}
 
     pub(crate) fn mcp_toggling_in(&self, _: &str) -> Vec<Attempt> {
         Vec::new()

@@ -92,7 +92,7 @@ Bridge answers are from `src/routes/declined.ts`, `src/routes/session.ts` and `s
 The mechanism copies upstream's own `office` and `stories` features: upstream added both as default-on Cargo features in the last 60 days.
 
 - **Default on.** Upstream's build and CI are unchanged.
-- **Our build drops them.** Pi Rune builds with `--no-default-features --features knobs`, so they're off.
+- **Pi Rune build.** The original pruned build used `--no-default-features --features knobs`. Pi Rune now uses `--no-default-features --features knobs,mcp`: MCPs are back on, while Automations and the Easter egg remain off.
 - **Stubs in our files.** When a feature is off, `#[path]` swaps the module for a stub in `apps/desktop/src/pruned/`, a folder we own. Each stub keeps only what the shell calls, inert.
 
 Commits `d39b2fa3` and `b7d39188` on `prune` do this for three items:

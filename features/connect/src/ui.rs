@@ -65,6 +65,9 @@ pub(crate) fn provider_mark(id: &str, color: Color) -> El {
     if id == "google-ai-plan" {
         return icon(&opencode_ui::provider_mark::GOOGLE_AI_PLAN, 16.0).color(color);
     }
+    if let Some(mark) = opencode_ui::provider_mark::mcp_catalog_mark(id) {
+        return icon(mark, 16.0);
+    }
     let bare = id.strip_prefix("console-").unwrap_or(id);
     let mark = [id, bare].into_iter().filter(|i| *i != "synthetic").find_map(provider_icons::named);
     match mark {

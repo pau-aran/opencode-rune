@@ -42,6 +42,15 @@ impl McpHost for App {
         !self.kernel.slots.get(&crate::connect::CONNECT).is_modal_open()
     }
 
+    fn open_mcp_integration(&mut self, integration: &str, tx: &mut Tx) -> bool {
+        if !crate::settings::pages::extensions::is_mcp_catalog_integration(integration) {
+            return false;
+        }
+        close_dialog(self, tx);
+        crate::connect::open_integration_connect(self, integration, tx);
+        true
+    }
+
     fn before_dialog_open(&mut self) {
         self.close_picker(false);
         self.composer.focused = false;
@@ -91,6 +100,15 @@ impl App {
     /// Reads `dir`'s servers again.
     pub(crate) fn sync_mcp(&mut self, dir: &str) {
         sync(self, dir);
+    }
+
+    /// Refreshes the global and visible directory-scoped MCP lists after a status change.
+    pub(crate) fn refresh_mcp_lists(&mut self) {
+        let directory = self.mcp().open.as_ref().map(|o| o.dir.clone()).unwrap_or_else(|| McpHost::active_directory(self));
+        self.sync_mcp("");
+        if !directory.is_empty() {
+            self.sync_mcp(&directory);
+        }
     }
 
     /// The toggles in flight in `dir`, which a new session there waits for (`toggling`).

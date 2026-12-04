@@ -110,6 +110,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             s.stream_back();
             s.check_sends();
             s.reconnected_starts(tx);
+            s.refresh_mcp_lists();
             s.resync_view();
             crate::settings::pages::extensions::on_server_reconnected(s, &active_server);
             crate::session::meta::flags::reset_server(s);
@@ -127,6 +128,8 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             let active_server = crate::servers::runtime::active(s).clone();
             crate::plugin_host::bridge::servers::on_stream_up(s, &active_server);
             crate::start_location::ask(s);
+            // Warm the default MCP list before the composer offers /mcp.
+            s.sync_mcp("");
             s.reconnected_starts(tx);
             crate::files::watch::connected(s);
             #[cfg(not(target_arch = "wasm32"))]

@@ -199,6 +199,16 @@ impl ConnectHost for App {
         &mut self.jobs.picker_reads
     }
 
+    fn on_integration_connected(&mut self, integration: &str, _tx: &mut Tx) {
+        if crate::settings::pages::extensions::is_mcp_catalog_integration(integration) {
+            self.refresh_mcp_lists();
+        }
+    }
+
+    fn on_integration_connect_dismissed(&mut self, integration: &str, error: String) {
+        crate::settings::pages::extensions::show_mcp_catalog_connect_error(self, integration, error);
+    }
+
     fn before_dialog_open(&mut self) {
         self.close_picker(false);
         self.composer_ext.pickers.close_manage();
