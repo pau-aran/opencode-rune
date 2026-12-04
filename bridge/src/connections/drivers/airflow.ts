@@ -238,6 +238,8 @@ async function runPush(client: AirflowClient, args: Record<string, unknown>): Pr
     case "trigger":
     case "trigger_dag": {
       const body = pickFields(payload, ["conf", "logical_date", "dag_run_id", "note"]);
+      // Airflow 3's TriggerDAGRunPostBody requires the nullable logical_date field.
+      if (client.version === "v2" && body.logical_date === undefined) body.logical_date = null;
       if (dryRun) {
         const dag = await client.request<Record<string, unknown>>("GET", `/dags/${enc(dagId)}`);
         return { dry_run: true, action: "trigger_dag", dag_id: dagId, is_paused: dag.is_paused, body };
