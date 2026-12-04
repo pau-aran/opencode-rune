@@ -25,7 +25,7 @@ pub fn visible_uids(s: &App) -> Vec<String> {
     let unpinned: Vec<&Tab> = s
         .tabs
         .iter()
-        .filter(|t| s.tab_visible(t) && !pins::holds(s, t))
+        .filter(|t| s.tab_in_strip(t) && !pins::holds(s, t))
         .collect();
     let group_ids: HashSet<&str> = doc.groups.iter().map(|g| g.id.as_str()).collect();
     for g in &doc.groups {
@@ -64,7 +64,7 @@ pub fn vertical(s: &App, p: &Pal) -> El {
         .tabs
         .iter()
         .enumerate()
-        .filter(|(_, t)| s.tab_visible(t) && !pins::holds(s, t))
+        .filter(|(_, t)| s.tab_in_strip(t) && !pins::holds(s, t))
         .collect();
 
     let mut body = col().key("nav-tabs-side").w_full().gap(8.0);
@@ -136,7 +136,7 @@ pub fn vertical(s: &App, p: &Pal) -> El {
         body = body.child(tab_strip::section_strip(s, p, "nav-tabs-ungrouped", &ungrouped, false));
     } else if doc.groups.is_empty() && pins::visible_items(s).is_empty() {
         body = body.child(
-            row().key("nav-tabs-empty").w_full().py(24.0).center().child(text(t!("navigation.empty.noTabs")).font(GROUP_HEAD).color(p.faint)),
+            row().key("nav-tabs-empty").w_full().py(24.0).center().child(text(t!("navigation.empty.title")).font(GROUP_HEAD).color(p.faint)),
         );
     }
     opencode_ui::scroller::scroller("nav-tabs-scroll").hidden(col().w_full().grow(1.0).shrink().min_h(0.0), body)
@@ -150,7 +150,7 @@ pub fn horizontal_strip_indices(s: &App, p: &Pal) -> (Vec<usize>, tab_strip::Sec
         .tabs
         .iter()
         .enumerate()
-        .filter(|(_, t)| s.tab_visible(t) && !pins::holds(s, t))
+        .filter(|(_, t)| s.tab_in_strip(t) && !pins::holds(s, t))
         .collect();
     let mut shown = Vec::new();
     let mut sections = tab_strip::Sections::default();

@@ -4,6 +4,7 @@ mod code_field;
 mod code_node;
 pub(crate) mod dnd;
 pub(crate) mod editors;
+pub(crate) mod inspector;
 pub(crate) mod install_dialog;
 pub(crate) mod nodes;
 #[cfg(feature = "office")]

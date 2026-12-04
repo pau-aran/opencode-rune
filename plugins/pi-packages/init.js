@@ -3,7 +3,7 @@
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
-const machine = require("@self/machine");
+const machine = require("./machine");
 
 const PI_PACKAGES_URL = "https://pi.dev/packages";
 const POLL_SECONDS = 0.8;

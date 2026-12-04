@@ -264,7 +264,7 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let id = format!("tool-{}", c.id);
     let called = opencode_i18n::t!("ui.timeline.codemode.called");
     let title = if d.busy() {
-        crate::working::shimmer(s, p, called, UI, 0.0).key("title")
+        crate::working::shimmer(s, p, called, UI).key("title")
     } else {
         // Pi Rune: accent, as `tools::title`.
         text(called).key("title").font(UI).color(p.accent)
@@ -485,7 +485,7 @@ pub fn codemode_search_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) 
     let query = field(c.input, "query").map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
     let label = opencode_i18n::t!("ui.timeline.codemode.searchedTools");
     let title = if d.busy() {
-        crate::working::shimmer(s, p, label, UI, 0.0).key("title")
+        crate::working::shimmer(s, p, label, UI).key("title")
     } else {
         // Pi Rune: accent, as `tools::title`.
         text(label).key("title").font(UI).color(p.accent)

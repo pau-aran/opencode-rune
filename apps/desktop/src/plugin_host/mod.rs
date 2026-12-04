@@ -94,6 +94,7 @@ pub fn surfaces_version(app: &App) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     epoch().hash(&mut h);
+    crate::files::view::tree_width_generation().hash(&mut h);
     crate::updater::revision(app).hash(&mut h);
     app.plugins.titlebar_hover.hash(&mut h);
     app.plugins.titlebar_drops.hash(&mut h);
@@ -128,6 +129,9 @@ pub struct Plugin {
     pub trust: Trust,
     pub hot: Hot,
     pub half: Rc<Half>,
+    /// Optional precompiled module bundle prepared by batch cold boot (`boot::adopt`), consumed
+    /// once on start and cleared on reload so disk reloads always recompile fresh.
+    pub precompiled: Option<rune_psychoscript::Compiled>,
 }
 
 impl Plugin {
@@ -138,6 +142,24 @@ impl Plugin {
     /// The window half's script, while it has one.
     pub fn script(&self) -> Option<&Script> {
         self.life.script()
+    }
+
+    /// Live VM heap usage in bytes split as `(window_half, app_half)`.
+    pub fn memory_bytes_split(&self) -> (usize, usize) {
+        let window = self.script().map_or(0, Script::memory);
+        let app: usize = runtime::app_half::each(|a| {
+            (&*a.half.id == self.manifest.id.as_str()).then(|| a.script.memory())
+        })
+        .into_iter()
+        .sum();
+        (window, app)
+    }
+
+    /// Live VM heap usage in bytes across this plugin's window half and app half (`0` when neither
+    /// half has a running script).
+    pub fn memory_bytes(&self) -> usize {
+        let (window, app) = self.memory_bytes_split();
+        window + app
     }
 
     /// The window half's script when `half.contribs` belongs to its current VM, preventing
@@ -446,6 +468,17 @@ fn notify_picker_inner(app: &mut App, kind: crate::pickers::Kind, only_new: bool
 
 /// Queues a server event for the plugins listening for its type, delivered on the next poll.
 pub fn server_event(app: &mut App, ty: &str, data: &serde_json::Value) {
+    // These Pi bridge events are the use itself, even before a window has drawn a plugin surface.
+    // Wake before looking for listeners so the first event isn't dropped or left buffered.
+    let pi_listener = match ty {
+        "pi.session.open" => Some("pi-sessions"),
+        "tui.toast.show" => Some("pi-toast"),
+        "pi.widget" => Some("pi-widget"),
+        _ => None,
+    };
+    if let Some(id) = pi_listener {
+        runtime::boot::ensure_plugin_running(app, id);
+    }
     let dormant_hit = dormant::listens(app, ty);
     let has_prefix_listener = app.plugins.running().any(|(_, p)| {
         p.half.events.borrow().iter().any(|(_, prefix, _, _)| ty.starts_with(prefix.as_str()))

@@ -6,7 +6,17 @@ pub use opencode_plugin_runtime::sources::{Found, Origin, Tier, content_hash};
 /// Sanitizes and interns `plugin`'s `icons/<name>.svg` files, logging any rejected icons to the
 /// plugin console.
 pub fn intern_icons(plugin: &str, files: &[(String, String)]) {
-    for (name, reason) in opencode_plugin_runtime::sources::intern_icons(plugin, files) {
+    log_rejected_icons(plugin, opencode_plugin_runtime::sources::intern_icons(plugin, files));
+}
+
+/// Sanitizes and interns `plugin`'s `icons/<name>.svg` files directly from `origin` without
+/// cloning its source files.
+pub fn intern_origin_icons(plugin: &str, origin: &Origin) {
+    log_rejected_icons(plugin, origin.intern_icons(plugin));
+}
+
+fn log_rejected_icons(plugin: &str, rejected: Vec<(String, String)>) {
+    for (name, reason) in rejected {
         crate::plugin_host::console::push(
             plugin,
             rune_psychoscript::LogLevel::Warn,
@@ -48,7 +58,7 @@ mod disk {
                 let files = opencode_plugin_runtime::sources::read_files(&dir);
                 let mut kinds: Vec<&'static str> = files
                     .iter()
-                    .filter(|(rel, _)| rel.ends_with(".js"))
+                    .filter(|(rel, _)| opencode_plugin_runtime::sources::is_script(rel))
                     .flat_map(|(_, src)| {
                         src.split("ctx.Add")
                             .skip(1)
@@ -62,7 +72,7 @@ mod disk {
                 kinds.dedup();
                 let mut sigs: Vec<&'static str> = files
                     .iter()
-                    .filter(|(rel, _)| rel.ends_with(".js"))
+                    .filter(|(rel, _)| opencode_plugin_runtime::sources::is_script(rel))
                     .flat_map(|(_, src)| extract_signals(src))
                     .map(|s| &*Box::leak(s.into_boxed_str()))
                     .collect();
@@ -125,9 +135,6 @@ mod disk {
     }
 }
 
-pub fn scripts(origin: &Origin, files: &[(String, String)], folder: &str, entry: &str) -> rune_psychoscript::Sources {
-    origin.scripts(files, folder, entry)
-}
 
 /// Pi Rune: the built-ins without the ones `plugins/pi-rune-skip.txt` lists.
 pub fn builtins() -> Vec<Found> {
@@ -164,7 +171,7 @@ pub fn folders() -> Vec<Found> {
     }
     let mut found: Vec<Found> = tiers.iter().flat_map(|(tier, dir)| opencode_plugin_runtime::sources::scan(*tier, dir)).collect();
     for f in found.iter_mut().filter(|f| f.tier.needs_trust()) {
-        f.hash = Some(content_hash(&f.origin.files()));
+        f.hash = Some(f.origin.content_hash());
     }
     found
 }
