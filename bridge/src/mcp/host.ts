@@ -220,8 +220,11 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       });
     },
 
-    /** Call a tool by its Pi name; a failure of the connection itself comes back as `Error`. */
-    async call(name: string, piName: string, input: Record<string, unknown>, signal: AbortSignal): Promise<CallToolResult> {
+    /**
+     * Call a tool by its Pi name once `approve` allows that tool; a failure of the connection itself
+     * comes back as `Error`.
+     */
+    async call(name: string, piName: string, input: Record<string, unknown>, signal: AbortSignal, approve: (tool: McpTool) => Promise<boolean>): Promise<CallToolResult> {
       const provider = providerByName(name)!;
       await need([name], true);
       const state = machine(name).state;
@@ -229,6 +232,7 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       if (state.type !== "connected") throw new Error(`${provider.title} is not connected. ${RECONNECT_HINT}`);
       const tool = state.tools.find((candidate) => piToolName(name, candidate.name) === piName);
       if (!tool) throw new Error(`${provider.title} has no tool ${piName} any more.`);
+      if (!await approve(tool)) return { content: [{ type: "text", text: `The person did not approve ${provider.title} ${tool.name}; it did not run.` }], isError: true };
       const open = clients.get(`${name}#${state.attempt}`);
       try {
         return await open!.client.callTool({ name: tool.name, arguments: input }, undefined, { signal, timeout: 15 * 60_000 }) as CallToolResult;

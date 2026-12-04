@@ -15,7 +15,8 @@ const standIn = startStandIn(0, { tokenSeconds: 30 });
 const published: Array<{ type: string; data: unknown }> = [];
 const events = { publish: (type: string, data: unknown) => void published.push({ type, data }) };
 // SAFETY: the routes only call `publish`, with the contract's event types.
-const mcp = createMcpRoutes(createMcpHost(events as never, file), events as never);
+// The person approves every catalog write in these tests.
+const mcp = createMcpRoutes(createMcpHost(events as never, file), events as never, () => ({ signal: new AbortController().signal, ask: async () => true }));
 const fakeServer = { timeout() {} } as unknown as Bun.Server<PtySocketData>;
 const previous = { origin: process.env.PI_RUNE_MCP_DEV_ORIGIN, path: process.env.PATH };
 
@@ -31,7 +32,7 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
   return { status: response.status, body: response.status === 204 ? undefined : await response.json() as any };
 }
 
-const agent = () => ({ authorization: `Bearer ${mcp.agentEnv().PI_RUNE_MCP_TOKEN}` });
+const agent = () => ({ authorization: `Bearer ${mcp.agentEnv("ses_mcp").PI_RUNE_MCP_TOKEN}`, "x-pi-rune-session": "ses_mcp" });
 const statusOf = async (name: string) => (await call("GET", "/api/mcp")).body.data.find((server: { name: string }) => server.name === name).status;
 
 beforeAll(() => {

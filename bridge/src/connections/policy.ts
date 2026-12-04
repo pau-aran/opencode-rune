@@ -86,8 +86,8 @@ export type ConfirmPrompt = { title: string; message: string };
 export type PushInput = { action: string; payload: unknown; dryRun: boolean };
 
 /**
- * Run a push through the gate. `confirm` asks the person (Pi's `ctx.ui.confirm` through the
- * extension, `--yes` on the CLI); `sessionID` goes into the audit record.
+ * Run a push through the gate. `confirm` asks the person (a bridge-owned form in Pi Rune for
+ * `platform_push`, `--yes` on the CLI); `sessionID` goes into the audit record.
  */
 export async function gatedPush(
   connection: Connection,

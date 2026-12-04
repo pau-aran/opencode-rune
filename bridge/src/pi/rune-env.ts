@@ -109,8 +109,8 @@ export function createBridgeSpawnOptions(options: {
   browserEnv?: (sessionID: string) => Record<string, string>;
   /** The platform tools' variables for a session (`connections/routes.ts`). */
   connectionsEnv?: (sessionID: string) => Record<string, string>;
-  /** The MCP catalog tools' variables (`mcp/routes.ts`). */
-  mcpEnv?: () => Record<string, string>;
+  /** The MCP catalog tools' variables for a session (`mcp/routes.ts`). */
+  mcpEnv?: (sessionID: string) => Record<string, string>;
   custom?: PiPoolOptions["spawnOptions"];
 }): PiPoolOptions["spawnOptions"] {
   const skillDir = resolvePiRuneSkillDirectory(options.stateDirectory);
@@ -128,7 +128,7 @@ export function createBridgeSpawnOptions(options: {
       PI_RUNE_SESSION_ID: openCodeSessionId(piId),
       ...(browserExtension ? options.browserEnv?.(openCodeSessionId(piId)) : {}),
       ...(connectionsExtension ? options.connectionsEnv?.(openCodeSessionId(piId)) : {}),
-      ...(mcpExtension ? options.mcpEnv?.() : {}),
+      ...(mcpExtension ? options.mcpEnv?.(openCodeSessionId(piId)) : {}),
       ...(options.endpoint.url ? { PI_RUNE_URL: options.endpoint.url } : {}),
       ...(options.endpoint.serviceFile ? { PI_RUNE_SERVICE_FILE: options.endpoint.serviceFile } : {}),
       ...extra?.env,

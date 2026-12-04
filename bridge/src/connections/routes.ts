@@ -2,14 +2,17 @@
 // serves the browser tools: a Pi the bridge spawned proves its session with a token the bridge
 // derived for that session, so the bridge's own Basic auth does not apply under `/pi-rune/connections/`.
 //
-// A push that needs the person's approval answers `{ type: "confirm", id, title, message }`; the
-// extension asks with `ctx.ui.confirm` and posts the answer to `confirm`, which answers with the
-// push's outcome. What runs is the request the person saw: the extension sends only the answer.
+// A push that needs the person's approval is asked by the bridge itself, as a form in the session's
+// form dock (`Approval`, `translate/extension-ui.ts`). Only Pi Rune's form reply, behind the bridge's
+// password, answers it: nothing under `/pi-rune/connections/` can approve a push. The approval
+// belongs to the session's run when the push arrived: once that run stops or finishes, the push
+// is aborted and no form opens.
 
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Route } from "../routes/workspace";
+import type { Approval } from "../translate/extension-ui";
 import { CATALOG, summarize } from "./catalog";
-import { gatedPush, type ConfirmPrompt, type PushOutcome } from "./policy";
+import { gatedPush, type PushOutcome } from "./policy";
 import { runDriver } from "./runner";
 import { loadConnections } from "./store";
 import type { Catalog } from "./types";
@@ -18,15 +21,14 @@ const AGENT_PREFIX = "/pi-rune/connections/";
 /** How long a push waits for the person's answer before it counts as declined. */
 const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 
-export type PushReply = PushOutcome | ({ type: "confirm"; id: string } & ConfirmPrompt);
+/** The person's approval for `sessionID`'s current run; undefined when it has no run going. */
+export type Approvals = (sessionID: string) => Approval | undefined;
 
-type Pending = { sessionID: string; answer: (approved: boolean) => void; outcome: Promise<PushOutcome> };
 type Body = Record<string, unknown> & { cwd: string; connection?: unknown };
 
-export function createConnections(stateDirectory?: string, catalog: Catalog = CATALOG) {
+export function createConnections(stateDirectory: string | undefined, approvals: Approvals, catalog: Catalog = CATALOG) {
   const secret = randomBytes(32);
   const token = (sessionID: string) => createHmac("sha256", secret).update(sessionID).digest("hex");
-  const pending = new Map<string, Pending>();
   const shutdown = new AbortController();
 
   function agentSession(request: Request): string | undefined {
@@ -61,32 +63,18 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
     throw new Error(`No connection ${JSON.stringify(body.connection)} (configured: ${known}).`);
   }
 
-  // Approval arrives in a second request, so the gate uses the server lifetime, not the first request's.
-  async function push(body: Body, sessionID: string): Promise<PushReply> {
+  async function push(body: Body, sessionID: string, request: Request): Promise<PushOutcome> {
     if (typeof body.action !== "string" || !body.action.trim() || (body.dry_run !== undefined && typeof body.dry_run !== "boolean")) {
       return { type: "denied", reason: "Expected a nonempty action and an optional boolean dry_run." };
     }
     const input = { action: body.action, payload: body.payload, dryRun: body.dry_run === true };
-    const connection = find(body);
-    const asked = Promise.withResolvers<PushReply>();
-    const outcome = Promise.resolve().then(() => gatedPush(connection, input, {
-      cwd: body.cwd, env: process.env, stateDirectory, catalog, sessionID, signal: shutdown.signal,
-      confirm: (prompt: ConfirmPrompt) => {
-        if (shutdown.signal.aborted) return Promise.resolve(false);
-        const id = randomUUID();
-        const { promise, resolve } = Promise.withResolvers<boolean>();
-        const answer = (approved: boolean) => {
-          clearTimeout(timer);
-          pending.delete(id);
-          resolve(approved);
-        };
-        const timer = setTimeout(() => answer(false), CONFIRM_TIMEOUT_MS);
-        pending.set(id, { sessionID, answer, outcome });
-        asked.resolve({ type: "confirm", id, ...prompt });
-        return promise;
-      },
-    }));
-    return Promise.race([outcome, asked.promise]);
+    // Without a run there is nobody to ask: a push that needs approval is declined.
+    const approval = approvals(sessionID);
+    const signal = AbortSignal.any([request.signal, shutdown.signal, ...(approval ? [approval.signal] : [])]);
+    return gatedPush(find(body), input, {
+      cwd: body.cwd, env: process.env, stateDirectory, catalog, sessionID, signal,
+      confirm: async (prompt) => approval ? approval.ask({ ...prompt, timeout: CONFIRM_TIMEOUT_MS }, signal) : false,
+    });
   }
 
   const routes: Route[] = [
@@ -104,18 +92,12 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
         return { ok: false, error: (error as Error).message };
       }
     }),
-    agentRoute("push", async (body, sessionID): Promise<PushReply> => {
+    agentRoute("push", async (body, sessionID, request): Promise<PushOutcome> => {
       try {
-        return await push(body, sessionID);
+        return await push(body, sessionID, request);
       } catch (error) {
         return { type: "denied", reason: (error as Error).message };
       }
-    }),
-    agentRoute("confirm", async (body, sessionID): Promise<PushReply> => {
-      const entry = typeof body.id === "string" ? pending.get(body.id) : undefined;
-      if (!entry || entry.sessionID !== sessionID) return { type: "denied", reason: "This approval request is no longer pending." };
-      entry.answer(body.approved === true);
-      return entry.outcome;
     }),
   ];
 
@@ -125,10 +107,7 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
     isAgentRequest: (url: URL) => url.pathname.startsWith(AGENT_PREFIX),
     /** The variables a spawned Pi needs to use `sessionID`'s connections. */
     agentEnv: (sessionID: string) => ({ PI_RUNE_CONNECTIONS_TOKEN: token(sessionID) }),
-    close: () => {
-      shutdown.abort();
-      for (const entry of pending.values()) entry.answer(false);
-    },
+    close: () => shutdown.abort(),
   };
 }
 

@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditFile } from "./policy";
-import { createConnections, type PushReply } from "./routes";
+import type { PushOutcome } from "./policy";
+import { createConnections } from "./routes";
+import type { Approval } from "../translate/extension-ui";
 import type { Catalog } from "./types";
 
 const cleanups: Array<() => unknown> = [];
@@ -20,7 +22,7 @@ const catalog: Catalog = {
   },
 };
 
-async function start() {
+async function start(answer = false) {
   const root = await mkdtemp(join(tmpdir(), "pi-rune-connections-test-"));
   const state = join(root, "state");
   const cwd = join(root, "repo");
@@ -30,7 +32,8 @@ async function start() {
     { id: "pg", platform: "postgres", env: "prod", config: { host: "db" } },
     { id: "ro", platform: "postgres", policy: "read-only" },
   ] }));
-  const connections = createConnections(state, catalog);
+  const asked: Array<Parameters<Approval["ask"]>[0]> = [];
+  const connections = createConnections(state, () => ({ signal: new AbortController().signal, ask: async (prompt) => (asked.push(prompt), answer) }), catalog);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -47,7 +50,7 @@ async function start() {
     const response = await fetch(`${server.url.origin}/pi-rune/connections/${path}`, { method: "POST", headers: as, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as T };
   };
-  return { state, cwd, post, connections };
+  return { state, cwd, post, connections, asked };
 }
 
 test("agent routes need the session's token", async () => {
@@ -68,24 +71,21 @@ test("list shows connections without their config; run reaches the driver", asyn
   expect((await post<{ ok: boolean }>("run", { cwd, connection: "nope", op: "pull" })).body.ok).toBe(false);
 });
 
-test("a confirm-writes push asks, then runs what was shown once approved", async () => {
-  const { state, cwd, post } = await start();
-  const asked = await post<PushReply>("push", { cwd, connection: "pg", action: "sql", payload: "DELETE FROM t" });
-  if (asked.body.type !== "confirm") throw new Error(`expected a question, got ${JSON.stringify(asked.body)}`);
-  expect(asked.body.title).toContain("[prod]");
-  expect(asked.body.message).toContain("DELETE FROM t");
-  expect(asked.body.message).toContain("plan");
-  const done = await post<PushReply>("confirm", { cwd, id: asked.body.id, approved: true });
+test("a confirm-writes push asks the person, then runs what was shown once approved", async () => {
+  const { state, cwd, post, asked, connections } = await start(true);
+  const done = await post<PushOutcome>("push", { cwd, connection: "pg", action: "sql", payload: "DELETE FROM t" });
   expect(done.body).toEqual({ type: "done", result: { ok: true, data: "written" } });
+  expect(asked[0]!.title).toContain("[prod]");
+  expect(asked[0]!.message).toContain("DELETE FROM t");
+  expect(asked[0]!.message).toContain("plan");
   expect(await readFile(auditFile(state), "utf8")).toContain('"connection":"pg"');
-  expect((await post<PushReply>("confirm", { cwd, id: asked.body.id, approved: true })).body.type).toBe("denied");
+  expect(connections.routes.map(({ pattern }) => pattern.pathname)).not.toContain("/pi-rune/connections/confirm");
 });
 
 test("a declined push writes nothing; read-only denies without asking", async () => {
-  const { state, cwd, post } = await start();
-  const asked = await post<PushReply>("push", { cwd, connection: "pg", action: "sql", payload: "DELETE FROM t" });
-  if (asked.body.type !== "confirm") throw new Error("expected a question");
-  expect((await post<PushReply>("confirm", { cwd, id: asked.body.id, approved: false })).body).toEqual({ type: "declined" });
-  expect((await post<PushReply>("push", { cwd, connection: "ro", action: "sql", payload: "x" })).body.type).toBe("denied");
+  const { state, cwd, post, asked } = await start(false);
+  expect((await post<PushOutcome>("push", { cwd, connection: "pg", action: "sql", payload: "DELETE FROM t" })).body).toEqual({ type: "declined" });
+  expect((await post<PushOutcome>("push", { cwd, connection: "ro", action: "sql", payload: "x" })).body.type).toBe("denied");
+  expect(asked).toHaveLength(1);
   expect(await Bun.file(auditFile(state)).exists()).toBe(false);
 });

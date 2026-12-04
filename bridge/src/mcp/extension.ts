@@ -1,5 +1,6 @@
 // The Pi extension that gives Pi Rune's Pi processes the MCP catalog's tools. The bridge starts every
-// Pi it spawns with `--extension <this file>`, PI_RUNE_URL (the bridge) and PI_RUNE_MCP_TOKEN.
+// Pi it spawns with `--extension <this file>`, PI_RUNE_URL (the bridge), PI_RUNE_SESSION_ID and
+// PI_RUNE_MCP_TOKEN (proof of that session, see `routes.ts`).
 //
 // The bridge holds the MCP clients (`host.ts`); this extension registers each connected server's
 // tools under the server's namespace (`snowflake_*`, `bigquery_*`, `databricks_*`) and sends each
@@ -22,12 +23,17 @@ type Definition = {
 type Reply = { content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>; isError: boolean };
 
 export default function piRuneMcp(pi: ExtensionAPI) {
-  const { PI_RUNE_URL: base, PI_RUNE_MCP_TOKEN: token } = process.env;
-  if (!base || !token) return;
+  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session } = process.env;
+  // Shell commands Pi spawns inherit `process.env` when they run (Pi's `getShellEnv`), so the token
+  // leaves it here; the global keeps it for a `/reload`, which runs this factory again.
+  const stash = globalThis as { piRuneMcpToken?: string };
+  const token = stash.piRuneMcpToken = process.env.PI_RUNE_MCP_TOKEN ?? stash.piRuneMcpToken;
+  delete process.env.PI_RUNE_MCP_TOKEN;
+  if (!base || !session || !token) return;
   // A bridge listening on every interface is reached on loopback.
   const url = new URL(base);
   if (url.hostname === "0.0.0.0" || url.hostname === "[::]") url.hostname = "127.0.0.1";
-  const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  const headers = { authorization: `Bearer ${token}`, "x-pi-rune-session": session, "content-type": "application/json" };
   const bridge = (path: string, init?: RequestInit) => fetch(new URL(path, url), { ...init, headers });
   /** Registered tool names and the definition each was registered with. */
   const registered = new Map<string, string>();

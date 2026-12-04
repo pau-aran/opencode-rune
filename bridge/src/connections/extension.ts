@@ -3,8 +3,8 @@
 // PI_RUNE_CONNECTIONS_TOKEN (proof of that session, see `routes.ts`).
 //
 // Each call goes to the bridge, which runs the connection's driver. A push the policy wants
-// approved comes back as a question, asked here with Pi's `ctx.ui.confirm` (a native modal in
-// Pi Rune). The tools are active only while the workspace has connections.
+// approved waits while the bridge asks the person in Pi Rune's form dock: this extension (and so
+// the agent) cannot answer it. The tools are active only while the workspace has connections.
 //
 // This file runs inside Pi, not the bridge: it imports nothing but Pi's types.
 
@@ -14,8 +14,7 @@ type Result = { ok: true; data: unknown } | { ok: false; error: string };
 type PushReply =
   | { type: "done"; result: Result }
   | { type: "denied"; reason: string }
-  | { type: "declined" }
-  | { type: "confirm"; id: string; title: string; message: string };
+  | { type: "declined" };
 
 const CONNECTION = { type: "string", description: "Connection id from connections_list." };
 const LIMIT = { type: "integer", minimum: 1, description: "Most rows or items to return." };
@@ -79,7 +78,12 @@ const TOOLS = [
 ];
 
 export default function piRuneConnections(pi: ExtensionAPI) {
-  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session, PI_RUNE_CONNECTIONS_TOKEN: token } = process.env;
+  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session } = process.env;
+  // Shell commands Pi spawns inherit `process.env` when they run (Pi's `getShellEnv`), so the token
+  // leaves it here; the global keeps it for a `/reload`, which runs this factory again.
+  const stash = globalThis as { piRuneConnectionsToken?: string };
+  const token = stash.piRuneConnectionsToken = process.env.PI_RUNE_CONNECTIONS_TOKEN ?? stash.piRuneConnectionsToken;
+  delete process.env.PI_RUNE_CONNECTIONS_TOKEN;
   if (!base || !session || !token) return;
   // A bridge listening on every interface is reached on loopback.
   const url = new URL(base);
@@ -100,11 +104,7 @@ export default function piRuneConnections(pi: ExtensionAPI) {
       const result = await bridge<Result>("run", { cwd, connection, op, args }, signal);
       return result.ok ? { data: result.data, isError: false } : { data: result.error, isError: true };
     }
-    let reply = await bridge<PushReply>("push", { cwd, connection, ...args }, signal);
-    if (reply.type === "confirm") {
-      const approved = ctx.hasUI ? await ctx.ui.confirm(reply.title, reply.message, { signal }) : false;
-      reply = await bridge<PushReply>("confirm", { cwd, id: reply.id, approved });
-    }
+    const reply = await bridge<PushReply>("push", { cwd, connection, ...args }, signal);
     switch (reply.type) {
       case "done": return reply.result.ok ? { data: reply.result.data, isError: false } : { data: reply.result.error, isError: true };
       case "denied": return { data: `Push denied: ${reply.reason}`, isError: true };

@@ -5,16 +5,19 @@
 //   `DELETE /api/credential/mcp-*` disconnects. `/api/integration` lists them through `integrations()`.
 //   `metadata.source: "mcp"` keeps them out of the model provider list, as the app filters it
 //   (`features/connect/src/view.rs` `groups`, after `packages/app`).
-// - `/pi-rune/mcp/*`: the Pi extension, proving itself with a token the bridge gives every Pi it
-//   spawns instead of the bridge's password.
+// - `/pi-rune/mcp/*`: the Pi extension, proving its session with a token the bridge derived for that
+//   session (as `browser/routes.ts`) instead of the bridge's password. A call to a tool the server
+//   does not annotate `readOnlyHint: true` runs only once the person approves it in the session's
+//   form dock, as a connections push (`Approval`, `translate/extension-ui.ts`).
 
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";
 import type { Route } from "../routes/workspace";
+import type { Approval } from "../translate/extension-ui";
 import type { McpHost } from "./host";
-import type { McpState } from "./machine";
+import type { McpState, McpTool } from "./machine";
 import { startOAuth, type OAuthAttempt } from "./oauth";
 import { errorReply, toPiReply } from "./output";
 import { PROVIDERS, piToolName, providerByIntegration, type McpProvider, type Target } from "./providers";
@@ -24,14 +27,17 @@ type Schemas = components["schemas"];
 type Json<O extends keyof operations> = operations[O]["responses"] extends { 200: { content: { "application/json": infer T } } } ? T : never;
 
 const AGENT_PREFIX = "/pi-rune/mcp/";
+/** How long a write waits for the person's answer before it counts as declined. */
+const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 const IDS = PROVIDERS.map((provider) => provider.integrationID).join("|");
 const CREDENTIAL = new URLPattern({ pathname: `/api/credential/:credentialID(${IDS})` });
 const integrationPath = (tail = "") => new URLPattern({ pathname: `/api/integration/:integrationID(${IDS})${tail}` });
 
 export type McpRoutes = ReturnType<typeof createMcpRoutes>;
 
-export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">) {
-  const token = randomBytes(32).toString("hex");
+export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">, approvals: (sessionID: string) => Approval | undefined) {
+  const secret = randomBytes(32);
+  const token = (sessionID: string) => createHmac("sha256", secret).update(sessionID).digest("hex");
   const attempts = new Map<string, { provider: McpProvider; attempt: OAuthAttempt }>();
 
   function integration(provider: McpProvider): Schemas["Integration.Info"] {
@@ -181,8 +187,16 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
       const name = typeof body.name === "string" ? body.name : "";
       const provider = PROVIDERS.find((candidate) => name.startsWith(`${candidate.name}_`));
       if (!provider) return Response.json(errorReply(`Unknown tool ${name}.`));
+      const input = record(body.input);
+      // Bound to the session's run when the call arrived; without one, a write is declined.
+      const approval = approvals(request.headers.get("x-pi-rune-session")!);
+      const approve = async (tool: McpTool) => {
+        if (tool.annotations?.readOnlyHint === true) return true;
+        const prompt = { title: `Allow ${provider.title} ${tool.name}?`, message: `${provider.title} does not mark ${tool.name} read-only.\n${JSON.stringify(input, null, 2)}`, timeout: CONFIRM_TIMEOUT_MS };
+        return approval ? approval.ask(prompt, request.signal) : false;
+      };
       try {
-        return Response.json(toPiReply(await host.call(provider.name, name, record(body.input), request.signal)));
+        return Response.json(toPiReply(await host.call(provider.name, name, input, request.signal, approve)));
       } catch (error) {
         return Response.json(errorReply(error instanceof Error ? error.message : String(error)));
       }
@@ -194,8 +208,9 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
       method,
       pattern: new URLPattern({ pathname: AGENT_PREFIX + path }),
       handle(request, server) {
+        const sessionID = request.headers.get("x-pi-rune-session") ?? "";
         const provided = request.headers.get("authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-        if (!provided || !timingSafeEqual(Buffer.from(provided), Buffer.from(token))) {
+        if (!sessionID || !provided || !timingSafeEqual(Buffer.from(provided), Buffer.from(token(sessionID)))) {
           return Response.json({ message: "Invalid MCP token" }, { status: 401 });
         }
         return handle(request, server);
@@ -218,8 +233,8 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
     /** The catalog's integrations, for `GET /api/integration`. */
     integrations: () => PROVIDERS.map(integration),
     isAgentRequest: (url: URL) => url.pathname.startsWith(AGENT_PREFIX),
-    /** The variables a spawned Pi needs for the MCP tools. */
-    agentEnv: (): Record<string, string> => ({ PI_RUNE_MCP_TOKEN: token }),
+    /** The variables a spawned Pi needs for `sessionID`'s MCP tools. */
+    agentEnv: (sessionID: string) => ({ PI_RUNE_MCP_TOKEN: token(sessionID) }),
     close(): void {
       for (const { attempt } of attempts.values()) attempt.cancel();
       attempts.clear();
