@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
+import { summarize } from "./connections/catalog";
+import { gatedPush } from "./connections/policy";
+import { runDriver } from "./connections/runner";
+import { loadConnections } from "./connections/store";
+import type { DriverResult } from "./connections/types";
 import type { components } from "./opencode-api";
 import { parseSessionStatusFilter } from "./session-status";
 
@@ -508,4 +513,119 @@ async function requestJson<T = unknown>(
   }
 
   return parsed as T;
+}
+
+const CONNECTIONS_HELP = [
+  "Usage: pi-rune connections <command> [options]",
+  "",
+  "Commands:",
+  "  list",
+  "  test <id>",
+  "  inspect <id> [--target <name>] [--limit <n>]",
+  "  pull <id> [--query <sql|->] [--resource <name>] [--limit <n>] [--output-file <path>]",
+  "  push <id> --action <action> [--payload <text|json|->] [--dry-run] [--yes]",
+  "",
+  "Options:",
+  "  --cwd <dir>   Workspace whose .pi-rune/connections.json is merged on top of the global one",
+  "  --yes         Approve a push the connection's confirm-writes policy would ask about",
+  "",
+  "Connections live in <state>/pi-rune/connections.json (or PI_RUNE_CONNECTIONS) and <cwd>/.pi-rune/connections.json.",
+].join("\n");
+
+/** Execute `pi-rune connections ...` in this process and return the exit code (0 ok, 1 failed, 2 usage error). */
+export async function runConnectionsCli(args: string[], io: SessionCliIo = {}): Promise<number> {
+  const env = io.env ?? process.env;
+  const stdout = io.stdout ?? (text => { process.stdout.write(text); });
+  const stderr = io.stderr ?? (text => { process.stderr.write(text); });
+  const readStdin = io.readStdin ?? (() => Bun.stdin.text());
+  const [subcommand, ...rest] = args;
+  if (!subcommand || subcommand === "--help" || subcommand === "-h" || subcommand === "help") {
+    stdout(`${CONNECTIONS_HELP}\n`);
+    return 0;
+  }
+  try {
+    const { values, positionals } = parseOptions(rest, {
+      cwd: { type: "string" },
+      target: { type: "string" },
+      limit: { type: "string" },
+      query: { type: "string" },
+      resource: { type: "string" },
+      "output-file": { type: "string" },
+      action: { type: "string" },
+      payload: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
+      yes: { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+    });
+    if (values.help) {
+      stdout(`${CONNECTIONS_HELP}\n`);
+      return 0;
+    }
+    const cwd = resolve(io.cwd ?? process.cwd(), values.cwd ?? ".");
+    // As `index.ts` places the bridge's state directory.
+    const stateDirectory = join(env.RUNE_DIRS_ROOT || env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "pi-rune");
+    const loaded = loadConnections(cwd, stateDirectory, env);
+    if (subcommand === "list") {
+      if (positionals.length > 0) throw new CliUsageError("Usage: pi-rune connections list");
+      stdout(`${JSON.stringify({ connections: loaded.connections.map((entry) => summarize(entry)), errors: loaded.errors }, null, 2)}\n`);
+      return 0;
+    }
+    if (!["test", "inspect", "pull", "push"].includes(subcommand)) throw new CliUsageError(`Unknown connections command: ${subcommand}`);
+    if (positionals.length !== 1) throw new CliUsageError(`Usage: pi-rune connections ${subcommand} <id>`);
+    const connection = loaded.connections.find((entry) => entry.id === positionals[0]);
+    if (!connection) throw new CliRuntimeError("unknown_connection", `No connection ${positionals[0]}`, { errors: loaded.errors });
+    const limit = parsePositiveIntFlag("--limit", values.limit);
+    const context = { cwd, env, stateDirectory };
+
+    if (subcommand !== "push") {
+      const query = values.query === "-" ? await readStdin() : values.query;
+      const args = subcommand === "inspect"
+        ? { target: values.target, limit }
+        : subcommand === "pull" ? { query, resource: values.resource, limit, output_file: values["output-file"] } : {};
+      return report(await runDriver(connection, subcommand as "test" | "inspect" | "pull", JSON.parse(JSON.stringify(args)), context));
+    }
+    if (!values.action) throw new CliUsageError("push needs --action");
+    const raw = values.payload === "-" ? await readStdin() : values.payload;
+    const payload = raw === undefined ? undefined : parseJsonOrText(raw);
+    // Inside a Pi session the person approves in Pi Rune (`platform_push`), not through the agent's --yes.
+    const insideAgent = Boolean(env.PI_RUNE_SESSION_ID?.trim());
+    const outcome = await gatedPush(connection, { action: values.action, payload, dryRun: values["dry-run"] }, {
+      ...context,
+      sessionID: env.PI_RUNE_SESSION_ID?.trim() || "cli",
+      confirm: async (prompt) => {
+        stderr(`${prompt.title}\n${prompt.message}\n`);
+        return values.yes && !insideAgent;
+      },
+    });
+    switch (outcome.type) {
+      case "done": return report(outcome.result);
+      case "denied": throw new CliRuntimeError("push_denied", outcome.reason);
+      case "declined": throw new CliRuntimeError("push_declined", insideAgent
+        ? "confirm-writes pushes from a Pi session need the person's approval: use the platform_push tool"
+        : "Not approved: review the push above and re-run with --yes");
+    }
+  } catch (error) {
+    if (error instanceof CliUsageError) {
+      stderr(`${JSON.stringify({ ok: false, error: "invalid_arguments", message: error.message })}\n`);
+      return 2;
+    }
+    const code = error instanceof CliRuntimeError ? error.code : "cli_error";
+    const details = error instanceof CliRuntimeError ? error.details : undefined;
+    stderr(`${JSON.stringify({ ok: false, error: code, message: error instanceof Error ? error.message : String(error), ...details })}\n`);
+    return 1;
+  }
+
+  function report(result: DriverResult): number {
+    if (!result.ok) throw new CliRuntimeError("driver_error", result.error);
+    stdout(`${JSON.stringify(result, null, 2)}\n`);
+    return 0;
+  }
+}
+
+function parseJsonOrText(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }

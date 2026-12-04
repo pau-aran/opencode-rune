@@ -13,6 +13,7 @@ import { createWorkspace } from "./routes/workspace";
 import { createCatalogRoutes } from "./routes/catalog";
 import { declinedRoutes } from "./routes/declined";
 import { createBrowser } from "./browser/routes";
+import { createConnections } from "./connections/routes";
 import { startPiDownload } from "./pi/download";
 
 /** Start the HTTP bridge without launching Pi. A password is required in managed service mode. */
@@ -29,12 +30,14 @@ export function startBridgeServer(options: {
   const workspace = createWorkspace(events, options.stateDirectory, () => runtime.pool.sessions.list());
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
+  const connections = createConnections(options.stateDirectory);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
     spawnOptions: createBridgeSpawnOptions({
       stateDirectory: options.stateDirectory,
       endpoint,
       browserEnv: browser.agentEnv,
+      connectionsEnv: connections.agentEnv,
       custom: options.spawnOptions,
     }),
   });
@@ -59,6 +62,7 @@ export function startBridgeServer(options: {
     ...createPiControlRoutes(runtime),
     ...createFormRoutes(runtime.extensionUI),
     ...browser.routes,
+    ...connections.routes,
     ...declinedRoutes,
   ];
 
@@ -87,8 +91,9 @@ export function startBridgeServer(options: {
       if (workspace.isTicketSocket(request.method, url)) {
         return workspace.handleTicketSocket(request, server);
       }
-      // The Pi extension proves its session with its own token (`browser/routes.ts`).
-      if (credentials !== undefined && !browser.isAgentRequest(url) && !authorized(request.headers.get("authorization"), credentials)) {
+      // The Pi extensions prove their session with their own token (`browser/routes.ts`, `connections/routes.ts`).
+      const agent = browser.isAgentRequest(url) || connections.isAgentRequest(url);
+      if (credentials !== undefined && !agent && !authorized(request.headers.get("authorization"), credentials)) {
         const body: components["schemas"]["UnauthorizedErrorEncoded"] = {
           _tag: "UnauthorizedError", message: "Invalid server credentials",
         };
@@ -115,6 +120,7 @@ export function startBridgeServer(options: {
     },
     async close() {
       browser.close();
+      connections.close();
       await Promise.all([workspace.close(), server.stop(true), runtime.close()]);
     },
   });
