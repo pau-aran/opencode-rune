@@ -23,7 +23,12 @@ type Definition = {
 type Reply = { content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>; isError: boolean };
 
 export default function piRuneMcp(pi: ExtensionAPI) {
-  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session, PI_RUNE_MCP_TOKEN: token } = process.env;
+  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session } = process.env;
+  // Shell commands Pi spawns inherit `process.env` when they run (Pi's `getShellEnv`), so the token
+  // leaves it here; the global keeps it for a `/reload`, which runs this factory again.
+  const stash = globalThis as { piRuneMcpToken?: string };
+  const token = stash.piRuneMcpToken = process.env.PI_RUNE_MCP_TOKEN ?? stash.piRuneMcpToken;
+  delete process.env.PI_RUNE_MCP_TOKEN;
   if (!base || !session || !token) return;
   // A bridge listening on every interface is reached on loopback.
   const url = new URL(base);

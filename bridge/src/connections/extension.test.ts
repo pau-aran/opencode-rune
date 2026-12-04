@@ -54,6 +54,7 @@ test("platform_push waits for the bridge to ask the person and reports the outco
     setActiveTools: (next: string[]) => { active = next; },
   } as unknown as ExtensionAPI);
   expect([...tools.keys()]).toEqual(["connections_list", "platform_inspect", "platform_pull", "platform_push"]);
+  expect(process.env.PI_RUNE_CONNECTIONS_TOKEN).toBeUndefined();
 
   await beforeStart!({}, { cwd: root });
   expect(active).toEqual(["read", "connections_list", "platform_inspect", "platform_pull", "platform_push"]);

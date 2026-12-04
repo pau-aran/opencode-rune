@@ -78,7 +78,12 @@ const TOOLS = [
 ];
 
 export default function piRuneConnections(pi: ExtensionAPI) {
-  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session, PI_RUNE_CONNECTIONS_TOKEN: token } = process.env;
+  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session } = process.env;
+  // Shell commands Pi spawns inherit `process.env` when they run (Pi's `getShellEnv`), so the token
+  // leaves it here; the global keeps it for a `/reload`, which runs this factory again.
+  const stash = globalThis as { piRuneConnectionsToken?: string };
+  const token = stash.piRuneConnectionsToken = process.env.PI_RUNE_CONNECTIONS_TOKEN ?? stash.piRuneConnectionsToken;
+  delete process.env.PI_RUNE_CONNECTIONS_TOKEN;
   if (!base || !session || !token) return;
   // A bridge listening on every interface is reached on loopback.
   const url = new URL(base);

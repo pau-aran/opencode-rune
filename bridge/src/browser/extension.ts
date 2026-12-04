@@ -15,7 +15,12 @@ type Definition = { name: string; label: string; description: string; parameters
 type Reply = { content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>; isError: boolean; details?: unknown };
 
 export default async function piRuneBrowser(pi: ExtensionAPI) {
-  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session, PI_RUNE_BROWSER_TOKEN: token } = process.env;
+  const { PI_RUNE_URL: base, PI_RUNE_SESSION_ID: session } = process.env;
+  // Shell commands Pi spawns inherit `process.env` when they run (Pi's `getShellEnv`), so the token
+  // leaves it here; the global keeps it for a `/reload`, which runs this factory again.
+  const stash = globalThis as { piRuneBrowserToken?: string };
+  const token = stash.piRuneBrowserToken = process.env.PI_RUNE_BROWSER_TOKEN ?? stash.piRuneBrowserToken;
+  delete process.env.PI_RUNE_BROWSER_TOKEN;
   if (!base || !session || !token) return;
   // A bridge listening on every interface is reached on loopback.
   const url = new URL(base);
