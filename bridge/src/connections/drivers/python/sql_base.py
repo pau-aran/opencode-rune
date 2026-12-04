@@ -65,6 +65,28 @@ def first_keyword(statement: str) -> str:
     return token.normalized.lower() if token is not None else ""
 
 
+def require_read_only(query: str) -> None:
+    """Refuse a pull that is not one read-only statement."""
+    statements = split_statements(query)
+    if len(statements) != 1:
+        raise DriverError(f"pull runs exactly one statement (got {len(statements)}); changes go through push.")
+    keyword = first_keyword(statements[0])
+    if keyword not in READ_KEYWORDS or sqlparse.parse(statements[0])[0].get_type() in WRITE_TYPES:
+        raise DriverError(f"pull runs read-only SQL ({', '.join(READ_KEYWORDS)}); {keyword.upper() or 'this'} goes through push.")
+
+
+def sql_push_statements(platform: str, args: Dict[str, Any]) -> List[str]:
+    """The statements of a push with action `sql` and the SQL text (or `{ "sql": ... }`) as payload."""
+    if args.get("action") != "sql":
+        raise DriverError(f'{platform} push supports the action "sql" (got {args.get("action")!r})')
+    payload = args.get("payload")
+    sql = payload.get("sql") if isinstance(payload, dict) else payload
+    statements = split_statements(sql) if isinstance(sql, str) else []
+    if not statements:
+        raise DriverError('push "sql" needs the SQL text as payload (or { "sql": "..." })')
+    return statements
+
+
 class SqlDriver(Driver):
     scheme = ""
     # The statements `EXPLAIN` covers; a dry run shows the others unchecked.
@@ -166,7 +188,7 @@ class SqlDriver(Driver):
         limit = int_arg(args, "limit", DEFAULT_PULL_LIMIT)
         query, resource = args.get("query"), args.get("resource")
         if query:
-            self.check_read_only(str(query))
+            require_read_only(str(query))
         elif not resource:
             raise DriverError("pull needs a query or a resource (a table name)")
         # Never committed: closing the connection rolls the transaction back.
@@ -184,22 +206,8 @@ class SqlDriver(Driver):
             rows = [tuple(row) for row in result.fetchmany(limit + 1)]
         return table_result(self.connection, self.cwd, columns, rows[:limit], len(rows) > limit, args.get("output_file"))
 
-    def check_read_only(self, query: str) -> None:
-        statements = split_statements(query)
-        if len(statements) != 1:
-            raise DriverError(f"pull runs exactly one statement (got {len(statements)}); changes go through push.")
-        keyword = first_keyword(statements[0])
-        if keyword not in READ_KEYWORDS or sqlparse.parse(statements[0])[0].get_type() in WRITE_TYPES:
-            raise DriverError(f"pull runs read-only SQL ({', '.join(READ_KEYWORDS)}); {keyword.upper() or 'this'} goes through push.")
-
     def push(self, args: Dict[str, Any]) -> Any:
-        if args.get("action") != "sql":
-            raise DriverError(f'{self.platform} push supports the action "sql" (got {args.get("action")!r})')
-        payload = args.get("payload")
-        sql = payload.get("sql") if isinstance(payload, dict) else payload
-        statements = split_statements(sql) if isinstance(sql, str) else []
-        if not statements:
-            raise DriverError('push "sql" needs the SQL text as payload (or { "sql": "..." })')
+        statements = sql_push_statements(self.platform, args)
         if args.get("dry_run"):
             return {"dry_run": True, "statements": self.dry_run(statements)}
         done = []
