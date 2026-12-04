@@ -14,6 +14,9 @@ import { createCatalogRoutes } from "./routes/catalog";
 import { declinedRoutes } from "./routes/declined";
 import { createBrowser } from "./browser/routes";
 import { createConnections } from "./connections/routes";
+import { createMcpHost } from "./mcp/host";
+import { createMcpRoutes } from "./mcp/routes";
+import { credentialFile } from "./mcp/store";
 import { startPiDownload } from "./pi/download";
 
 /** Start the HTTP bridge without launching Pi. A password is required in managed service mode. */
@@ -31,6 +34,7 @@ export function startBridgeServer(options: {
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
   const connections = createConnections(options.stateDirectory);
+  const mcp = createMcpRoutes(createMcpHost(events, credentialFile()), events);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
     spawnOptions: createBridgeSpawnOptions({
@@ -38,6 +42,7 @@ export function startBridgeServer(options: {
       endpoint,
       browserEnv: browser.agentEnv,
       connectionsEnv: connections.agentEnv,
+      mcpEnv: mcp.agentEnv,
       custom: options.spawnOptions,
     }),
   });
@@ -57,7 +62,8 @@ export function startBridgeServer(options: {
     { method: "GET", pattern: new URLPattern({ pathname: "/api/info" }), handle: serverInfo },
     { method: "GET", pattern: new URLPattern({ pathname: "/api/event" }), handle: eventStream },
     ...workspace.routes,
-    ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd }),
+    ...mcp.routes,
+    ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd, integrations: mcp.integrations }),
     ...createSessionRoutes(runtime),
     ...createPiControlRoutes(runtime),
     ...createFormRoutes(runtime.extensionUI),
@@ -91,8 +97,8 @@ export function startBridgeServer(options: {
       if (workspace.isTicketSocket(request.method, url)) {
         return workspace.handleTicketSocket(request, server);
       }
-      // The Pi extensions prove their session with their own token (`browser/routes.ts`, `connections/routes.ts`).
-      const agent = browser.isAgentRequest(url) || connections.isAgentRequest(url);
+      // The Pi extensions prove themselves with their own tokens (`browser/routes.ts`, `connections/routes.ts`, `mcp/routes.ts`).
+      const agent = browser.isAgentRequest(url) || connections.isAgentRequest(url) || mcp.isAgentRequest(url);
       if (credentials !== undefined && !agent && !authorized(request.headers.get("authorization"), credentials)) {
         const body: components["schemas"]["UnauthorizedErrorEncoded"] = {
           _tag: "UnauthorizedError", message: "Invalid server credentials",
@@ -121,6 +127,7 @@ export function startBridgeServer(options: {
     async close() {
       browser.close();
       connections.close();
+      mcp.close();
       await Promise.all([workspace.close(), server.stop(true), runtime.close()]);
     },
   });

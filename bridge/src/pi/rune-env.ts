@@ -3,6 +3,7 @@ import { delimiter, join, resolve } from "node:path";
 import skillMarkdown from "../../../skills/pi-rune/SKILL.md" with { type: "text" };
 import browserExtensionSource from "../browser/extension.ts" with { type: "text" };
 import connectionsExtensionSource from "../connections/extension.ts" with { type: "text" };
+import mcpExtensionSource from "../mcp/extension.ts" with { type: "text" };
 import hostExtensionSource from "./rune-extension.ts" with { type: "text" };
 import type { PiPoolOptions } from "./index";
 import { openCodeSessionId } from "../translate/session/history";
@@ -67,6 +68,17 @@ export function resolveConnectionsExtension(stateDirectory?: string): string | u
   return targetFile;
 }
 
+/** The MCP catalog tools' Pi extension (`mcp/extension.ts`), written to the state directory in a compiled bridge. */
+export function resolveMcpExtension(stateDirectory?: string): string | undefined {
+  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "..", "mcp", "extension.ts");
+  if (!stateDirectory) return undefined;
+  const targetDir = join(stateDirectory, "extensions");
+  const targetFile = join(targetDir, "pi-rune-mcp.ts");
+  // SAFETY: Bun's text import returns source, but TypeScript checks the module's normal export.
+  writeFileIfChanged(targetDir, targetFile, mcpExtensionSource as unknown as string, 0o644);
+  return targetFile;
+}
+
 /** Materialize a `pi-rune` CLI shim in `<stateDirectory>/bin` pointing at the running bridge entrypoint. */
 export function ensurePiRuneCliShim(stateDirectory?: string): string | undefined {
   if (!stateDirectory) return undefined;
@@ -97,12 +109,15 @@ export function createBridgeSpawnOptions(options: {
   browserEnv?: (sessionID: string) => Record<string, string>;
   /** The platform tools' variables for a session (`connections/routes.ts`). */
   connectionsEnv?: (sessionID: string) => Record<string, string>;
+  /** The MCP catalog tools' variables (`mcp/routes.ts`). */
+  mcpEnv?: () => Record<string, string>;
   custom?: PiPoolOptions["spawnOptions"];
 }): PiPoolOptions["spawnOptions"] {
   const skillDir = resolvePiRuneSkillDirectory(options.stateDirectory);
   const hostExtension = resolveHostExtension(options.stateDirectory);
   const browserExtension = options.browserEnv ? resolveBrowserExtension(options.stateDirectory) : undefined;
   const connectionsExtension = options.connectionsEnv ? resolveConnectionsExtension(options.stateDirectory) : undefined;
+  const mcpExtension = options.mcpEnv ? resolveMcpExtension(options.stateDirectory) : undefined;
   const binDir = ensurePiRuneCliShim(options.stateDirectory);
 
   return (piId, cwd) => {
@@ -113,6 +128,7 @@ export function createBridgeSpawnOptions(options: {
       PI_RUNE_SESSION_ID: openCodeSessionId(piId),
       ...(browserExtension ? options.browserEnv?.(openCodeSessionId(piId)) : {}),
       ...(connectionsExtension ? options.connectionsEnv?.(openCodeSessionId(piId)) : {}),
+      ...(mcpExtension ? options.mcpEnv?.() : {}),
       ...(options.endpoint.url ? { PI_RUNE_URL: options.endpoint.url } : {}),
       ...(options.endpoint.serviceFile ? { PI_RUNE_SERVICE_FILE: options.endpoint.serviceFile } : {}),
       ...extra?.env,
@@ -123,6 +139,7 @@ export function createBridgeSpawnOptions(options: {
       ...(hostExtension ? ["--extension", hostExtension] : []),
       ...(browserExtension ? ["--extension", browserExtension] : []),
       ...(connectionsExtension ? ["--extension", connectionsExtension] : []),
+      ...(mcpExtension ? ["--extension", mcpExtension] : []),
       ...(extra?.args ?? []),
     ];
     return { env, args };
