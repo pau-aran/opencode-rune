@@ -8,8 +8,8 @@ import { McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.j
 import type { EventBus } from "../events";
 import { initialMachine, step, type McpEvent, type McpMachine, type McpState, type McpTool } from "./machine";
 import { refreshTokens } from "./oauth";
-import { PROVIDERS, providerByName, type McpProvider } from "./providers";
-import { readCredentials, writeCredentials, type McpCredential } from "./store";
+import { PROVIDERS, piToolName, providerByName, type McpProvider } from "./providers";
+import { readCredentials, writeCredentials, type McpCredential, type McpTokens } from "./store";
 
 /** How long a status list or a tool sync waits for servers that are connecting. */
 const SETTLE_MS = 10_000;
@@ -32,6 +32,7 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
   const machines = new Map<string, McpMachine>(PROVIDERS.map((provider) => [provider.name, initialMachine(credentials[provider.name])]));
   const clients = new Map<string, Open>();
   const waiters = new Map<string, Array<() => void>>();
+  const refreshing = new Map<string, Promise<McpTokens>>();
   let gcloud: { token: string; at: number } | undefined;
 
   function machine(name: string): McpMachine {
@@ -118,16 +119,27 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
     if (credential.method === "external") {
       return { authorization: `Bearer ${await gcloudToken(fresh)}`, ...(credential.project ? { "x-goog-user-project": credential.project } : {}) };
     }
-    let tokens = credential.tokens;
+    const tokens = credential.tokens;
     if (!tokens) throw new AuthError("Not signed in.");
-    if (fresh || (tokens.expires !== undefined && tokens.expires - REFRESH_EARLY_MS < Date.now())) {
-      tokens = await refreshTokens(tokens).catch((error: unknown) => {
+    if (!fresh && (tokens.expires === undefined || tokens.expires - REFRESH_EARLY_MS > Date.now())) return { authorization: `Bearer ${tokens.access}` };
+    return { authorization: `Bearer ${(await refresh(name, tokens)).access}` };
+  }
+
+  // One refresh at a time per server: providers may issue single-use refresh tokens.
+  function refresh(name: string, tokens: McpTokens): Promise<McpTokens> {
+    const running = refreshing.get(name);
+    if (running) return running;
+    const next = refreshTokens(tokens)
+      .then((fresh) => {
+        // A disconnect while refreshing wins.
+        if (credentials[name]) save(name, { ...credentials[name], tokens: fresh });
+        return fresh;
+      }, (error: unknown) => {
         throw new AuthError(error instanceof Error ? error.message : "The sign-in could not be refreshed.");
-      });
-      // A disconnect while refreshing wins.
-      if (credentials[name]) save(name, { ...credentials[name], tokens });
-    }
-    return { authorization: `Bearer ${tokens.access}` };
+      })
+      .finally(() => refreshing.delete(name));
+    refreshing.set(name, next);
+    return next;
   }
 
   async function gcloudToken(fresh: boolean): Promise<string> {
@@ -136,7 +148,7 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
     const command = process.platform === "win32" ? ["cmd.exe", "/d", "/s", "/c", `gcloud ${args.join(" ")}`] : ["gcloud", ...args];
     let proc: Bun.Subprocess<"ignore", "pipe", "pipe">;
     try {
-      proc = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "pipe", signal: AbortSignal.timeout(30_000) });
+      proc = Bun.spawn(command, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", signal: AbortSignal.timeout(30_000) });
     } catch {
       throw new AuthError("gcloud is not installed. Install the Google Cloud CLI and run gcloud auth application-default login.");
     }
@@ -215,17 +227,19 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       });
     },
 
-    /** Call a tool; a failure of the connection itself comes back as `Error`. */
-    async call(name: string, tool: string, input: Record<string, unknown>, signal: AbortSignal): Promise<CallToolResult> {
+    /** Call a tool by its Pi name; a failure of the connection itself comes back as `Error`. */
+    async call(name: string, piName: string, input: Record<string, unknown>, signal: AbortSignal): Promise<CallToolResult> {
       const provider = providerByName(name)!;
       await need([name], true);
       const state = machine(name).state;
       if (state.type !== "connected") {
         throw new Error(state.type === "failed" ? state.error : `${provider.title} is not connected. ${RECONNECT_HINT}`);
       }
+      const tool = state.tools.find((candidate) => piToolName(name, candidate.name) === piName);
+      if (!tool) throw new Error(`${provider.title} has no tool ${piName} any more.`);
       const open = clients.get(`${name}#${state.attempt}`);
       try {
-        return await open!.client.callTool({ name: tool, arguments: input }, undefined, { signal, timeout: 15 * 60_000 }) as CallToolResult;
+        return await open!.client.callTool({ name: tool.name, arguments: input }, undefined, { signal, timeout: 15 * 60_000 }) as CallToolResult;
       } catch (error) {
         // The server answered with a JSON-RPC error: the connection is fine.
         if (signal.aborted || error instanceof McpError) throw error;

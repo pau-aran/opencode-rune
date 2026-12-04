@@ -11,6 +11,7 @@ import {
 } from "../pi/index";
 import { isThinkingLevel, type ModelRef, type PiThinkingLevel } from "../catalog/map";
 import { CatalogStore } from "../catalog/store";
+import type { PiIntegration } from "../catalog/provider/catalog";
 import { piMissingMessage } from "../pi/download";
 import { createIntegrationRoutes } from "./integration";
 
@@ -27,6 +28,8 @@ export type CatalogRouteOptions = {
   pool?: CatalogSessionPool;
   /** Resolve a session's project directory (e.g. from the session store for sessions not yet on disk). */
   resolveSessionCwd?: (sessionId: string) => string | undefined | Promise<string | undefined>;
+  /** Integrations the bridge serves itself (the MCP catalog), listed after Pi's providers. */
+  integrations?: () => PiIntegration[];
 };
 
 export type CatalogRoute = {
@@ -66,7 +69,7 @@ export function createCatalogRoutes(options: CatalogRouteOptions): CatalogRoute[
   }
 
   return [
-    ...createIntegrationRoutes(catalog, options.events),
+    ...createIntegrationRoutes(catalog, options.events, options.integrations),
     readRoute("/api/provider", (directory, s) => ({ location: { directory }, data: s.providers })),
     readRoute("/api/model", (directory, s) => ({ location: { directory }, data: s.models })),
     readRoute("/api/model/default", (directory, s) => ({ location: { directory }, data: s.defaultModel })),

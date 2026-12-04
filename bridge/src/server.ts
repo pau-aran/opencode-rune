@@ -14,6 +14,7 @@ import { createCatalogRoutes } from "./routes/catalog";
 import { declinedRoutes } from "./routes/declined";
 import { createBrowser } from "./browser/routes";
 import { createMcpHost } from "./mcp/host";
+import { createMcpRoutes } from "./mcp/routes";
 import { credentialFile } from "./mcp/store";
 import { startPiDownload } from "./pi/download";
 
@@ -31,7 +32,7 @@ export function startBridgeServer(options: {
   const workspace = createWorkspace(events, options.stateDirectory, () => runtime.pool.sessions.list());
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
-  const mcp = createMcpHost(events, credentialFile());
+  const mcp = createMcpRoutes(createMcpHost(events, credentialFile()), events);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
     spawnOptions: createBridgeSpawnOptions({
@@ -57,7 +58,8 @@ export function startBridgeServer(options: {
     { method: "GET", pattern: new URLPattern({ pathname: "/api/info" }), handle: serverInfo },
     { method: "GET", pattern: new URLPattern({ pathname: "/api/event" }), handle: eventStream },
     ...workspace.routes,
-    ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd }),
+    ...mcp.routes,
+    ...createCatalogRoutes({ events, catalog: runtime.catalog, pool: runtime.catalogPool, resolveSessionCwd: runtime.resolveSessionCwd, integrations: mcp.integrations }),
     ...createSessionRoutes(runtime),
     ...createPiControlRoutes(runtime),
     ...createFormRoutes(runtime.extensionUI),
@@ -90,8 +92,8 @@ export function startBridgeServer(options: {
       if (workspace.isTicketSocket(request.method, url)) {
         return workspace.handleTicketSocket(request, server);
       }
-      // The Pi extension proves its session with its own token (`browser/routes.ts`).
-      if (credentials !== undefined && !browser.isAgentRequest(url) && !authorized(request.headers.get("authorization"), credentials)) {
+      // The Pi extensions prove themselves with their own tokens (`browser/routes.ts`, `mcp/routes.ts`).
+      if (credentials !== undefined && !browser.isAgentRequest(url) && !mcp.isAgentRequest(url) && !authorized(request.headers.get("authorization"), credentials)) {
         const body: components["schemas"]["UnauthorizedErrorEncoded"] = {
           _tag: "UnauthorizedError", message: "Invalid server credentials",
         };

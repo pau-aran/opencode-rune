@@ -131,6 +131,11 @@ export const PROVIDERS: readonly McpProvider[] = [
   },
 ];
 
+/** A server tool's name in Pi: `<server>_<tool>`, in the characters model APIs accept. */
+export function piToolName(server: string, tool: string): string {
+  return `${server}_${tool.replace(/[^A-Za-z0-9_-]/g, "_")}`.slice(0, 64);
+}
+
 export function providerByName(name: string): McpProvider | undefined {
   return PROVIDERS.find((provider) => provider.name === name);
 }

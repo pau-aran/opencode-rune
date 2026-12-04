@@ -1,5 +1,6 @@
 import type { CatalogStore } from "../catalog/store";
 import { changePiCredential, type PiCredentialChange } from "../catalog/provider/auth";
+import type { PiIntegration } from "../catalog/provider/catalog";
 import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import { piMissingMessage } from "../pi/download";
@@ -8,7 +9,7 @@ import type { CatalogRoute } from "./catalog";
 import { createPackageRoutes } from "./packages";
 
 /** Serve Rune's provider integrations and delegate credential changes to the Pi CLI. */
-export function createIntegrationRoutes(catalog: CatalogStore, events: EventBus): CatalogRoute[] {
+export function createIntegrationRoutes(catalog: CatalogStore, events: EventBus, extra: () => PiIntegration[] = () => []): CatalogRoute[] {
   const list = new URLPattern({ pathname: "/api/integration" });
   const detail = new URLPattern({ pathname: "/api/integration/:integrationID" });
   const key = new URLPattern({ pathname: "/api/integration/:integrationID/connect/key" });
@@ -43,7 +44,7 @@ export function createIntegrationRoutes(catalog: CatalogStore, events: EventBus)
       const snapshot = await catalog.get(directory).catch(() => undefined);
       if (!snapshot) return catalogUnavailable();
       const body: operations["integration.list"]["responses"][200]["content"]["application/json"] = {
-        location: { directory }, data: snapshot.integrations,
+        location: { directory }, data: [...snapshot.integrations, ...extra()],
       };
       return Response.json(body);
     } },
