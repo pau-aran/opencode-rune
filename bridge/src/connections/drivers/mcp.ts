@@ -134,11 +134,12 @@ async function runPull(transport: McpTransport, args: Record<string, unknown>): 
     return transport.request("resources/read", { uri });
   }
 
-  // Otherwise treat resource as a read-only MCP tool name.
-  const tools = await listPaginated<McpTool>(transport, "tools/list", "tools").catch(() => [] as McpTool[]);
+  // Otherwise treat resource as a read-only MCP tool name. MCP assumes a tool without
+  // `readOnlyHint: true` may write, so only those marked read-only skip the push policy gate.
+  const tools = await listPaginated<McpTool>(transport, "tools/list", "tools");
   const meta = tools.find((tool) => tool.name === resource);
-  if (meta?.annotations && (meta.annotations.destructiveHint === true || meta.annotations.readOnlyHint === false)) {
-    throw new Error(`MCP tool ${JSON.stringify(resource)} is marked mutating/destructive; use platform_push so the connection's policy gate applies.`);
+  if (meta?.annotations?.readOnlyHint !== true) {
+    throw new Error(`MCP tool ${JSON.stringify(resource)} is not marked read-only (readOnlyHint); use platform_push so the connection's policy gate applies.`);
   }
 
   const toolArgs = parseToolArguments(args.arguments ?? args.query, "query");
