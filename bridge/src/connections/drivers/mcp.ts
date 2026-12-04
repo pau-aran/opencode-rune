@@ -15,6 +15,7 @@
 //   headers     — Extra HTTP headers (optional)
 //   timeout_ms  — Per-request timeout in ms (default 30_000)
 
+import { DEFAULT_INHERITED_ENV_VARS } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { resolve } from "node:path";
 import type { Driver, DriverContext, DriverRequest, DriverResult } from "../types";
 
@@ -199,8 +200,7 @@ function createStdioTransport(config: Record<string, unknown>, context: DriverCo
   const command = typeof config.command === "string" ? config.command.trim() : "";
   if (!command) throw new Error("MCP stdio config requires config.command.");
   const args = Array.isArray(config.args) ? config.args.map((arg) => String(arg)) : [];
-  const inheritedKeys = ["PATH", "HOME", "USER", "LANG", "TMPDIR"];
-  if (process.platform === "win32") inheritedKeys.push("SYSTEMROOT", "APPDATA");
+  const inheritedKeys = process.platform === "win32" ? DEFAULT_INHERITED_ENV_VARS : ["PATH", "HOME", "USER", "LANG", "TMPDIR"];
   const env: Record<string, string> = {};
   for (const key of inheritedKeys) {
     const value = context.env[key];

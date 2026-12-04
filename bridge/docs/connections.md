@@ -49,7 +49,7 @@ Operations and their `args`:
 | `pull` | `{ query?, resource?, limit?, output_file? }` |
 | `push` | `{ action, payload, dry_run }`; `dry_run: true` must write nothing |
 
-Python drivers run in the workspace with the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply. They run with `uv --no-config` so a workspace `uv.toml` cannot redirect package indexes. MCP stdio children inherit only `PATH`, `HOME`, `USER`, `LANG` and `TMPDIR` (plus `SYSTEMROOT` and `APPDATA` on Windows), with the global connection's `config.env` added on top.
+Python drivers run in the workspace with the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply. They run with `uv --no-config` so a workspace `uv.toml` cannot redirect package indexes. MCP stdio children inherit only `PATH`, `HOME`, `USER`, `LANG` and `TMPDIR` on Unix or the MCP SDK's default allowlist on Windows, with the global connection's `config.env` added on top.
 
 ## Python drivers
 
