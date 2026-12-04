@@ -54,7 +54,7 @@ impl Feature<App> for NewNavigationFeature {
                     let p = crate::palette::pal(s.dark(cx));
                     layout_editor::view(s, p, cx)
                 })
-                .with_dismiss(|s, tx| layout_editor::close(s, tx)),
+                .with_dismiss(layout_editor::close),
         );
         builder.schedule(crate::tick::stage::REACT_SHELL, "new_navigation.poll", |s, now, tx| {
             archive::poll(s, now, tx)
