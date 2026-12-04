@@ -357,9 +357,9 @@ function rawMessages(env, view, sid, raws, generation, exporting, look) {
             opacity: disabled ? 0.5 : 1,
             onPress: disabled
                 ? null
-                : view.Handler(() => {
+                : () => {
                       startExport(env, sid);
-                  }),
+                  },
         },
         [ui.icon("download", EXPORT_ICON), ui.text(words, EXPORT_TEXT)]
     );
@@ -382,7 +382,7 @@ function rawMessages(env, view, sid, raws, generation, exporting, look) {
                 key: `raw-${id}`,
                 label: `${kind} ${id}`,
                 corners: RAW_CORNERS[first ? 1 : 0][last && !isOpen ? 1 : 0],
-                onPress: view.Handler(() => {
+                onPress: () => {
                     if (open[id]) {
                         delete open[id];
                     } else {
@@ -390,7 +390,7 @@ function rawMessages(env, view, sid, raws, generation, exporting, look) {
                     }
                     env.state.toggles += 1;
                     env.refresh();
-                }),
+                },
             },
             [
                 ui.text(`${kind} `, RAW_KIND),

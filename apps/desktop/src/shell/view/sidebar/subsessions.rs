@@ -95,16 +95,21 @@ pub(crate) fn breaks<'a>(s: &App, p: &Pal, ids: impl IntoIterator<Item = Option<
         .enumerate()
         .filter_map(|(i, id)| {
             let id = id?;
-            let mut rows = Vec::new();
-            tree(s, p, id, 1, &mut rows);
-            if rows.is_empty() {
-                return None;
-            }
-            let h = rows.iter().map(|(_, h)| h).sum();
-            let body = col().key(format!("subsessions-{id}")).role("group").w_full().children(rows.into_iter().map(|(e, _)| e));
+            let (body, h) = under(s, p, id)?;
             Some(TabBreak::new(format!("sub-{id}"), i + 1, body, h))
         })
         .collect()
+}
+
+/// Session `id`'s subsessions as one group, and its height; `None` when it has none.
+pub(crate) fn under(s: &App, p: &Pal, id: &str) -> Option<(El, f32)> {
+    let mut rows = Vec::new();
+    tree(s, p, id, 1, &mut rows);
+    if rows.is_empty() {
+        return None;
+    }
+    let h = rows.iter().map(|(_, h)| h).sum();
+    Some((col().key(format!("subsessions-{id}")).role("group").w_full().children(rows.into_iter().map(|(e, _)| e)), h))
 }
 
 /// `parent`'s fold row and, while open, its children, each followed by its own.

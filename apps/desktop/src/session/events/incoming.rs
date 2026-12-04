@@ -61,6 +61,8 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                     crate::session_menu::unread::set(s, &server, id, false);
                     crate::session_menu::preferences::forget(s, &server, id);
                     crate::pickers::saved::forget(s, id);
+                    let ids: Vec<String> = std::iter::once(id.to_owned()).chain(e.done.deleted.iter().cloned()).collect();
+                    crate::tabs::snooze::forget(s, &server, &ids);
                     moved = s.on_server_inbox_removed(&server, id, &e.done.deleted, false, tx);
                 } else if e.ty == "session.archived" && let Some(id) = e.data["sessionID"].as_str() {
                     let server = crate::servers::runtime::active(s).clone();
@@ -83,7 +85,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
 fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
     match m {
         Incoming::Reconnected => {
-            tx.instant();
+            tx.animated();
             crate::connect::picker_reads::refresh(s);
             s.windows_forgotten();
             crate::session_state::reconnected(s, tx);
@@ -334,7 +336,7 @@ fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
                 if s.queue.starts.has(&session) && s.unsent.state(&id) == Some(crate::send_failed::State::Failed) {
                     s.start_failed(&session, &id, &error, tx);
                 }
-            } else if s.queue.starts.is_cancelled(&session) {
+            } else if s.handle_cancelled_failed(&session) {
                 return false;
             } else if !s.start_failed(&session, &id, &error, tx) && !s.send_failed(&id, &error) {
                 status_toast::from_wire(s, error);
@@ -375,7 +377,7 @@ fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             return message(s, Incoming::Opened, tx);
         }
         Incoming::Active(ids) => {
-            tx.instant();
+            tx.animated();
             // Overlay execution SSE events received while `Request::Active` was in flight so live
             // transitions supersede the snapshot (`packages/client/src/solid/data.ts:783-807`).
             let deltas = s.stops.active_sync.landed();
@@ -402,7 +404,7 @@ fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
         }
         Incoming::Projects(projects) => {
             s.session_search.invalidate();
-            tx.instant();
+            tx.animated();
             *s.projects = projects;
             s.sort_projects();
             s.list_unlisted_worktrees();

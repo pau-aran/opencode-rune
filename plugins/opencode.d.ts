@@ -11036,6 +11036,10 @@ interface UiLibrary {
     hex(color: string): HexColor;
     /** A node for each item, as children to pass on: `build(item, index)`, memoized per item as `view.Memo` is, by its key and version. A render builds again only the items whose version changed. `key` and `version` are field names (`"id"`) or functions of the item. An item's key becomes its node's key, so keep keys unique in the render. Put everything the row draws with, the theme among it, in its version. */
     each<T>(items: T[], key: string | ((item: T, index: number) => string | number), version: string | ((item: T, index: number) => MemoVersion), build: (item: T, index: number) => UiNode): UiNode[];
+    /** JSX element factory (`__rune_jsx`): creates a UI node or invokes a function component. */
+    h: typeof __rune_jsx;
+    /** JSX Fragment sentinel (`__rune_frag`, used by `<>...</>`). */
+    readonly Fragment: typeof __rune_frag;
 }
 
 /** `require("@opencode/plugin")`: defines a plugin's halves. */
@@ -11058,6 +11062,8 @@ interface RuneSignalLibrary {
 
 /** Cooperative scheduling on the host's frame clock. Waiting costs no CPU. */
 interface TaskLibrary {
+    /** Per-VM disposal signal, aborted automatically on hot reload or plugin teardown. */
+    readonly signal: AbortSignal;
     /** Runs a function now (catching synchronous and Promise errors). */
     spawn<A extends unknown[], R = unknown>(callback: (...args: A) => R, ...args: A): TaskHandle;
     /** Runs a function at the end of the current handler or event batch, before the frame commits. */
@@ -11091,6 +11097,127 @@ declare function setInterval<A extends unknown[] = []>(callback: (...args: A) =>
 /** Cancels a repeating timer scheduled by `setInterval` (or `setTimeout`). */
 declare function clearInterval(id?: number | null): void;
 
+/** Event delivered to `AbortSignal` listeners when aborted. */
+interface AbortEvent {
+    readonly type: "abort";
+    readonly target: AbortSignal;
+    readonly currentTarget: AbortSignal;
+}
+
+type AbortListener =
+    | ((this: AbortSignal, event: AbortEvent) => unknown)
+    | { handleEvent(event: AbortEvent): unknown };
+
+/** Standard cancellation signal provided by `AbortController`, `AbortSignal.*`, and `task.signal`. */
+interface AbortSignal {
+    readonly aborted: boolean;
+    readonly reason: any;
+    onabort: ((this: AbortSignal, event: AbortEvent) => unknown) | null;
+    addEventListener(type: "abort", listener: AbortListener, options?: { once?: boolean }): void;
+    removeEventListener(type: "abort", listener: AbortListener): void;
+    throwIfAborted(): void;
+}
+
+declare var AbortSignal: {
+    readonly prototype: AbortSignal;
+    new (): never;
+    abort(reason?: any): AbortSignal;
+    timeout(milliseconds: number): AbortSignal;
+    any(signals: Iterable<AbortSignal>): AbortSignal;
+};
+
+/** Standard controller whose `abort(reason?)` triggers its paired `AbortSignal`. */
+interface AbortController {
+    readonly signal: AbortSignal;
+    abort(reason?: any): void;
+}
+
+declare var AbortController: {
+    readonly prototype: AbortController;
+    new (): AbortController;
+};
+
+/** JSX Fragment sentinel (`<>...</>`). */
+declare const __rune_frag: unique symbol;
+/** JSX element factory lowered automatically from `.tsx` and `.jsx` files. */
+declare function __rune_jsx(
+    tag: string | typeof __rune_frag | ((props: any) => any),
+    props?: Record<string, any> | null,
+    ...children: any[]
+): UiNode;
+
+/** Ambient JSX type definitions for zero-build `.tsx` and `.jsx` PsychoScript plugins. */
+declare namespace JSX {
+    type Element = UiNode;
+    type ElementType =
+        | keyof IntrinsicElements
+        | ((props: any) => UiNode | UiNode[] | string | number | boolean | null | undefined);
+    interface IntrinsicAttributes {
+        key?: string | number;
+    }
+    interface ElementChildrenAttribute {
+        children: {};
+    }
+    type TextChild = string | number | boolean | null | undefined | TextChild[];
+    type RichChild = UiRichItem | boolean | null | undefined | RichChild[];
+    type Child = UiNode | string | number | boolean | null | undefined | Child[];
+    interface IntrinsicElements {
+        box: UiBoxProps & { children?: Child };
+        row: UiBoxProps & { children?: Child };
+        col: UiBoxProps & { children?: Child };
+        frame: UiFrameProps & { children?: Child };
+        spacer: UiSpacerProps;
+        divider: UiDividerProps;
+        text: UiTextProps & { children?: TextChild };
+        rich: UiTextProps & { children?: RichChild };
+        icon: UiIconProps & { children: IconName };
+        image: UiImageProps & { children?: Child };
+        video: UiVideoProps;
+        surface: UiSurfaceProps & { children?: Child };
+        metric: UiMetricProps;
+        shimmer: UiTextProps & { children?: TextChild };
+        keybind: UiKeybindProps;
+        button: UiButtonProps;
+        iconButton: UiIconButtonProps;
+        switch: UiSwitchProps;
+        checkbox: UiCheckboxProps;
+        radio: UiRadioProps;
+        field: UiFieldProps;
+        listbox: UiListboxProps & { children?: Child };
+        option: UiOptionProps & { children?: Child };
+        select: UiSelectProps;
+        segmented: UiSegmentedProps;
+        loader: UiLoaderProps;
+        progressCircle: UiProgressCircleProps;
+        serverIndicator: UiServerIndicatorProps;
+        pill: UiPillProps;
+        badge: UiBadgeProps;
+        settingsRow: UiSettingsRowProps & { children?: Child };
+        settingsList: UiSettingsListProps & { children?: Child };
+        flyoutRow: UiFlyoutRowProps;
+        dialogHeader: UiDialogHeaderProps;
+        tooltip: UiTooltipProps & { children?: Child };
+        dragItem: UiDragItemProps & { children?: Child };
+        dropZone: UiDropZoneProps & { children?: Child };
+        splitPane: UiSplitPaneProps & { children?: Child };
+        code: Omit<UiCodeProps, "content"> & { content?: string; children?: TextChild };
+        markdown: UiMarkdownProps;
+        virtualList: UiVirtualListProps;
+        terminalSurface: UiTerminalSurfaceProps;
+        terminalTabLabel: UiTerminalTabLabelProps;
+        browserSurface: UiBrowserSurfaceProps;
+        codeView: UiCodeViewProps;
+        diffView: UiDiffViewProps & { children?: Child };
+        fileTree: UiFileTreeProps;
+        panelSidebar: UiPanelSidebarProps & { children?: Child };
+        openInButton: UiOpenInButtonProps;
+        officePages: UiOfficePagesProps;
+        officeSheet: UiOfficeSheetProps;
+        genUi: UiGenUiProps;
+        embed: UiEmbedProps;
+    }
+}
+
 /** CommonJS module object for plugin entrypoints and local modules. */
 declare var module: { exports: any };
 declare var exports: any;
@@ -11108,11 +11235,147 @@ declare module "@opencode/plugin" {
 }
 
 declare module "@opencode/ui" {
+    namespace ui {
+        type Token = SemanticToken;
+        type Color = SemanticToken | HexColor;
+        type Size = UiSize;
+        type Node = UiNode;
+        type Handler = UiHandler;
+        type Event = UiEvent;
+        type LayoutProps = UiLayoutProps;
+        type Pin = UiPin;
+        type Point = UiPoint;
+        type RichSegment = UiRichSegment;
+        type RichItem = UiRichItem;
+        type BoxProps = UiBoxProps;
+        type FrameProps = UiFrameProps;
+        type TextProps = UiTextProps;
+        type SpacerProps = UiSpacerProps;
+        type DividerProps = UiDividerProps;
+        type IconProps = UiIconProps;
+        type ImageProps = UiImageProps;
+        type VideoProps = UiVideoProps;
+        type SurfaceProps = UiSurfaceProps;
+        type MetricProps = UiMetricProps;
+        type ButtonProps = UiButtonProps;
+        type IconButtonProps = UiIconButtonProps;
+        type SwitchProps = UiSwitchProps;
+        type CheckboxProps = UiCheckboxProps;
+        type RadioProps = UiRadioProps;
+        type FieldProps = UiFieldProps;
+        type SegmentedItem = UiSegmentedItem;
+        type ListboxProps = UiListboxProps;
+        type OptionProps = UiOptionProps;
+        type SelectOption = UiSelectOption;
+        type SelectProps = UiSelectProps;
+        type SegmentedProps = UiSegmentedProps;
+        type LoaderProps = UiLoaderProps;
+        type ServerIndicatorProps = UiServerIndicatorProps;
+        type PillProps = UiPillProps;
+        type KeybindProps = UiKeybindProps;
+        type SettingsRowProps = UiSettingsRowProps;
+        type SettingsListProps = UiSettingsListProps;
+        type FlyoutRowProps = UiFlyoutRowProps;
+        type BadgeProps = UiBadgeProps;
+        type DialogHeaderProps = UiDialogHeaderProps;
+        type TooltipProps = UiTooltipProps;
+        type DragItemProps = UiDragItemProps;
+        type DropZoneProps = UiDropZoneProps;
+        type SplitPaneProps = UiSplitPaneProps;
+        type CodeProps = UiCodeProps;
+        type MarkdownProps = UiMarkdownProps;
+        type VirtualListProps = UiVirtualListProps;
+        type TerminalSurfaceProps = UiTerminalSurfaceProps;
+        type TerminalTabLabelProps = UiTerminalTabLabelProps;
+        type BrowserSurfaceProps = UiBrowserSurfaceProps;
+        type CodeViewProps = UiCodeViewProps;
+        type DiffViewProps = UiDiffViewProps;
+        type FileTreeProps = UiFileTreeProps;
+        type PanelSidebarProps = UiPanelSidebarProps;
+        type OpenInButtonProps = UiOpenInButtonProps;
+        type OfficePagesProps = UiOfficePagesProps;
+        type OfficeSheetProps = UiOfficeSheetProps;
+        type GenUiProps = UiGenUiProps;
+        type ProgressCircleProps = UiProgressCircleProps;
+        type EmbedProps = UiEmbedProps;
+        type Align = UiAlign;
+        type Justify = UiJustify;
+        type Direction = UiDirection;
+        type EventKind = UiEventKind;
+    }
     const ui: UiLibrary;
     export = ui;
 }
 
 declare module "@rune/ui" {
+    namespace ui {
+        type Token = SemanticToken;
+        type Color = SemanticToken | HexColor;
+        type Size = UiSize;
+        type Node = UiNode;
+        type Handler = UiHandler;
+        type Event = UiEvent;
+        type LayoutProps = UiLayoutProps;
+        type Pin = UiPin;
+        type Point = UiPoint;
+        type RichSegment = UiRichSegment;
+        type RichItem = UiRichItem;
+        type BoxProps = UiBoxProps;
+        type FrameProps = UiFrameProps;
+        type TextProps = UiTextProps;
+        type SpacerProps = UiSpacerProps;
+        type DividerProps = UiDividerProps;
+        type IconProps = UiIconProps;
+        type ImageProps = UiImageProps;
+        type VideoProps = UiVideoProps;
+        type SurfaceProps = UiSurfaceProps;
+        type MetricProps = UiMetricProps;
+        type ButtonProps = UiButtonProps;
+        type IconButtonProps = UiIconButtonProps;
+        type SwitchProps = UiSwitchProps;
+        type CheckboxProps = UiCheckboxProps;
+        type RadioProps = UiRadioProps;
+        type FieldProps = UiFieldProps;
+        type SegmentedItem = UiSegmentedItem;
+        type ListboxProps = UiListboxProps;
+        type OptionProps = UiOptionProps;
+        type SelectOption = UiSelectOption;
+        type SelectProps = UiSelectProps;
+        type SegmentedProps = UiSegmentedProps;
+        type LoaderProps = UiLoaderProps;
+        type ServerIndicatorProps = UiServerIndicatorProps;
+        type PillProps = UiPillProps;
+        type KeybindProps = UiKeybindProps;
+        type SettingsRowProps = UiSettingsRowProps;
+        type SettingsListProps = UiSettingsListProps;
+        type FlyoutRowProps = UiFlyoutRowProps;
+        type BadgeProps = UiBadgeProps;
+        type DialogHeaderProps = UiDialogHeaderProps;
+        type TooltipProps = UiTooltipProps;
+        type DragItemProps = UiDragItemProps;
+        type DropZoneProps = UiDropZoneProps;
+        type SplitPaneProps = UiSplitPaneProps;
+        type CodeProps = UiCodeProps;
+        type MarkdownProps = UiMarkdownProps;
+        type VirtualListProps = UiVirtualListProps;
+        type TerminalSurfaceProps = UiTerminalSurfaceProps;
+        type TerminalTabLabelProps = UiTerminalTabLabelProps;
+        type BrowserSurfaceProps = UiBrowserSurfaceProps;
+        type CodeViewProps = UiCodeViewProps;
+        type DiffViewProps = UiDiffViewProps;
+        type FileTreeProps = UiFileTreeProps;
+        type PanelSidebarProps = UiPanelSidebarProps;
+        type OpenInButtonProps = UiOpenInButtonProps;
+        type OfficePagesProps = UiOfficePagesProps;
+        type OfficeSheetProps = UiOfficeSheetProps;
+        type GenUiProps = UiGenUiProps;
+        type ProgressCircleProps = UiProgressCircleProps;
+        type EmbedProps = UiEmbedProps;
+        type Align = UiAlign;
+        type Justify = UiJustify;
+        type Direction = UiDirection;
+        type EventKind = UiEventKind;
+    }
     const ui: UiLibrary;
     export = ui;
 }
