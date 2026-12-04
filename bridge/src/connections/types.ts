@@ -14,13 +14,14 @@ export type Policy = (typeof POLICIES)[number];
 /** `dev`, `staging`, `prod`, …: shown to the person as a badge, not interpreted. */
 export type Env = string;
 
-/** One entry of a `connections.json`, after defaults. `config` may hold `${ENV_VAR}` references. */
+/** One entry of a `connections.json`, after defaults. Only global config may hold `${ENV_VAR}` references. */
 export type Connection = {
   id: string;
   platform: PlatformId;
   stage?: string;
   env: Env;
   policy: Policy;
+  policy_note?: string;
   config: Record<string, unknown>;
 };
 
@@ -30,7 +31,8 @@ export type Operation = "test" | "inspect" | "pull" | "push";
 export type DriverRequest = { op: Operation; connection: string; config: Record<string, unknown>; args: Record<string, unknown> };
 
 /** What a driver answers: the JSON envelope a Python driver writes as its last stdout line. */
-export type DriverResult = { ok: true; data: unknown } | { ok: false; error: string };
+/** Operation output, with any inspect policy note kept separate from driver data. */
+export type DriverResult = { ok: true; data: unknown; policy_note?: string } | { ok: false; error: string };
 
 /** Where a driver runs: the workspace (pulls spill to `<cwd>/.pi-rune/data/`) and the caller's environment. */
 export type DriverContext = { cwd: string; env: NodeJS.ProcessEnv; signal?: AbortSignal };
@@ -56,6 +58,6 @@ export type PlatformSpec = {
 export type Catalog = Partial<Record<PlatformId, PlatformSpec>>;
 
 /** A connection as the agent and `pi-rune connections list` see it: no config, so no secrets. */
-export type ConnectionSummary = Pick<Connection, "id" | "platform" | "stage" | "env" | "policy"> & {
+export type ConnectionSummary = Pick<Connection, "id" | "platform" | "stage" | "env" | "policy" | "policy_note"> & {
   capabilities: string[];
 };

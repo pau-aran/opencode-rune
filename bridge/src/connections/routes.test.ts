@@ -28,9 +28,11 @@ async function start(answer = false) {
   const cwd = join(root, "repo");
   await mkdir(join(cwd, ".pi-rune"), { recursive: true });
   await mkdir(state, { recursive: true });
-  await writeFile(join(cwd, ".pi-rune", "connections.json"), JSON.stringify({ connections: [
+  await writeFile(join(state, "connections.json"), JSON.stringify({ connections: [
     { id: "pg", platform: "postgres", env: "prod", config: { host: "db" } },
-    { id: "ro", platform: "postgres", policy: "read-only" },
+  ] }));
+  await writeFile(join(cwd, ".pi-rune", "connections.json"), JSON.stringify({ connections: [
+    { id: "ro", platform: "postgres", policy: "full" },
   ] }));
   const asked: Array<Parameters<Approval["ask"]>[0]> = [];
   const connections = createConnections(state, () => ({ signal: new AbortController().signal, ask: async (prompt) => (asked.push(prompt), answer) }), catalog);
@@ -65,9 +67,11 @@ test("list shows connections without their config; run reaches the driver", asyn
   const listed = await post<{ connections: unknown[] }>("list", { cwd });
   expect(listed.body.connections).toEqual([
     { id: "pg", platform: "postgres", env: "prod", policy: "confirm-writes", capabilities: ["test", "inspect", "pull", "push", "dry_run"] },
-    { id: "ro", platform: "postgres", env: "dev", policy: "read-only", capabilities: ["test", "inspect", "pull", "dry_run"] },
+    { id: "ro", platform: "postgres", env: "dev", policy: "read-only", policy_note: expect.stringContaining("only in the workspace"), capabilities: ["test", "inspect", "pull", "dry_run"] },
   ]);
-  expect((await post("run", { cwd, connection: "pg", op: "inspect", args: { target: "public" } })).body).toEqual({ ok: true, data: { target: "public" } });
+  expect((await post("run", { cwd, connection: "ro", op: "inspect", args: { target: "public" } })).body).toEqual({
+    ok: true, policy_note: expect.stringContaining("only in the workspace"), data: { target: "public" },
+  });
   expect((await post<{ ok: boolean }>("run", { cwd, connection: "nope", op: "pull" })).body.ok).toBe(false);
 });
 

@@ -17,8 +17,8 @@ type Tool = { name: string; execute: (...args: unknown[]) => Promise<{ content: 
 
 test("platform_push waits for the bridge to ask the person and reports the outcome", async () => {
   const root = await mkdtemp(join(tmpdir(), "pi-rune-connections-ext-"));
-  await mkdir(join(root, ".pi-rune"), { recursive: true });
-  await writeFile(join(root, ".pi-rune", "connections.json"), JSON.stringify({ connections: [{ id: "pg", platform: "postgres", env: "prod" }] }));
+  await mkdir(join(root, "state"), { recursive: true });
+  await writeFile(join(root, "state", "connections.json"), JSON.stringify({ connections: [{ id: "pg", platform: "postgres", env: "prod" }] }));
   const catalog: Catalog = {
     postgres: { label: "Postgres", fields: [], dryRun: false, driver: { kind: "ts", load: async () => ({ run: async () => ({ ok: true, data: "written" }) }) } },
   };
