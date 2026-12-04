@@ -116,9 +116,7 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     let menu = s.user_menu(p, session, id, body, pending);
     let open = s.user_menu_open_on(id);
     let (top, end) = (if above { 4.0 } else { 10.0 }, if below { 4.0 } else { 10.0 });
-    // Pi Rune: a sent message tinted with the accent colour and ringed in it, so the user's turns
-    // stand out from the replies as in Pi's terminal; official fills it `layer2`.
-    let fill = if pending { p.layer1 } else { p.accent.alpha(0.22) };
+    let fill = if pending { p.layer1 } else { p.layer2 };
     let mut bubble = col()
         .key("bubble")
         .max_w(crate::style::bubble_max())
@@ -127,7 +125,6 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         .py(8.0)
         .corners([10.0, top, end, 10.0])
         .fill(fill)
-        .border(0.5, if pending { Color::TRANSPARENT } else { p.accent.alpha(0.5) })
         .hover_group_focus()
         // The bubble stays in the timeline's direction, so its tightened corners always face the
         // timeline's outer wall; its lines read their own way inside it (`dir_by_paragraph`).
