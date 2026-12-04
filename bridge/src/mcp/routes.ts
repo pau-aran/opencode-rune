@@ -252,9 +252,8 @@ function attemptStatus(attempt: OAuthAttempt): Schemas["Integration.AttemptStatu
 }
 
 function guidelines(provider: McpProvider): string[] {
-  const prefix = `${provider.name}_*`;
   return [
-    `The ${prefix} tools reach ${provider.summary.charAt(0).toLowerCase()}${provider.summary.slice(1, -1)}. Prefer read-only queries; change data only when the person asks for it.`,
+    `The ${provider.name}_* tools reach the person's ${provider.title} data. Prefer read-only queries; change data only when the person asks for it.`,
     `Always put a LIMIT on exploratory ${provider.title} queries, and summarise large results for the person instead of pasting them.`,
   ];
 }
