@@ -7,8 +7,8 @@
 # `target/` artifacts, without DataHub's entity model, dbt Cloud, lineage, emitters or telemetry.
 """dbt: a local dbt Core project, through its `dbt` CLI and `target/` artifacts.
 
-Config: `project_dir` (default the workspace; relative to it), `profiles_dir` (default dbt's own:
-the project, then `~/.dbt/`), `profile`, `target`, `dbt_bin` (the `dbt` executable, or an argument
+Config: `project_dir` (default the workspace; relative to it), `profiles_dir` (default `~/.dbt/`;
+never discovered in the project), `profile`, `target`, `dbt_bin` (the `dbt` executable, or an argument
 list such as `["uvx", "--from", "dbt-core", "--with", "dbt-postgres", "dbt"]`; default `dbt`).
 
 - `test`: `dbt debug`, which checks the project, the profile and the warehouse connection.
@@ -71,8 +71,8 @@ class DbtDriver(Driver):
         binary = self.config.get("dbt_bin") or "dbt"
         argv = [binary] if isinstance(binary, str) else [str(part) for part in binary]
         argv += ["--no-use-colors", "--no-send-anonymous-usage-stats", *(["--quiet"] if quiet else []), *command, "--project-dir", self.project_dir]
-        if self.config.get("profiles_dir"):
-            argv += ["--profiles-dir", os.path.abspath(os.path.join(self.cwd, str(self.config["profiles_dir"])))]
+        profiles_dir = self.config.get("profiles_dir") or os.path.expanduser("~/.dbt")
+        argv += ["--profiles-dir", os.path.abspath(os.path.join(self.cwd, str(profiles_dir)))]
         for name in ("profile", "target"):
             if self.config.get(name):
                 argv += [f"--{name}", str(self.config[name])]
