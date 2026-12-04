@@ -298,6 +298,30 @@ pub fn turn_footer_text(t: &Transcript, message: usize, part: usize) -> bool {
     !t.messages[message + 1..message + 1 + next].iter().any(|m| matches!(m, Message::Assistant(a) if a.parts.iter().any(text)))
 }
 
+/// Pi Rune: how long the turn whose answer is message `mi` worked, from its first step to its
+/// last step's end, when it called a tool or thought before answering; none otherwise. Codex
+/// sets its answer apart this way ("Worked for 1m 23s"); official has no such line.
+pub fn worked_for(t: &Transcript, mi: usize) -> Option<i64> {
+    let turn = |m: &Message| matches!(m, Message::User { .. } | Message::Note { .. });
+    let start = t.messages[..mi].iter().rposition(turn).map_or(0, |i| i + 1);
+    let end = t.messages[mi..].iter().position(turn).map_or(t.messages.len(), |i| mi + i);
+    let steps = || t.messages[start..end].iter().filter_map(|m| if let Message::Assistant(a) = m { Some(a) } else { None });
+    let work = |p: &Part| matches!(p, Part::Tool { .. } | Part::Reasoning { .. });
+    if !steps().any(|a| a.parts.iter().any(work)) {
+        return None;
+    }
+    let first = steps().next()?.created;
+    let last = steps().filter_map(|a| a.completed).max()?;
+    Some(last - first)
+}
+
+/// Pi Rune: the line between a turn's work and its answer, `─── Worked for 1m 23s ───`.
+pub fn worked_divider(p: &Pal, ms: i64) -> El {
+    let rule = || el().h(1.0).grow(1.0).fill(p.border_muted);
+    let label = opencode_i18n::t!("rune.timeline.workedFor", duration = crate::turns::elapsed(ms));
+    row().key("worked").w_full().gap(10.0).center_y().pb(12.0).child(rule()).child(text(label).font(crate::style::UI.features("'tnum' 1")).color(p.faint)).child(rule())
+}
+
 /// The hover group part `part` of message `mi` shares with its turn's tail, a row of its own,
 /// as Desktop shows a footer while its text part is hovered: a finished turn's own
 /// ([`settled_hover`]), or the running turn's ([`REPLY_HOVER`], `footer`: [`footer_text`]).
