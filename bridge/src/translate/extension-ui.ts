@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { RpcExtensionUIRequest, RpcExtensionUIResponse } from "@earendil-works/pi-coding-agent";
 import type { EventBus } from "../events";
 import type { components } from "../opencode-api";
@@ -109,6 +110,24 @@ export function createExtensionUI(
     return "settled";
   }
 
+  /**
+   * Ask the person a yes/no question in the session's form dock on the bridge's own behalf, not Pi's:
+   * only Pi Rune's form reply (behind the bridge's password) answers it. Resolves false when the
+   * form is dismissed, times out, the session stops or `signal` aborts.
+   */
+  function confirm(sessionID: string, prompt: { title: string; message: string; timeout: number }, location: Location, signal: AbortSignal): Promise<boolean> {
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    const aborted = Promise.withResolvers<undefined>();
+    const peer: DialogPeer = {
+      exited: aborted.promise,
+      sendExtensionUIResponse: async (response) => resolve("confirmed" in response && response.confirmed),
+    };
+    createDialog(sessionID, peer, { type: "extension_ui_request", id: `pi-rune-${randomUUID()}`, method: "confirm", ...prompt }, location);
+    if (signal.aborted) aborted.resolve(undefined);
+    else signal.addEventListener("abort", () => aborted.resolve(undefined), { once: true });
+    return promise;
+  }
+
   function cancelSessionForms(sessionID: string, rpc?: DialogPeer) {
     for (const [id, dialog] of pending) {
       if (rpc === undefined || dialog.rpc === rpc) settleDialog(sessionID, id, { type: "cancel" });
@@ -122,6 +141,7 @@ export function createExtensionUI(
     replyForm: (sessionID: string, id: string, answer: Record<string, unknown>) =>
       settleDialog(sessionID, id, { type: "reply", value: answer[answerKey] }),
     cancelForm: (sessionID: string, id: string) => settleDialog(sessionID, id, { type: "cancel" }),
+    confirm,
     cancelSessionForms,
   };
 }

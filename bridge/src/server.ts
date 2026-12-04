@@ -33,7 +33,8 @@ export function startBridgeServer(options: {
   const workspace = createWorkspace(events, options.stateDirectory, () => runtime.pool.sessions.list());
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
-  const connections = createConnections(options.stateDirectory);
+  // `runtime` is created below; a push asks only after the server is up.
+  const connections = createConnections(options.stateDirectory, (...args) => runtime.extensionUI.confirm(...args));
   const mcp = createMcpRoutes(createMcpHost(events, credentialFile()), events);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
