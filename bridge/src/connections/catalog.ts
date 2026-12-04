@@ -49,6 +49,22 @@ export const CATALOG: Catalog = {
     ],
     dryRun: true,
   },
+  // DataHub `aws/aws_common.py` (`AwsConnectionConfig`), plus a default `bucket`.
+  s3: {
+    label: "Amazon S3",
+    driver: { kind: "python", script: "s3.py", deps: ["boto3", "pyarrow"] },
+    fields: [
+      { name: "aws_profile" },
+      { name: "aws_region" },
+      { name: "aws_role" },
+      { name: "aws_access_key_id" },
+      { name: "aws_secret_access_key", secret: true },
+      { name: "aws_session_token", secret: true },
+      { name: "aws_endpoint_url" },
+      { name: "bucket" },
+    ],
+    dryRun: true,
+  },
 };
 
 /** The config problems that stop a connection's driver from running: missing required fields. */
