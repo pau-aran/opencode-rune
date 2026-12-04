@@ -142,6 +142,11 @@ describe("mcp driver (stdio)", () => {
     const blockedMutating = await runDriver(c, "pull", { resource: "delete_item", query: '{"id":1}' }, ctx);
     expect(blockedMutating.ok).toBe(false);
     expect((blockedMutating as { ok: false; error: string }).error).toContain("platform_push");
+
+    // Unannotated tools may write (MCP's default), so pull refuses them too.
+    const blockedUnannotated = await runDriver(c, "pull", { resource: "boom" }, ctx);
+    expect(blockedUnannotated.ok).toBe(false);
+    expect((blockedUnannotated as { ok: false; error: string }).error).toContain("not marked read-only");
   });
 
   test("pushes mutating tools through the policy gate and surfaces tool isError", async () => {
