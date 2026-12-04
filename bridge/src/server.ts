@@ -39,6 +39,7 @@ export function startBridgeServer(options: {
       stateDirectory: options.stateDirectory,
       endpoint,
       browserEnv: browser.agentEnv,
+      mcpEnv: mcp.agentEnv,
       custom: options.spawnOptions,
     }),
   });

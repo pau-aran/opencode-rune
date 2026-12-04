@@ -218,9 +218,9 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       if (enabled) await need([name], true);
     },
 
-    /** Connected servers' tools, after connecting (or retrying) the ones that are on. */
-    async tools(): Promise<Array<{ provider: McpProvider; tools: McpTool[] }>> {
-      await need(PROVIDERS.map((provider) => provider.name), true);
+    /** Connected servers' tools, after connecting the ones that are on; `retry` also retries failures. */
+    async tools(retry: boolean): Promise<Array<{ provider: McpProvider; tools: McpTool[] }>> {
+      await need(PROVIDERS.map((provider) => provider.name), retry);
       return PROVIDERS.flatMap((provider) => {
         const state = machine(provider.name).state;
         return state.type === "connected" ? [{ provider, tools: state.tools }] : [];

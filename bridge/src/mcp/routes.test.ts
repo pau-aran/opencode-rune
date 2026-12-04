@@ -81,7 +81,7 @@ describe("MCP catalog routes", () => {
     expect(mcp.integrations()[0]!.connections).toEqual([{ type: "credential", id: "mcp-snowflake", label: "acme-prod.snowflakecomputing.com", method: "key" }]);
 
     expect((await call("GET", "/pi-rune/mcp/tools")).status).toBe(401);
-    const tools = (await call("GET", "/pi-rune/mcp/tools", undefined, agent())).body.tools;
+    const tools = (await call("GET", "/pi-rune/mcp/tools?retry=1", undefined, agent())).body.tools;
     expect(tools.map((tool: { name: string }) => tool.name)).toEqual(["snowflake_execute_sql", "snowflake_whoami"]);
     expect(tools[0].namespace.name).toBe("snowflake");
     expect(tools[0].promptGuidelines.join(" ")).toContain("LIMIT");
@@ -100,7 +100,7 @@ describe("MCP catalog routes", () => {
   test("the switch disables without forgetting; disconnect forgets", async () => {
     expect((await call("POST", "/api/experimental/mcp/snowflake/disconnect")).status).toBe(204);
     expect(await statusOf("snowflake")).toEqual({ status: "disabled" });
-    expect((await call("GET", "/pi-rune/mcp/tools", undefined, agent())).body.tools).toEqual([]);
+    expect((await call("GET", "/pi-rune/mcp/tools?retry=1", undefined, agent())).body.tools).toEqual([]);
     expect((await call("POST", "/api/experimental/mcp/snowflake/connect")).status).toBe(204);
     expect(await statusOf("snowflake")).toEqual({ status: "connected" });
     expect((await call("POST", "/api/experimental/mcp/nope/connect")).status).toBe(404);

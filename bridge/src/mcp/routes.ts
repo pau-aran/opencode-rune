@@ -162,8 +162,9 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
       credentialChanged(provider);
       return new Response(null, { status: 204 });
     } },
-    agentRoute("GET", "tools", async () => Response.json({
-      tools: (await host.tools()).flatMap(({ provider, tools }) => tools.map((tool, index) => ({
+    // `retry=1` once per run, so a server that is down doesn't hold up every turn.
+    agentRoute("GET", "tools", async (request) => Response.json({
+      tools: (await host.tools(new URL(request.url).searchParams.has("retry"))).flatMap(({ provider, tools }) => tools.map((tool, index) => ({
         name: piToolName(provider.name, tool.name),
         label: `${provider.title} ${tool.name}`,
         description: tool.description ?? `${provider.title} tool ${tool.name}.`,
