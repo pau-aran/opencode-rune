@@ -14,20 +14,22 @@ Add a local-first platform connection registry and unified agent layer to `bridg
 
 ## 1. DataHub Reuse Map (8 Initial Platforms)
 
-DataHub source paths below are relative to `<datahub>/metadata-ingestion/src/datahub/ingestion/source/` and `<datahub>/datahub-web-react/src/app/ingestV2/source/builder/RecipeForm/`.
+DataHub Python paths below are relative to `metadata-ingestion/src/datahub/ingestion/source/`. `RecipeForm/` is under `datahub-web-react/src/app/ingestV2/source/builder/`.
 
-| Platform | Reuse from DataHub | Added for Pi Rune agent layer |
-| --- | --- | --- |
-| **Snowflake** | `snowflake/{snowflake_config.py, snowflake_connection.py, oauth_config.py, oauth_generator.py, snowflake_probe.py, snowflake_queries.py, snowflake_data_reader.py}` + `RecipeForm/snowflake.ts` | `externalbrowser` SSO default, `pull` to Parquet/CSV, `push` (`EXPLAIN` dry-run + DDL/DML) |
-| **Postgres** | `sql/{sql_config.py, sqlalchemy_uri.py, rds_iam.py, sqlalchemy_probe.py, sqlalchemy_data_reader.py}` + `sql/postgres/{source.py, query.py}` + `RecipeForm/postgres.ts` | `pull` to Parquet/CSV, `push` (`EXPLAIN` dry-run + DDL/DML); shared SQLAlchemy base unlocks Redshift/MySQL/Trino/MSSQL later |
-| **BigQuery** | `bigquery_v2/{bigquery_config.py, bigquery_connection.py, bigquery_test_connection.py, bigquery_probe.py, bigquery_queries.py, bigquery_data_reader.py}` + `RecipeForm/bigquery.ts` | Local `gcloud` ADC auth, `pull` with `dry_run` bytes estimate + Parquet export, `push` (DDL/DML) |
-| **Databricks** | `unity/{config.py, connection.py, azure_auth_config.py, connection_test.py, unity_probe.py, proxy.py}` | Local `~/.databrickscfg` / OAuth U2M, SQL Warehouse execution (`databricks-sql-connector`), job trigger/status |
-| **dbt** | `dbt/{dbt_common.py, dbt_core.py, dbt_cloud.py, dbt_artifacts.py}` + `RecipeForm/dbt_cloud.tsx` | Local `dbt` CLI execution (`inspect` manifest/models, `pull` compiled SQL/run results, `push` `dbt run`/`test`/`build` with `--select`) |
-| **S3** | `s3/{config.py, s3_probe.py}` + `aws/aws_common.py` (STS, profiles, role assumption) | `inspect` (buckets/prefixes/Parquet schema), `pull` (download/sample), `push` (upload/copy/delete with confirm) |
-| **Airflow** | *(DataHub only has an Airflow-side listener in `metadata-ingestion-modules/airflow-plugin`, not a client)* | Clean REST API v1/v2 driver in TS (`inspect` DAGs/tasks/runs, `pull` task logs/XCom/history, `push` trigger/pause/clear DAG run) |
-| **MCP** | *(Not in DataHub)* | Native MCP client driver in TS (stdio + HTTP/SSE) wrapping any MCP server under the same connection registry & policy layer |
+The plan first listed more DataHub files than the drivers needed. "Ported" is what the code adapts (each driver's header names its files); "Left out" was listed here and deliberately not ported.
 
-Include Apache 2.0 attribution headers in adapted driver modules.
+| Platform | Ported from DataHub | Left out | Added for Pi Rune agent layer |
+| --- | --- | --- | --- |
+| **Snowflake** | `snowflake/{snowflake_config.py, snowflake_connection.py}` + `RecipeForm/snowflake.ts` | `oauth_config.py`, `oauth_generator.py` (OAuth token generator), `snowflake_probe.py`, `snowflake_queries.py`, `snowflake_data_reader.py` (the shared SQLAlchemy driver covers them) | `externalbrowser` SSO default, `pull` to Parquet/CSV, `push` (`EXPLAIN` dry-run + DDL/DML) |
+| **Postgres** | `sql/{sql_config.py, sqlalchemy_uri.py, sqlalchemy_probe.py, sqlalchemy_data_reader.py}` (in `sql_base.py`) + `sql/postgres/{source.py, query.py}` + `RecipeForm/postgres.ts` | `sql/rds_iam.py` (RDS IAM auth) | `pull` to Parquet/CSV, `push` (`EXPLAIN` dry-run + DDL/DML); shared SQLAlchemy base unlocks Redshift/MySQL/Trino/MSSQL later |
+| **BigQuery** | `bigquery_v2/{bigquery_config.py, bigquery_connection.py, bigquery_test_connection.py}` | `bigquery_probe.py`, `bigquery_queries.py`, `bigquery_data_reader.py`, `RecipeForm/bigquery.ts`; service-account and WIF config | Local `gcloud` ADC auth, `pull` with `dry_run` bytes estimate + Parquet export, `push` (DDL/DML) |
+| **Databricks** | `unity/{config.py, connection.py}` + `RecipeForm/unity_catalog.tsx` | `azure_auth_config.py`, `connection_test.py`, `unity_probe.py`, `proxy.py` (auth is the Databricks SDK's own) | Local `~/.databrickscfg` / OAuth U2M, SQL Warehouse execution (`databricks-sqlalchemy`), job trigger/status |
+| **dbt** | `dbt/{dbt_common.py, dbt_core.py, dbt_artifacts.py}` | `dbt_cloud.py`, `RecipeForm/dbt_cloud.tsx` (dbt Cloud) | Local `dbt` CLI execution (`inspect` manifest/models, `pull` compiled SQL/run results, `push` `dbt run`/`test`/`build` with `--select`) |
+| **S3** | `s3/{config.py, s3_probe.py}` + `aws/aws_common.py` (STS, profiles, role assumption) | Path specs, profiling, the probe framework | `inspect` (buckets/prefixes/Parquet schema), `pull` (download/sample), `push` (upload/copy/delete with confirm) |
+| **Airflow** | *(DataHub only has an Airflow-side listener in `metadata-ingestion-modules/airflow-plugin`, not a client)* | — | Clean REST API v1/v2 driver in TS (`inspect` DAGs/tasks/runs, `pull` task logs/XCom/history, `push` trigger/pause/clear DAG run) |
+| **MCP** | *(Not in DataHub)* | — | Native MCP client driver in TS (stdio or Streamable HTTP) wrapping any MCP server under the same connection registry & policy layer |
+
+Adapted modules carry Apache 2.0 attribution headers; `THIRD_PARTY_NOTICES.md` lists them.
 
 ---
 

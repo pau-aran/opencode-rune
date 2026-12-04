@@ -1562,3 +1562,30 @@ marks identify the respective services and remain trademarks of their owners.
 ## 8. Other Rust Dependencies
 
 All remaining external Rust dependencies locked in `Cargo.lock` and `apps/browser-engine/Cargo.lock` are permissively licensed under MIT, Apache-2.0 (including `Apache-2.0 WITH LLVM-exception`), BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CC0-1.0, Unlicense, CDLA-Permissive-2.0, or bzip2-1.0.6. Multi-licensed crates that include a copyleft option alongside permissive options (such as `r-efi`: `MIT OR Apache-2.0 OR LGPL-2.1-or-later`) are used under their MIT or Apache-2.0 license.
+
+---
+
+## 9. DataHub Connection Drivers (Apache License 2.0)
+
+- **DataHub** (`https://github.com/datahub-project/datahub`) — Apache License 2.0 (full text in section 3)
+  - Pi Rune adapts connection config fields, auth, connection and schema-query logic from DataHub's `metadata-ingestion/src/datahub/ingestion/source/` and `datahub-web-react/src/app/ingestV2/source/builder/RecipeForm/`. Each adapted file names its DataHub sources in its header and is marked "Modified for Pi Rune":
+    - `bridge/src/connections/catalog.ts`
+    - `bridge/src/connections/drivers/python/sql_base.py`
+    - `bridge/src/connections/drivers/python/postgres.py`
+    - `bridge/src/connections/drivers/python/snowflake_driver.py`
+    - `bridge/src/connections/drivers/python/bigquery.py`
+    - `bridge/src/connections/drivers/python/databricks_driver.py`
+    - `bridge/src/connections/drivers/python/dbt.py`
+    - `bridge/src/connections/drivers/python/s3.py`
+  - Applicable text from [DataHub's `NOTICE`](https://github.com/datahub-project/datahub/blob/master/NOTICE), reproduced verbatim. The other attributions are for components not included in the adapted files:
+    ```text
+    (c) 2015 LinkedIn Corp. All rights reserved.
+
+    Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+    this file except in compliance with the License. You may obtain a copy of the
+    License at  http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software distributed
+    under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+    CONDITIONS OF ANY KIND, either express or implied.
+    ```
