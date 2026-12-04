@@ -24,6 +24,8 @@ use super::{BODY, ExtensionsTab, LINE, NAME, Page, catalog_with, header_with, pa
 use crate::host::SettingsHost;
 use crate::jobs::{SettingsJob, SettingsRequest};
 
+mod mcp_catalog;
+
 /// A tab's label: 13 on 16 at 440.
 const TAB: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
@@ -71,7 +73,10 @@ pub fn load(s: &mut dyn SettingsHost) {
     if let Some(dir) = active_dir.as_deref().filter(|d| !d.is_empty()) {
         s.sync_mcp(dir);
     }
-    s.sync_catalogs(active_dir.as_deref());
+    s.sync_catalogs(None);
+    if let Some(dir) = active_dir.as_deref().filter(|d| !d.is_empty()) {
+        s.sync_catalogs(Some(dir));
+    }
     s.spawn_job(SettingsJob::ActiveServer(SettingsRequest::LoadExtensions {
         server: key,
         active_dir,
@@ -297,6 +302,8 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
         })
         .collect();
     list.sort_by(|a, b| rune::text::compare_names(&a.name, &b.name));
+    let catalog = mcp_catalog::mcp_catalog_section(s, p, &list);
+    list.retain(|m| !mcp_catalog::in_mcp_catalog(s, m));
     let n = list.len();
     let rows: Vec<El> = list
         .iter()
@@ -351,7 +358,7 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
             )
         })
         .collect();
-    let mut out = Vec::new();
+    let mut out: Vec<_> = catalog.into_iter().collect();
     if !rows.is_empty() {
         out.push(catalog_with(p, "settings-mcps", rows, false));
     }
