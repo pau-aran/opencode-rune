@@ -2,8 +2,8 @@
 //
 //   idle ──requested──▶ dry-running ──dry-run.finished──▶ confirming ──confirm.answered──▶ executing ──execute.finished──▶ finished
 //
-// - A `dry_run` request runs only the driver's dry run, whatever the policy.
-// - `read-only` finishes denied; `full` goes straight to executing.
+// - `read-only` denies every push, including dry runs.
+// - Otherwise `dry_run` only previews, and `full` executes directly without confirmation.
 // - `confirm-writes` previews with the driver's dry run when it has one, then asks the person; a
 //   failed dry run finishes without asking.
 // Every executed push appends a redacted record to `<stateDirectory>/connections-audit.jsonl`.
@@ -49,13 +49,13 @@ export function stepGate(state: GateState, event: GateEvent): GateTransition {
     case "requested": {
       if (state.phase !== "idle") return unchanged;
       const { request } = event;
+      if (request.connection.policy === "read-only") return finish({ type: "denied", reason: `${request.connection.id} is read-only; push is not allowed.` });
       if (request.dryRun) {
         return request.dryRunSupported
           ? { state: { phase: "dry-running", request }, effects: [{ type: "dry-run" }] }
           : finish({ type: "denied", reason: `${request.connection.platform} has no dry run.` });
       }
       switch (request.connection.policy) {
-        case "read-only": return finish({ type: "denied", reason: `${request.connection.id} is read-only; push is not allowed.` });
         case "full": return { state: { phase: "executing", request }, effects: [{ type: "execute" }] };
         case "confirm-writes":
           return request.dryRunSupported
@@ -136,14 +136,12 @@ function confirmPrompt(request: PushRequest, preview: unknown): ConfirmPrompt {
   return { title: `Allow a write to ${connection.id} [${connection.env}]?`, message: lines.join("\n") };
 }
 
-const SECRET_KEY = /pass|secret|token|key|credential|auth/i;
-
-/** `value` with every secret-looking key's value replaced. */
-export function redact(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redact);
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, SECRET_KEY.test(key) ? "[redacted]" : redact(inner)]));
-}
+// Never copy arbitrary action names, SQL, payloads or provider errors into the audit log.
+const AUDIT_ACTIONS = new Set([
+  "sql", "run_job", "run", "test", "build", "dbt_run", "dbt_test", "dbt_build",
+  "put_object", "copy_object", "delete_object",
+  "trigger", "trigger_dag", "pause", "pause_dag", "unpause", "unpause_dag", "clear", "clear_task_instances",
+]);
 
 export function auditFile(stateDirectory: string): string {
   return join(stateDirectory, "connections-audit.jsonl");
@@ -151,17 +149,16 @@ export function auditFile(stateDirectory: string): string {
 
 function appendAudit(stateDirectory: string | undefined, sessionID: string, request: PushRequest, result: DriverResult): void {
   if (!stateDirectory) return;
-  const payload = redact(request.payload);
+  const action = request.action.trim().toLowerCase();
   const record = {
     time: new Date().toISOString(),
     session: sessionID,
     connection: request.connection.id,
     platform: request.connection.platform,
     env: request.connection.env,
-    action: request.action,
-    summary: clip(typeof payload === "string" ? payload : JSON.stringify(payload), 1000),
+    action: request.connection.platform === "mcp" ? "tools/call" : AUDIT_ACTIONS.has(action) ? action : "push",
+    summary: result.ok ? "Driver reported success" : "Driver reported failure",
     ok: result.ok,
-    ...(result.ok ? {} : { error: clip(result.error, 1000) }),
   };
   try {
     mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });

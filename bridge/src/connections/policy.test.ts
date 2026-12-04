@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { auditFile, gatedPush, redact, stepGate, type GateState, type PushRequest } from "./policy";
+import { auditFile, gatedPush, stepGate, type GateState, type PushRequest } from "./policy";
 import type { Catalog, Connection, DriverRequest, Policy } from "./types";
 
 function request(policy: Policy, options: { dryRun?: boolean; dryRunSupported?: boolean } = {}): PushRequest {
@@ -51,8 +51,9 @@ describe("stepGate", () => {
     expect(failed.effects).toEqual([]);
   });
 
-  test("a dry_run request only previews, even on a read-only connection", () => {
-    const started = stepGate(IDLE, { type: "requested", request: request("read-only", { dryRun: true }) });
+  test("a dry_run request only previews when push is allowed", () => {
+    expect(stepGate(IDLE, { type: "requested", request: request("read-only", { dryRun: true }) }).effects).toEqual([]);
+    const started = stepGate(IDLE, { type: "requested", request: request("full", { dryRun: true }) });
     expect(started.effects).toEqual([{ type: "dry-run" }]);
     const done = stepGate(started.state, { type: "dry-run.finished", result: { ok: true, data: "plan" } });
     expect(done.state).toMatchObject({ phase: "finished", outcome: { type: "done" } });
@@ -88,14 +89,11 @@ describe("gatedPush", () => {
       const audit = (await readFile(auditFile(state), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
       expect(audit).toHaveLength(1);
       expect(audit[0]).toMatchObject({ session: "ses_1", connection: "pg", env: "prod", action: "sql", ok: true });
-      expect(audit[0].summary).toContain("UPDATE t SET a = 1");
-      expect(audit[0].summary).not.toContain("hunter2");
+      expect(JSON.stringify(audit)).not.toContain("UPDATE t SET a = 1");
+      expect(JSON.stringify(audit)).not.toContain("hunter2");
     } finally {
       await rm(state, { recursive: true, force: true });
     }
   });
 });
 
-test("redact hides secret-looking keys at any depth", () => {
-  expect(redact({ a: 1, nested: [{ api_token: "x", name: "n" }], Password: "p" })).toEqual({ a: 1, nested: [{ api_token: "[redacted]", name: "n" }], Password: "[redacted]" });
-});
