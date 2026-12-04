@@ -5,7 +5,7 @@ Repo root and bridge. Follow the root `AGENTS.md` and `tasks/_wave4-common.md`. 
 ## Setup (Windows side, called from WSL)
 - Call Windows tools through `powershell.exe -NoProfile -Command ...` (or `cmd.exe /c`), never from a `\\wsl.localhost` working directory.
 - **Git on Windows must never use the user's work credentials.** In every Windows shell set `$env:GIT_CONFIG_GLOBAL="$env:USERPROFILE\.config\pi-rune\gitconfig"` and `$env:GIT_CONFIG_NOSYSTEM='1'` (no credential helper; public fetches only). Never push from Windows: commit and push only from your WSL worktree.
-- Windows checkout: `git clone https://github.com/pau-aran/pi-rune.git %USERPROFILE%\dev\pi-rune-win` with the env above, branch `windows`; pull your pushed commits into it. `CARGO_TARGET_DIR` there is its own (`%USERPROFILE%\dev\pi-rune-win-target`), not the WSL one.
+- Windows checkout: `git clone https://github.com/pau-aran/pi-rune.git "$env:USERPROFILE\dev\pi-rune-win"` with the env above, branch `windows`; pull your pushed commits into it. `CARGO_TARGET_DIR` there is its own (`$env:USERPROFILE\dev\pi-rune-win-target`), not the WSL one.
 - The user approved: install Pi globally on Windows (`npm i -g @earendil-works/pi-coding-agent`, same 1.7.0 as WSL) and `bun upgrade` Windows Bun (now 1.3.14). Pi's Windows profile already has `auth.json`; do not edit the user's Pi config.
 - **MSVC Build Tools are being installed by the user.** Check for them (`vswhere.exe` under `C:\Program Files (x86)\Microsoft Visual Studio\Installer`, `cl.exe`). Do the bridge parts first; if the tools are still missing when you need them, stop and tell the user.
 - `rust-toolchain.toml` pins 1.99.1; rustup on Windows installs it automatically.
