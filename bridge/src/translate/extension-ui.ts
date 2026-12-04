@@ -48,6 +48,15 @@ function stepDialog(state: Extract<DialogState, { type: "created" }>, event: Dia
   };
 }
 
+/**
+ * The person's approval for a write a run asked for (`runtime.ts` `approval`): `signal` aborts when
+ * that run stops or finishes, and `ask` then answers false without opening a form.
+ */
+export type Approval = {
+  signal: AbortSignal;
+  ask: (prompt: { title: string; message: string; timeout: number }, signal: AbortSignal) => Promise<boolean>;
+};
+
 type PendingDialog = { state: DialogState; rpc: DialogPeer; location?: Location; timer?: ReturnType<typeof setTimeout> };
 
 /** Translate Pi extension UI requests and settle each live session form once. */
@@ -116,6 +125,7 @@ export function createExtensionUI(
    * form is dismissed, times out, the session stops or `signal` aborts.
    */
   function confirm(sessionID: string, prompt: { title: string; message: string; timeout: number }, location: Location, signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted) return Promise.resolve(false);
     const { promise, resolve } = Promise.withResolvers<boolean>();
     const aborted = Promise.withResolvers<undefined>();
     const peer: DialogPeer = {
@@ -123,8 +133,7 @@ export function createExtensionUI(
       sendExtensionUIResponse: async (response) => resolve("confirmed" in response && response.confirmed),
     };
     createDialog(sessionID, peer, { type: "extension_ui_request", id: `pi-rune-${randomUUID()}`, method: "confirm", ...prompt }, location);
-    if (signal.aborted) aborted.resolve(undefined);
-    else signal.addEventListener("abort", () => aborted.resolve(undefined), { once: true });
+    signal.addEventListener("abort", () => aborted.resolve(undefined), { once: true });
     return promise;
   }
 

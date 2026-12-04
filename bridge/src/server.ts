@@ -34,7 +34,8 @@ export function startBridgeServer(options: {
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
   // `runtime` is created below; a push asks only after the server is up.
-  const connections = createConnections(options.stateDirectory, (...args) => runtime.extensionUI.confirm(...args));
+  const approvals = (sessionID: string) => runtime.approval(sessionID);
+  const connections = createConnections(options.stateDirectory, approvals);
   const mcp = createMcpRoutes(createMcpHost(events, credentialFile()), events);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,

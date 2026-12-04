@@ -14,7 +14,7 @@ import {
   type SessionLifecycleEvent, type SessionLifecycleState, type SessionRunOutcome, type SessionStatusName, type SessionStatusSnapshot,
 } from "./session-status";
 import { createExtensionEvents } from "./translate/extension-events";
-import { createExtensionUI } from "./translate/extension-ui";
+import { createExtensionUI, type Approval } from "./translate/extension-ui";
 import {
   activePiBranch, openCodeMessageId, openCodeSessionId, openCodeSessionInfo, openCodeUsage, piSessionId, piSessionModel, transcriptExecutionTimes,
   streamedMessageKey, toOpenCodeMessages, transcriptUsage,
@@ -35,6 +35,8 @@ type Run = {
   item: InboxUser; session: RuntimeSession; phase: RunPhase; stream: SessionStreamState; inbox: RunInbox;
   // Pi runs RPC commands concurrently: settlement waits for these so `clear_queue` can't overtake a steer.
   steerRequests: Promise<unknown>;
+  // Aborted when the run leaves "starting"/"running": ends the person's approvals it asked for.
+  ended: AbortController;
   messageIDs: Map<string, string>; user: Extract<Message, { type: "user" }>;
 };
 
@@ -264,7 +266,7 @@ export function createBridgeRuntime(
       return { type: "accepted", item } as const;
     }
     const run: Run = {
-      item, session, phase: { type: "starting", wait: new AbortController() }, stream: { type: "idle" }, inbox: initialRunInbox(item), steerRequests: Promise.resolve(), messageIDs: new Map(),
+      item, session, phase: { type: "starting", wait: new AbortController() }, stream: { type: "idle" }, inbox: initialRunInbox(item), steerRequests: Promise.resolve(), ended: new AbortController(), messageIDs: new Map(),
       user: { type: "user", id: item.id, time: item.time, text: item.payload.text, files: item.payload.files },
     };
     runs.set(item.sessionID, run);
@@ -427,6 +429,7 @@ export function createBridgeRuntime(
     const path = "path" in run.phase ? run.phase.path : undefined;
     const rpc = "rpc" in run.phase ? run.phase.rpc : undefined;
     run.phase = { type: "finishing", path };
+    run.ended.abort();
     extensionUI.cancelSessionForms(run.item.sessionID);
     await run.steerRequests;
     if (path) {
@@ -449,6 +452,7 @@ export function createBridgeRuntime(
     if (run.phase.type === "starting") {
       run.phase.wait.abort();
       run.phase = { type: "stopping-start" };
+      run.ended.abort();
       extensionUI.cancelSessionForms(sessionID);
       return true;
     }
@@ -456,9 +460,18 @@ export function createBridgeRuntime(
     const { rpc } = run.phase;
     run.phase = { ...run.phase, type: "stopping" };
     const abort = rpc.request({ type: "abort" });
+    run.ended.abort();
     extensionUI.cancelSessionForms(sessionID);
     await abort;
     return true;
+  }
+
+  /** The person's approval for a write `sessionID`'s current run asks for; undefined when it has no run going. */
+  function approval(sessionID: string): Approval | undefined {
+    const run = runs.get(sessionID);
+    if (!run || run.ended.signal.aborted) return;
+    const { signal } = run.ended;
+    return { signal, ask: (prompt, abort) => extensionUI.confirm(sessionID, prompt, run.session.info.location, AbortSignal.any([signal, abort])) };
   }
 
   async function renameSession(session: RuntimeSession, title: string) {
@@ -567,7 +580,7 @@ export function createBridgeRuntime(
     events, pool, catalog, extensionUI, catalogPool: { acquire, sessions: pool.sessions },
     resolveSessionCwd: async (id: string) => (await findSession(id))?.info.location.directory,
     createSession, importSession, findSession, listSessions, sessionMessages, sessionDetails, submitPrompt, interruptSession, renameSession, deleteSession,
-    markSessionViewed, sessionStatus, waitForSessionStatus, openSessionTab, close,
+    markSessionViewed, sessionStatus, waitForSessionStatus, openSessionTab, close, approval,
     sessionIsActive: (id: string) => runs.has(id),
     pendingInbox: (id: string): InboxUser[] => runs.get(id)?.inbox.map(input => input.item) ?? [],
     activeSessions: () => Object.fromEntries([...runs.keys()].map(id => [id, { type: "running" }] satisfies [string, Schemas["SessionActive"]])),

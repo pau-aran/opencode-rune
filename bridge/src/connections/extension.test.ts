@@ -24,7 +24,7 @@ test("platform_push waits for the bridge to ask the person and reports the outco
   };
   const questions: string[] = [];
   let approve = false;
-  const connections = createConnections(join(root, "state"), async (_, prompt) => (questions.push(`${prompt.title}\n${prompt.message}`), approve), catalog);
+  const connections = createConnections(join(root, "state"), () => ({ signal: new AbortController().signal, ask: async (prompt) => (questions.push(`${prompt.title}\n${prompt.message}`), approve) }), catalog);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,

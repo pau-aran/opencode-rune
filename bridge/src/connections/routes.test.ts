@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditFile } from "./policy";
 import type { PushOutcome } from "./policy";
-import { createConnections, type AskPerson } from "./routes";
+import { createConnections } from "./routes";
+import type { Approval } from "../translate/extension-ui";
 import type { Catalog } from "./types";
 
 const cleanups: Array<() => unknown> = [];
@@ -31,8 +32,8 @@ async function start(answer = false) {
     { id: "pg", platform: "postgres", env: "prod", config: { host: "db" } },
     { id: "ro", platform: "postgres", policy: "read-only" },
   ] }));
-  const asked: Array<Parameters<AskPerson>[1]> = [];
-  const connections = createConnections(state, async (_, prompt) => (asked.push(prompt), answer), catalog);
+  const asked: Array<Parameters<Approval["ask"]>[0]> = [];
+  const connections = createConnections(state, () => ({ signal: new AbortController().signal, ask: async (prompt) => (asked.push(prompt), answer) }), catalog);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,

@@ -3,13 +3,16 @@
 // derived for that session, so the bridge's own Basic auth does not apply under `/pi-rune/connections/`.
 //
 // A push that needs the person's approval is asked by the bridge itself, as a form in the session's
-// form dock (`ask`, `translate/extension-ui.ts`). Only Pi Rune's form reply, behind the bridge's
-// password, answers it: nothing under `/pi-rune/connections/` can approve a push.
+// form dock (`Approval`, `translate/extension-ui.ts`). Only Pi Rune's form reply, behind the bridge's
+// password, answers it: nothing under `/pi-rune/connections/` can approve a push. The approval
+// belongs to the session's run when the push arrived: once that run stops or finishes, the push
+// is aborted and no form opens.
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Route } from "../routes/workspace";
+import type { Approval } from "../translate/extension-ui";
 import { CATALOG, summarize } from "./catalog";
-import { gatedPush, type ConfirmPrompt, type PushOutcome } from "./policy";
+import { gatedPush, type PushOutcome } from "./policy";
 import { runDriver } from "./runner";
 import { loadConnections } from "./store";
 import type { Catalog } from "./types";
@@ -18,12 +21,12 @@ const AGENT_PREFIX = "/pi-rune/connections/";
 /** How long a push waits for the person's answer before it counts as declined. */
 const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 
-/** Ask the person in `sessionID`'s form dock; false when dismissed, timed out or aborted. */
-export type AskPerson = (sessionID: string, prompt: ConfirmPrompt & { timeout: number }, location: { directory: string }, signal: AbortSignal) => Promise<boolean>;
+/** The person's approval for `sessionID`'s current run; undefined when it has no run going. */
+export type Approvals = (sessionID: string) => Approval | undefined;
 
 type Body = Record<string, unknown> & { cwd: string; connection?: unknown };
 
-export function createConnections(stateDirectory: string | undefined, ask: AskPerson, catalog: Catalog = CATALOG) {
+export function createConnections(stateDirectory: string | undefined, approvals: Approvals, catalog: Catalog = CATALOG) {
   const secret = randomBytes(32);
   const token = (sessionID: string) => createHmac("sha256", secret).update(sessionID).digest("hex");
   const shutdown = new AbortController();
@@ -65,10 +68,12 @@ export function createConnections(stateDirectory: string | undefined, ask: AskPe
       return { type: "denied", reason: "Expected a nonempty action and an optional boolean dry_run." };
     }
     const input = { action: body.action, payload: body.payload, dryRun: body.dry_run === true };
-    const signal = AbortSignal.any([request.signal, shutdown.signal]);
+    // Without a run there is nobody to ask: a push that needs approval is declined.
+    const approval = approvals(sessionID);
+    const signal = AbortSignal.any([request.signal, shutdown.signal, ...(approval ? [approval.signal] : [])]);
     return gatedPush(find(body), input, {
       cwd: body.cwd, env: process.env, stateDirectory, catalog, sessionID, signal,
-      confirm: (prompt) => ask(sessionID, { ...prompt, timeout: CONFIRM_TIMEOUT_MS }, { directory: body.cwd }, signal),
+      confirm: async (prompt) => approval ? approval.ask({ ...prompt, timeout: CONFIRM_TIMEOUT_MS }, signal) : false,
     });
   }
 
