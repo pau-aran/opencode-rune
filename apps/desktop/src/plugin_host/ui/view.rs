@@ -1,5 +1,5 @@
 //! Settings › Plugins: Open plugins folder, Install from folder… and Install from Git link…, each plugin with where it
-//! runs from, its state, Update (one installed from a Git link), Uninstall (an installed one), Reload and its switch, then the settings
+//! runs from, its state, Update (one installed from a Git link), Uninstall (an installed one), Inspect, Reload and its switch, then the settings
 //! rows each running plugin registered, under its name.
 
 use opencode_i18n::t;
@@ -36,11 +36,26 @@ pub fn settings_section(s: &App, p: &Pal) -> Option<El> {
 }
 
 fn status(lp: &Plugin) -> String {
-    let mut parts = vec![format!("{} · JS {} · {}", lp.tier.label(), lp.manifest.contract, lp.life.label())];
+    let mut meta = format!("{} · JS {} · {}", lp.tier.label(), lp.manifest.contract, lp.life.label());
+    let mem = lp.memory_bytes();
+    if mem > 0 {
+        meta.push_str(" · ");
+        meta.push_str(&format_memory(mem));
+    }
+    let mut parts = vec![meta];
     parts.extend(lp.manifest.description.clone().filter(|d| !d.is_empty()));
     parts.extend(lp.life.why().map(str::to_owned));
     parts.push(lp.origin.describe());
     parts.join("\n")
+}
+
+fn format_memory(bytes: usize) -> String {
+    let kb = (bytes as f64 / 1024.0).round() as u64;
+    if kb >= 1024 {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+    } else {
+        format!("{} KB", kb.max(1))
+    }
 }
 
 fn controls(p: &Pal, lp: &Plugin) -> El {
@@ -60,8 +75,14 @@ fn controls(p: &Pal, lp: &Plugin) -> El {
         action(p, &format!("plugin-update-{id}"), t!("rune.plugins.update"))
             .on_press_tx(move |app: &mut App, tx: &mut Tx| install::dispatch(app, Event::Update { name: name.clone(), dir: dir.clone() }, tx))
     });
+    let inspect = {
+        let id = id.clone();
+        action(p, &format!("plugin-inspect-{id}"), t!("rune.plugins.inspect")).on_press_tx(move |app: &mut App, tx: &mut Tx| {
+            super::inspector::open(app, id.clone(), tx);
+        })
+    };
     let reload = matches!(lp.life, Life::Running(_) | Life::Errored { .. } | Life::Dormant).then(|| {
-        action(p, &format!("plugin-reload-{id}"), "Reload")
+        action(p, &format!("plugin-reload-{id}"), t!("rune.plugins.reload"))
             .on_press_tx(move |app: &mut App, tx: &mut Tx| {
                 tx.instant();
                 // A dormant one starts: what Reload gives a running one, its files' current setup.
@@ -73,7 +94,7 @@ fn controls(p: &Pal, lp: &Plugin) -> El {
                 }
             })
     });
-    row().gap(12.0).center_y().children(update).children(uninstall).children(reload).children(toggle)
+    row().gap(8.0).center_y().children(update).children(uninstall).child(inspect).children(reload).children(toggle)
 }
 
 /// A bordered text button, as Reload is.

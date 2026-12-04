@@ -6,21 +6,21 @@
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
-const address = require("@self/address");
-const createDevice = require("@self/device");
-const extensions = require("@self/extensions");
-const failure = require("@self/failure");
-const find = require("@self/find");
-const history = require("@self/history");
-const hostDisplay = require("@self/host_display");
-const mcp = require("@self/mcp");
-const options = require("@self/options");
-const panel = require("@self/panel");
-const refusal = require("@self/refusal");
-const savedTabs = require("@self/saved_tabs");
-const settings = require("@self/settings");
-const signins = require("@self/signins");
-const site = require("@self/site");
+const address = require("./address");
+const createDevice = require("./device");
+const extensions = require("./extensions");
+const failure = require("./failure");
+const find = require("./find");
+const history = require("./history");
+const hostDisplay = require("./host_display");
+const mcp = require("./mcp");
+const options = require("./options");
+const panel = require("./panel");
+const refusal = require("./refusal");
+const savedTabs = require("./saved_tabs");
+const settings = require("./settings");
+const signins = require("./signins");
+const site = require("./site");
 
 // The panel's id: its tabs key as `browser:<page id>`, as Desktop's.
 const PANEL = "main";
@@ -3071,8 +3071,7 @@ module.exports = plugin.defineWindow((ctx) => {
         render: (view, props) => {
             // Official's jobs live with the page (`settings.tsx:54`): a visit after leaving it shows
             // the count again, not the last clear's outcome. A page has no "left" signal, so a render
-            // two seconds or more after the last one counts as a new visit (`Date.now`: reading
-            // `System.Now` would draw the page again on every tick).
+            // two seconds or more after the last one counts as a new visit.
             const now = Math.floor(Date.now() / 1000);
             if (clearNoticeDrawn && settingsDrawnAt != null && now - settingsDrawnAt >= 2 && !clearing) {
                 clearNoticeText = null;

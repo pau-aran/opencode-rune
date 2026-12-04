@@ -1,5 +1,5 @@
 //! Settings › Experimental (`settings/experimental/experimental.tsx`): Organize vertical sidebar,
-//! New question UI and Smooth timeline; then the host's Developer section (Rewind).
+//! New question UI, Smooth timeline and Rune's own Snooze tabs; then the host's Developer section (Rewind).
 
 use opencode_i18n::t;
 use opencode_ui::popup::PopupHost;
@@ -30,12 +30,23 @@ fn toggle_readability(s: &mut dyn SettingsHost) {
     change_settings(s, |x| x.readability = Some(!x.readability()));
 }
 
+fn toggle_snooze_tabs(s: &mut dyn SettingsHost) {
+    change_settings(s, |x| x.snooze_tabs = Some(!x.snooze_tabs()));
+}
+
+fn toggle_justified_text(s: &mut dyn SettingsHost) {
+    change_settings(s, |x| x.justified_text = Some(!x.justified_text.unwrap_or(false)));
+}
+
 fn toggle_new_code_mode_timeline(s: &mut dyn SettingsHost) {
     change_settings(s, |x| x.new_code_mode_timeline = Some(!x.new_code_mode_timeline()));
 }
 
 fn toggle_new_navigation(s: &mut dyn SettingsHost, tx: &mut Tx) {
     let enable = !s.settings().new_navigation.enabled;
+    if enable && !s.settings().new_navigation.seeded {
+        s.migrate_new_navigation();
+    }
     change_settings(s, |x| {
         if enable && !x.new_navigation.seeded {
             x.new_navigation = crate::new_navigation::seed(
@@ -149,7 +160,30 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                 switch(p, "readability-switch", st.readability()).on_press(|s: &mut H| toggle_readability(s)),
             ),
         ),
+        (
+            "settings-snooze-tabs",
+            setting(
+                p,
+                "settings-snooze-tabs",
+                t!("rune.settings.experimental.row.snoozeTabs.title"),
+                t!("rune.settings.experimental.row.snoozeTabs.description"),
+                switch(p, "snooze-tabs-switch", st.snooze_tabs()).on_press(|s: &mut H| toggle_snooze_tabs(s)),
+            ),
+        ),
     ]);
+    // A choice inside High-readability, set in under it while it's on.
+    if st.readability() {
+        rows.push((
+            "settings-justified-text",
+            col().w_full().pl(24.0).child(setting(
+                p,
+                "settings-justified-text",
+                t!("rune.settings.experimental.row.justifiedText.title"),
+                t!("rune.settings.experimental.row.justifiedText.description"),
+                switch(p, "justified-text-switch", st.justified_text()).on_press(|s: &mut H| toggle_justified_text(s)),
+            )),
+        ));
+    }
     if !crate::question_composer_available() {
         rows.retain(|(id, _)| *id != "settings-question-composer");
     }

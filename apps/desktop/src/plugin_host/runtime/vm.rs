@@ -77,9 +77,14 @@ pub fn invoke_in_vm(vm_id: u64, f: &JsFn, args: &[Data]) -> Result<Data, String>
 /// The options every plugin half's script runs with.
 pub fn options(half: Rc<Half>) -> ScriptOptions {
     let kind = half.kind;
+    let strict_props = cfg!(debug_assertions)
+        || crate::flag("--plugin-hot")
+        || half.tier == crate::plugin_host::Tier::Dev;
     let log_half = half.clone();
     let around_half = half.clone();
     let mut options = ScriptOptions::new()
+        .with_ui(kind == Kind::Window)
+        .strict_props(strict_props)
         .palette(Rc::new(palette))
         .shadows(Rc::new(shadows))
         .text(TextStyle::new(13.0, 440.0), [440.0, 530.0, 600.0, 700.0])
@@ -93,8 +98,10 @@ pub fn options(half: Rc<Half>) -> ScriptOptions {
             }
             console::push(&log_half.id, level, line)
         });
-    for node in ui::nodes::all() {
-        options = options.node(node);
+    if kind == Kind::Window {
+        for node in ui::nodes::all() {
+            options = options.node(node);
+        }
     }
     options
 }

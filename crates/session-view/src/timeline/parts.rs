@@ -143,8 +143,10 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         );
     }
     let ink = if pending { p.muted } else { p.text };
-    // Mentions read as badges; a badge copies as its text.
-    let (shown, badges, links, paths) = crate::user_parts::bubble_badges(s, p, id, body);
+    // Mentions read as badges (copying as their text); plain http(s) URLs become clickable links
+    // (`packages/session-ui/src/message/message-content.tsx` `CurrentHighlightedText`,
+    // `packages/session-ui/src/components/message-part.css:195-213`).
+    let (shown, badges, spans, links, paths) = crate::user_parts::bubble_badges(s, p, id, body, ink);
     let highlights = if !pending { s.find_text_highlights(p, &format!("u-{id}")) } else { Vec::new() };
     // File and folder badges, and (when the prompt contains RTL text) the paths, calls, flags
     // and file names typed around them, each keep their own left-to-right order in the line.
@@ -159,6 +161,9 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         Vec::new()
     };
     let mut words = text(shown.clone()).key(format!("text-{id}")).font(crate::style::bubble_font(p.dark)).color(ink).wrap_anywhere().pills(badges).text_highlights(highlights);
+    if !spans.is_empty() {
+        words = words.spans(spans);
+    }
     for r in paths.into_iter().chain(units) {
         words = words.isolate(r, rune::Direction::Ltr);
     }
@@ -166,19 +171,30 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         for link in links {
             words = words.link(link);
         }
+        let msg_session = (!session.is_empty()).then(|| session.to_owned());
+        let msg_id = id.to_owned();
         words = words
             .on_link(|s: &mut S, link: &str, tx: &mut Tx| {
-                // A chip, not an address: a middle click on it does nothing.
-                if tx.button() == rune::PointerButton::Middle {
-                    return;
-                }
                 if let Some(sid) = crate::user_parts::session_of_link(link) {
-                    s.open_session(sid, tx);
+                    // A chip, not an address: a middle click on it does nothing.
+                    if tx.button() != rune::PointerButton::Middle {
+                        s.open_session(sid, tx);
+                    }
+                } else {
+                    tx.instant();
+                    s.open_link(link, tx);
                 }
             })
-            .on_link_secondary(|s: &mut S, link: &str, press, tx: &mut Tx| {
+            .on_link_secondary(move |s: &mut S, link: &str, press, tx: &mut Tx| {
                 if let Some(sid) = crate::user_parts::session_of_link(link) {
                     s.session_chip_menu(sid, press, tx);
+                } else if !s.reply_link_menu(link, press, tx) {
+                    let at = crate::images::menu::MenuAt {
+                        session: msg_session.clone().or_else(|| s.active_session_id().map(str::to_owned)),
+                        message: Some(msg_id.clone()),
+                        image: None,
+                    };
+                    s.context_menu(at, press, tx);
                 }
             });
     }
@@ -336,7 +352,44 @@ pub fn latest_copy_message<S: TimelineHost>(s: &S, t: &Transcript) -> Option<usi
 /// than default, with no separator), then how long the turn took, from its prompt to its last
 /// finished step (`SessionTurn.duration`), as "1s" or "1m 5s", then its tokens per second
 /// once every step has streamed (`SessionTurn.tokensPerSecond`), as "42.0 tok/s".
-pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize) -> Vec<(String, bool)> {
+/// Relative age without falling back to a date (`relativeAge`, `relative-time.ts:29-45`, `opencode#67995`).
+fn relative_age(at_ms: i64, now_ms: i64) -> String {
+    use opencode_i18n::date::{Unit, relative};
+    const MINUTE: i64 = 60_000;
+    const HOUR: i64 = 60 * MINUTE;
+    const DAY: i64 = 24 * HOUR;
+    const WEEK: i64 = 7 * DAY;
+    const MONTH: i64 = 30 * DAY;
+    const YEAR: i64 = 365 * DAY;
+    let elapsed = (now_ms - at_ms).max(0);
+    if elapsed < MINUTE {
+        opencode_i18n::t!("ui.message.time.justNow").to_owned()
+    } else if elapsed < HOUR {
+        relative(-(elapsed / MINUTE), Unit::Minute)
+    } else if elapsed < DAY {
+        relative(-(elapsed / HOUR), Unit::Hour)
+    } else if elapsed < WEEK {
+        relative(-(elapsed / DAY), Unit::Day)
+    } else if elapsed < MONTH {
+        relative(-(elapsed / WEEK), Unit::Week)
+    } else if elapsed < YEAR {
+        relative(-(elapsed / MONTH).min(11), Unit::Month)
+    } else {
+        relative(-(elapsed / YEAR), Unit::Year)
+    }
+}
+
+/// Sent-time tooltip on response duration (`SentTimeTooltip`, `message-content.tsx:130-163`, `opencode#67995`).
+fn sent_time_tooltip(at_ms: i64, now_ms: i64) -> String {
+    let rel = relative_age(at_ms, now_ms);
+    let abs = opencode_i18n::date::format(
+        opencode_i18n::date::Style::MonthDayYearTime,
+        crate::turn_errors::moment(rune::LocalTime::at(at_ms)),
+    );
+    format!("{rel} \u{00b7} {abs}")
+}
+
+pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize) -> Vec<(String, bool, Option<String>)> {
     let mut items = Vec::new();
     let model = t.messages[..=message].iter().rev().find_map(|m| match m {
         Message::Assistant(a) => a.model.clone(),
@@ -344,10 +397,10 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
     });
     // A narrow window leaves out the model (`message-content.tsx:1172`).
     if let Some(m) = model.filter(|m| (!m.id.is_empty() || !m.provider.is_empty()) && !crate::style::narrow()) {
-        items.push((s.model_name(&m), false));
+        items.push((s.model_name(&m), false, None));
         if !m.variant.is_empty() && m.variant != "default" {
             let mut v = m.variant.chars();
-            items.push((v.next().map(|c| c.to_uppercase().chain(v).collect()).unwrap_or_default(), true));
+            items.push((v.next().map(|c| c.to_uppercase().chain(v).collect()).unwrap_or_default(), true, None));
         }
     }
     let prompt = t.messages[..message].iter().rposition(|m| matches!(m, Message::User { .. } | Message::Note { .. }));
@@ -368,6 +421,7 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
     });
     if let (Some(done), Some(from)) = (done, started.or(first_step)) {
         let total = ((done - from).max(0) as f64 / 1000.0).round() as i64;
+        let tip = (done > 0).then(|| sent_time_tooltip(done, s.now_ms()));
         items.push((
             if total < 60 {
                 opencode_i18n::t!("ui.message.duration.seconds", count = opencode_i18n::integer(total))
@@ -375,6 +429,7 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
                 opencode_i18n::t!("ui.message.duration.minutesSeconds", minutes = opencode_i18n::integer(total / 60), seconds = opencode_i18n::integer(total % 60))
             },
             false,
+            tip,
         ));
     }
     // The turn's tokens per second through its last step (`session-timeline-row.tsx:550-564`), to
@@ -382,7 +437,7 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
     // `routes/session/index.tsx:2065-2067`).
     let last = t.messages[message..end].iter().rposition(|m| matches!(m, Message::Assistant(_))).map_or(message, |n| message + n);
     if let Some(tps) = model::turn::tokens_per_second(&t.messages, last) {
-        items.push((opencode_i18n::t!("ui.message.tokensPerSecond", value = opencode_i18n::fraction_digits(tps, 1, 1)), false));
+        items.push((opencode_i18n::t!("ui.message.tokensPerSecond", value = opencode_i18n::fraction_digits(tps, 1, 1)), false, None));
     }
     items
 }

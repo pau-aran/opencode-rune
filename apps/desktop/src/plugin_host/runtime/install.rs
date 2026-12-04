@@ -172,7 +172,7 @@ pub fn dispatch(app: &mut App, event: Event, tx: &mut Tx) {
                 if app.plugins.find(&found.manifest.id).is_some_and(|i| app.plugins.list[i].tier == Tier::User) {
                     unload(app, &found.manifest.id);
                 }
-                boot::adopt_one(app, *found, None);
+                boot::adopt_one(app, *found, None, None);
                 boot::watch(app);
             }
             Effect::Unload(id) => {
