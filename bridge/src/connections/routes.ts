@@ -2,7 +2,7 @@
 // serves the browser tools: a Pi the bridge spawned proves its session with a token the bridge
 // derived for that session, so the bridge's own Basic auth does not apply under `/pi-rune/connections/`.
 //
-// A push that needs the person's approval answers `{ status: "confirm", id, title, message }`; the
+// A push that needs the person's approval answers `{ type: "confirm", id, title, message }`; the
 // extension asks with `ctx.ui.confirm` and posts the answer to `confirm`, which answers with the
 // push's outcome. What runs is the request the person saw: the extension sends only the answer.
 
@@ -16,14 +16,12 @@ import type { Catalog } from "./types";
 
 const AGENT_PREFIX = "/pi-rune/connections/";
 /** How long a push waits for the person's answer before it counts as declined. */
-export const CONFIRM_TIMEOUT_MS = 10 * 60_000;
+const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 
 export type PushReply = PushOutcome | ({ type: "confirm"; id: string } & ConfirmPrompt);
 
 type Pending = { sessionID: string; answer: (approved: boolean) => void; outcome: Promise<PushOutcome> };
 type Body = Record<string, unknown> & { cwd: string; connection?: unknown };
-
-export type Connections = ReturnType<typeof createConnections>;
 
 export function createConnections(stateDirectory?: string, catalog: Catalog = CATALOG) {
   const secret = randomBytes(32);
