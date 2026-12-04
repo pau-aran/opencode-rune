@@ -20,6 +20,8 @@ type AirflowClient = {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_LIMIT = 50;
+// A task log longer than this, as text, comes back as its last characters (where a failure shows).
+const MAX_LOG_CHARS = 64_000;
 
 export const airflowDriver: Driver = {
   async run(request: DriverRequest, context: DriverContext): Promise<DriverResult> {
@@ -181,7 +183,7 @@ async function runPull(client: AirflowClient, args: Record<string, unknown>): Pr
     const log = await client.request("GET", `/dags/${enc(dagId!)}/dagRuns/${enc(runId!)}/taskInstances/${enc(taskId!)}/logs/${tryNumber}`, {
       accept: "application/json, text/plain;q=0.9",
     });
-    return { dag_id: dagId, dag_run_id: runId, task_id: taskId, try_number: tryNumber, log };
+    return { dag_id: dagId, dag_run_id: runId, task_id: taskId, try_number: tryNumber, ...capLog(log) };
   }
 
   if (kind === "xcom") {
@@ -354,4 +356,10 @@ class AirflowHttpError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function capLog(log: unknown): Record<string, unknown> {
+  const text = typeof log === "string" ? log : (JSON.stringify(log) ?? "");
+  if (text.length <= MAX_LOG_CHARS) return { log };
+  return { log: text.slice(-MAX_LOG_CHARS), log_truncated: true, log_chars: text.length };
 }

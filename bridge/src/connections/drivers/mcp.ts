@@ -14,6 +14,9 @@
 //   token       — Bearer token (optional)
 //   headers     — Extra HTTP headers (optional)
 //   timeout_ms  — Per-request timeout in ms (default 30_000)
+//
+// Both: read_tools — the tools `pull` may call (each must also be annotated `readOnlyHint: true`);
+// any other tool goes through push and its policy gate.
 
 import { resolve } from "node:path";
 import type { Driver, DriverContext, DriverRequest, DriverResult } from "../types";
@@ -21,6 +24,8 @@ import type { Driver, DriverContext, DriverRequest, DriverResult } from "../type
 const PROTOCOL_VERSION = "2025-03-26";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_PAGES = 20;
+// A pull or push result larger than this, as JSON, comes back cut to its first characters.
+const MAX_RESULT_CHARS = 64_000;
 
 type JsonRpcResponse = {
   jsonrpc?: string;
@@ -70,9 +75,9 @@ export const mcpDriver: Driver = {
         case "inspect":
           return { ok: true, data: await runInspect(transport, init, request.args) };
         case "pull":
-          return { ok: true, data: await runPull(transport, request.args) };
+          return { ok: true, data: capResult(await runPull(transport, request.config, request.args)) };
         case "push":
-          return { ok: true, data: await runPush(transport, request.args) };
+          return { ok: true, data: capResult(await runPush(transport, request.args)) };
       }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
@@ -122,7 +127,7 @@ async function runInspect(transport: McpTransport, init: InitializeResult, args:
   return found;
 }
 
-async function runPull(transport: McpTransport, args: Record<string, unknown>): Promise<unknown> {
+async function runPull(transport: McpTransport, config: Record<string, unknown>, args: Record<string, unknown>): Promise<unknown> {
   const resource = typeof args.resource === "string" ? args.resource.trim() : "";
   if (!resource) {
     throw new Error("MCP pull requires resource (an MCP resource URI like file://... or a read-only MCP tool name).");
@@ -134,8 +139,13 @@ async function runPull(transport: McpTransport, args: Record<string, unknown>): 
     return transport.request("resources/read", { uri });
   }
 
-  // Otherwise treat resource as a read-only MCP tool name. MCP assumes a tool without
-  // `readOnlyHint: true` may write, so only those marked read-only skip the push policy gate.
+  // Otherwise treat resource as a read-only MCP tool name. `readOnlyHint` is the server's claim, so
+  // only tools the connection lists in `read_tools` skip the push policy gate; MCP assumes a tool
+  // without `readOnlyHint: true` may write, so those must also carry it.
+  const readTools = Array.isArray(config.read_tools) ? config.read_tools : [];
+  if (!readTools.includes(resource)) {
+    throw new Error(`MCP tool ${JSON.stringify(resource)} is not in this connection's config.read_tools; use platform_push so the connection's policy gate applies.`);
+  }
   const tools = await listPaginated<McpTool>(transport, "tools/list", "tools");
   const meta = tools.find((tool) => tool.name === resource);
   if (meta?.annotations?.readOnlyHint !== true) {
@@ -446,6 +456,12 @@ function extractToolError(result: { content?: unknown[] }): string {
     .filter(Boolean)
     .join("\n")
     .trim();
+}
+
+function capResult(result: unknown): unknown {
+  const text = JSON.stringify(result);
+  if (text === undefined || text.length <= MAX_RESULT_CHARS) return result;
+  return { truncated: true, total_chars: text.length, text: text.slice(0, MAX_RESULT_CHARS) };
 }
 
 function formatRpcError(error: { code?: number; message?: string; data?: unknown }): string {

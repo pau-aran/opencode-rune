@@ -37,6 +37,7 @@ export const CATALOG: Catalog = {
       { name: "token", secret: true },
       { name: "headers" },
       { name: "timeout_ms" },
+      { name: "read_tools" },
     ],
     dryRun: false,
   },
