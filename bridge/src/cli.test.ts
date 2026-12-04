@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { discoverBridge, runSessionCli } from "./cli";
+import { discoverBridge, runConnectionsCli, runSessionCli } from "./cli";
 import { registerBridgeService } from "./service-registration";
 import { startBridgeServer } from "./server";
 
@@ -419,6 +419,33 @@ rl.on("line", line => {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("pi-rune connections", () => {
+  test("list reads the workspace file and push stays unapproved without --yes", async () => {
+    const root = await mkdtemp(join(tmpdir(), "pi-rune-connections-cli-"));
+    try {
+      await mkdir(join(root, ".pi-rune"), { recursive: true });
+      await writeFile(join(root, ".pi-rune", "connections.json"), JSON.stringify({ connections: [
+        { id: "ro", platform: "postgres", policy: "read-only" },
+        { id: "rw", platform: "airflow" },
+      ] }));
+      const out: string[] = [];
+      const err: string[] = [];
+      const io = { cwd: root, env: { XDG_STATE_HOME: join(root, "state") }, stdout: (text: string) => out.push(text), stderr: (text: string) => err.push(text) };
+
+      expect(await runConnectionsCli(["list"], io)).toBe(0);
+      expect(JSON.parse(out.join("")).connections.map((entry: { id: string }) => entry.id)).toEqual(["ro", "rw"]);
+
+      expect(await runConnectionsCli(["push", "ro", "--action", "sql", "--payload", "DROP TABLE t"], io)).toBe(1);
+      expect(err.at(-1)).toContain("push_denied");
+      expect(await runConnectionsCli(["push", "ro"], io)).toBe(2);
+      expect(await runConnectionsCli(["inspect", "missing"], io)).toBe(1);
+      expect(err.at(-1)).toContain("unknown_connection");
+    } finally {
       await rm(root, { recursive: true, force: true });
     }
   });

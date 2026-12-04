@@ -1,0 +1,59 @@
+# Connections
+
+The platform connection registry the plan (`connections-plan.md`) describes. Code: `src/connections/`.
+
+## Config
+
+`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names), with `<workspace>/.pi-rune/connections.json` merged on top by `id`. A project `config` replaces the whole config; it cannot redirect inherited credentials by overriding only an endpoint. A project may keep or tighten the global policy for the same ID, not relax it. Fix invalid config reported by `list` before invoking drivers:
+
+```json
+{ "connections": [
+  { "id": "warehouse-dev", "platform": "postgres", "stage": "warehouse", "env": "dev", "policy": "confirm-writes",
+    "config": { "host_port": "localhost:5432", "database": "analytics", "username": "me", "password": "${PGPASSWORD}" } }
+] }
+```
+
+`env` defaults to `dev`, `policy` to `confirm-writes`. `${NAME}` is filled from the environment only when a driver runs; a missing variable fails the call.
+
+## Flow
+
+- **Agent:** `extension.ts` (passed to every Pi with `--extension`) registers `connections_list`, `platform_inspect`, `platform_pull` and `platform_push`, active only while the workspace has connections. They call `POST /pi-rune/connections/{list,run,push,confirm}` with the session's token (`routes.ts`), as the browser tools do.
+- **CLI:** `pi-rune connections list|test|inspect|pull|push` runs in its own process, with no bridge. A `confirm-writes` push needs `--yes`, which is refused inside a Pi session (`PI_RUNE_SESSION_ID` set): there the person approves through `platform_push`.
+- **Push gate:** `policy.ts`, an explicit state machine (`stepGate`). `read-only` denies, `full` runs, `confirm-writes` runs the driver's dry run when it has one and asks the person: through the bridge, the push answers `{ type: "confirm", id, title, message }`, the extension calls `ctx.ui.confirm`, and `confirm { id, approved }` resumes the same request. Executed pushes append a redacted line to `<state>/pi-rune/connections-audit.jsonl`.
+
+## Adding a driver
+
+1. Write the driver:
+   - Python: `src/connections/drivers/python/<platform>.py` reads `{ op, connection, config, args }` from stdin and prints `{ ok, data }` or `{ ok: false, error }` as its **last** stdout line. Subclass `Driver` (`base.py`), or `SqlDriver` (`sql_base.py`) for a SQLAlchemy database, and end with `serve(MyDriver)` (`protocol.py`): it handles the envelope, strict JSON and errors (raise `DriverError` for a message the person can act on). Add every `.py` file it needs to `PYTHON_SOURCES` in `runner.ts` (a compiled bridge writes them to `<state>/pi-rune/connections/python/`).
+   - TypeScript: `src/connections/drivers/<platform>.ts` default-exports a `Driver` (`types.ts`).
+2. Add the platform's entry to `CATALOG` in `catalog.ts`: `driver` (`{ kind: "python", script, deps }` or `{ kind: "ts", load: () => import(...).then((m) => m.default) }`), its config `fields` and whether `push` supports `dry_run`.
+
+Operations and their `args`:
+
+| op | args |
+|---|---|
+| `test` | `{}` |
+| `inspect` | `{ target?, limit? }` |
+| `pull` | `{ query?, resource?, limit?, output_file? }` |
+| `push` | `{ action, payload, dry_run }`; `dry_run: true` must write nothing |
+
+Drivers run with the workspace as their working directory and the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply.
+
+## Python drivers
+
+- **Pull results** (`base.py` `table_result`): up to 100 rows and 64 KB answer inline as `{ columns, row_count, rows }`. Larger results, or any pull with `output_file` (a `.parquet` or `.csv` path inside the workspace), spill to a file and answer `{ file, columns, row_count, preview_rows }`; the default file is `.pi-rune/data/<connection>-<time>.parquet`. Spill files and downloads do not overwrite existing files; previews are byte-capped. `limit` caps the rows read (default 100,000) and `truncated: true` says it cut.
+- **SQL** (`sql_base.py`): `inspect` lists schemas, a schema's tables and views, or describes `schema.table`. `pull` runs one read-only statement (`select`, `with`, `show`, `describe`, `values`, `table`) or samples `resource` (a table), in a transaction that is never committed. `push` takes `action: "sql"` and the SQL text (one or more statements) as `payload`, run in one transaction; its dry run `EXPLAIN`s each statement and shows the ones `EXPLAIN` does not cover (DDL) unchecked.
+- **Postgres** (`postgres.py`, psycopg 3): config `host_port`, `database`, `username`, `password` (or libpq's `PGPASSWORD` / `~/.pgpass`), or `sqlalchemy_uri`; `options` go to SQLAlchemy's `create_engine`. Pulls and push previews run in `READ ONLY` transactions, even if the configured engine uses autocommit. `inspect` without a target also lists the server's databases.
+- **S3** (`s3.py`, boto3): config `aws_profile` (named or SSO profile; run `aws sso login` first), or `aws_access_key_id` / `aws_secret_access_key` / `aws_session_token`, else boto3's default chain; `aws_role` (an ARN, or a list of ARNs / `{ RoleArn, ExternalId }` assumed in turn), `aws_region`, `aws_endpoint_url` (S3-compatible servers), `bucket` (default bucket, so keys need no `s3://`). `inspect` lists buckets, a prefix's prefixes and objects, or describes an object (Parquet: schema and row count, read with ranged GETs). `pull` samples a Parquet or CSV object as rows; other objects download into the workspace with a text preview. `push` actions `put_object { key, file | content, content_type? }`, `copy_object { source, destination }`, `delete_object { key }`; the dry run checks the objects and says whether it overwrites.
+- **dbt** (`dbt.py`, the person's own `dbt` CLI): config `project_dir` (default the workspace), `profiles_dir`, `profile`, `target`, `dbt_bin` (path or argument list; default `dbt`). `test` runs `dbt debug`. `inspect` summarises `target/manifest.json` (running `dbt parse` when missing) or describes a node: relation, columns (typed from `catalog.json` when present), parents, children, tests and SQL. `pull` with `resource: "run_results"` summarises the last run; any other resource names a node and reads its compiled SQL from existing artifacts. Pull never runs `dbt compile`, because project macros can execute SQL during compilation. `push` actions `run`, `test`, `build` (or `dbt_run`, …) with a selection payload (`"orders+"` or `{ select, exclude, full_refresh, vars }`); the dry run lists the nodes it would run (`dbt ls`).
+- **Snowflake** (`snowflake_driver.py`, snowflake-sqlalchemy; not `snowflake.py`, which would shadow the `snowflake` package): config `account_id` (required), `username`, `authentication_type` (default `EXTERNAL_BROWSER_AUTHENTICATOR`: the person's SSO in their browser, cached by the connector between runs; also `DEFAULT_AUTHENTICATOR` with `password`, `KEY_PAIR_AUTHENTICATOR` with `private_key_path` or `private_key` and `private_key_password`, `OAUTH_AUTHENTICATOR_TOKEN` with `token`, `WORKLOAD_IDENTITY_AUTHENTICATOR`), `warehouse`, `role`, `database`, `schema`, `options`. `inspect` without a target also lists databases. Snowflake has no read-only transactions; the bridge's SQL checks are not a substitute for provider permissions. DDL in a push commits as it runs. The dry run is `EXPLAIN USING TEXT`.
+- **BigQuery** (`bigquery.py`, google-cloud-bigquery): the person's Application Default Credentials (`gcloud auth application-default login` or `GOOGLE_APPLICATION_CREDENTIALS`). Config `project_id` (default: the credentials' project), `location`, `maximum_bytes_billed`. `inspect` lists datasets, a dataset's tables, or describes `dataset.table` / `project.dataset.table`. A `query` pull is dry-run first, must be a `SELECT`, and answers with `estimated_bytes_processed`; a `resource` pull reads table rows without a query job. A push dry run is BigQuery's own (statement type and bytes estimate); its statements run one job each, with no transaction around them, so a failure names the ones that ran.
+- **Databricks** (`databricks_driver.py`, databricks-sqlalchemy + databricks-sdk; not `databricks.py`, which would shadow the `databricks` package): signs in like the Databricks CLI: `profile` (a `~/.databrickscfg` section), OAuth U2M (`databricks auth login`, or `auth_type: "external-browser"`), `token`, `client_id` + `client_secret`, or the `DATABRICKS_*` variables. Config `workspace_url` (or the profile's host), `warehouse_id` (needed for SQL), `catalog`, `schema`, `options`. `inspect` without a target also lists catalogs; `jobs` lists jobs, `jobs/<job_id>` describes one, `catalog.schema.table` runs `DESCRIBE TABLE`. `pull` with `resource: "runs/<run_id>"` returns a job run's status. `push` takes `sql`, or `run_job` with `{ job_id, job_parameters?, notebook_params?, … }`: its dry run shows the job, and the run answers with its `run_id` without waiting.
+- `src/connections/drivers/python/warehouses.test.ts` runs these three drivers' offline checks through uv when `PI_RUNE_TEST_WAREHOUSE_DRIVERS=1`.
+
+## TypeScript drivers
+
+- **Airflow** (`drivers/airflow.ts`, REST API v1 or v2): config `base_url` (required), `api_version` (`v1`, `v2`, default `auto`: from `base_url`'s `/api/vN` suffix, else probed), `token` (Bearer) or `username` / `password` (Basic), `headers`, `timeout_ms`. `test` reads the version and health. `inspect` lists DAGs, describes `<dag_id>` (tasks, recent runs) or `<dag_id>/<dag_run_id>`. `pull` resources `runs/<dag_id>[/<run_id>]`, `logs/<dag_id>/<run_id>/<task_id>[/<try>]`, `xcom/<dag_id>/<run_id>/<task_id>[/<key>]`. `push` actions `trigger_dag`, `pause_dag`, `unpause_dag`, `clear_task_instances` with payload `{ dag_id, … }` (or the DAG id as a string); the dry run reads the DAG (Airflow's own for `clear_task_instances`).
+- **MCP** (`drivers/mcp.ts`, any MCP server): stdio config `command`, `args`, `env`, `cwd`; streamable-HTTP config `url`, `token`, `headers`; `transport` (`stdio` / `http`) picks one when both are set; `timeout_ms`. Each call opens a fresh MCP session (a stdio server starts and stops with it). `inspect` lists tools (and resources and prompts when the server has them), `tools` / `resources` / `prompts`, or describes one tool. `pull` reads a resource URI or calls a tool annotated `readOnlyHint: true` with `query` as its JSON arguments; any other tool goes through `push` (`action` the tool name, `payload` its arguments). MCP has no dry run, so `confirm-writes` asks without a preview.
+
+Only open trusted workspaces and connect to trusted servers. A workspace's `.pi-rune/connections.json` can name commands (`command`, `dbt_bin`) the drivers run. MCP read-only annotations are server claims, not permissions. The bridge's policy and approval prompts govern the tools' normal flow; they do not sandbox a local agent with shell access to the config, credentials, or session token. Use least-privilege provider credentials, especially for pulls on systems without native read-only transactions.
