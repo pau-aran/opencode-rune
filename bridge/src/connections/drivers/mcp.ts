@@ -221,11 +221,13 @@ function createStdioTransport(config: Record<string, unknown>, context: DriverCo
   }
 
   let nextId = 1;
-  let closed = false;
+  const lifetime = new AbortController();
   let stderrTail = "";
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 
-  const failAll = (reason: string) => {
+  const endTransport = (reason: string) => {
+    if (lifetime.signal.aborted) return;
+    lifetime.abort(new Error(reason));
     for (const [id, entry] of pending) {
       clearTimeout(entry.timer);
       entry.reject(new Error(reason));
@@ -278,25 +280,25 @@ function createStdioTransport(config: Record<string, unknown>, context: DriverCo
         }
       }
     } catch (error) {
-      failAll(`MCP stdio read error: ${error instanceof Error ? error.message : String(error)}`);
+      endTransport(`MCP stdio read error: ${error instanceof Error ? error.message : String(error)}`);
     }
   })();
 
   child.exited.then(async (code) => {
-    await stderrDone;
+    await Promise.all([stdoutDone, stderrDone]);
     const detail = stderrTail.trim();
-    failAll(detail ? `MCP server exited with code ${code}: ${detail}` : `MCP server exited with code ${code}.`);
+    endTransport(detail ? `MCP server exited with code ${code}: ${detail}` : `MCP server exited with code ${code}.`);
   });
 
   const onAbort = () => {
-    failAll("MCP request aborted.");
+    endTransport("MCP request aborted.");
     try { child.kill(); } catch { /* already dead */ }
   };
   context.signal?.addEventListener("abort", onAbort, { once: true });
 
   return {
     request<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T> {
-      if (closed) return Promise.reject(new Error("MCP stdio transport is closed."));
+      if (lifetime.signal.aborted) return Promise.reject(lifetime.signal.reason);
       if (context.signal?.aborted) return Promise.reject(new Error("MCP request aborted."));
       const id = nextId++;
       return new Promise<T>((resolvePromise, rejectPromise) => {
@@ -316,15 +318,13 @@ function createStdioTransport(config: Record<string, unknown>, context: DriverCo
       });
     },
     async notify(method: string, params?: Record<string, unknown>): Promise<void> {
-      if (closed) return;
+      lifetime.signal.throwIfAborted();
       const payload = JSON.stringify({ jsonrpc: "2.0", method, ...(params !== undefined ? { params } : {}) });
       child.stdin.write(`${payload}\n`);
     },
     async close(): Promise<void> {
-      if (closed) return;
-      closed = true;
       context.signal?.removeEventListener("abort", onAbort);
-      failAll("MCP stdio transport closed.");
+      endTransport("MCP stdio transport closed.");
       try { child.stdin.end(); } catch { /* ignore */ }
       try { child.kill(); } catch { /* ignore */ }
       await Promise.race([Promise.allSettled([child.exited, stdoutDone, stderrDone]), Bun.sleep(250)]);
