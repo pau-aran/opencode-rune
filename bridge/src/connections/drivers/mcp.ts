@@ -199,10 +199,17 @@ function createStdioTransport(config: Record<string, unknown>, context: DriverCo
   const command = typeof config.command === "string" ? config.command.trim() : "";
   if (!command) throw new Error("MCP stdio config requires config.command.");
   const args = Array.isArray(config.args) ? config.args.map((arg) => String(arg)) : [];
-  const extraEnv: Record<string, string> = {};
+  const inheritedKeys = ["PATH", "HOME", "USER", "LANG", "TMPDIR"];
+  if (process.platform === "win32") inheritedKeys.push("SYSTEMROOT", "APPDATA");
+  const env: Record<string, string> = {};
+  for (const key of inheritedKeys) {
+    const value = context.env[key];
+    // Like the MCP SDK's getDefaultEnvironment, do not pass exported shell functions.
+    if (value !== undefined && !value.startsWith("()")) env[key] = value;
+  }
   if (config.env && typeof config.env === "object" && !Array.isArray(config.env)) {
-    for (const [key, value] of Object.entries(config.env as Record<string, unknown>)) {
-      if (typeof value === "string") extraEnv[key] = value;
+    for (const [key, value] of Object.entries(config.env)) {
+      if (typeof value === "string") env[key] = value;
     }
   }
   const cwd = typeof config.cwd === "string" && config.cwd.trim() ? resolve(context.cwd, config.cwd.trim()) : context.cwd;
@@ -211,7 +218,7 @@ function createStdioTransport(config: Record<string, unknown>, context: DriverCo
   try {
     child = Bun.spawn([command, ...args], {
       cwd,
-      env: { ...context.env, ...extraEnv },
+      env,
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",

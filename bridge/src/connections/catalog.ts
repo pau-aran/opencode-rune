@@ -140,6 +140,6 @@ export function summarize(connection: Connection, catalog: Catalog = CATALOG): C
   const capabilities = !spec
     ? []
     : ["test", "inspect", "pull", ...(connection.policy === "read-only" ? [] : ["push"]), ...(spec.dryRun ? ["dry_run"] : [])];
-  const { id, platform, stage, env, policy } = connection;
-  return { id, platform, ...(stage ? { stage } : {}), env, policy, capabilities };
+  const { id, platform, stage, env, policy, policy_note } = connection;
+  return { id, platform, ...(stage ? { stage } : {}), env, policy, ...(policy_note ? { policy_note } : {}), capabilities };
 }

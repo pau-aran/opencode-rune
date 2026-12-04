@@ -109,12 +109,14 @@ pi-rune session stop <session-id>             # interrupt a running prompt
 
 # Data platform connections
 
-When the workspace has configured connections (`<state>/pi-rune/connections.json` and `<cwd>/.pi-rune/connections.json`), four tools reach them with the person's own credentials (SSO, cloud profiles, `~/.databrickscfg`, `${ENV_VAR}` references):
+When the workspace has configured connections (`<state>/pi-rune/connections.json` and `<cwd>/.pi-rune/connections.json`), four tools reach them with the person's own credentials (SSO, cloud profiles, `~/.databrickscfg`, `${ENV_VAR}` references in global config only):
 
 - `connections_list()`: each connection's `id`, `platform`, `stage`, `env` (`dev`, `prod`, …), `policy` and `capabilities`. Call it first; never guess an id.
 - `platform_inspect({ connection, target?, limit? })`: without `target`, the top level (schemas, datasets, buckets, DAGs, dbt models, MCP tools); with one, describes it (`schema`, `schema.table`, an S3 prefix or key, a DAG id, a dbt node, `jobs/<id>`, an MCP tool).
 - `platform_pull({ connection, query?, resource?, limit?, output_file? })`: read-only SQL in `query`, or a `resource` (a table to sample, `runs/…`, `logs/…`, an S3 key, `run_results`, a read-only MCP tool). Small results come back inline; larger ones, or any pull with `output_file` (`.parquet` / `.csv` inside the workspace), land in a file under `.pi-rune/data/` with a preview: read the file with your tools instead of pulling everything into chat.
 - `platform_push({ connection, action, payload, dry_run? })`: changes a system: `action: "sql"` with the SQL as `payload`, dbt `run` / `test` / `build` with a selection, Airflow `trigger_dag` / `pause_dag` / `unpause_dag` / `clear_task_instances`, S3 `put_object` / `copy_object` / `delete_object`, Databricks `run_job`, or an MCP tool name.
+
+Workspace-only connections are always `read-only`; list and inspect explain this in `policy_note`. A workspace override can tighten a global connection's policy but cannot change its `env` or `stage`. Put commands and credential endpoints in the global file, not the workspace file.
 
 The connection's policy gates every push:
 

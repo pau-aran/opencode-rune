@@ -4,7 +4,7 @@ The platform connection registry the plan (`connections-plan.md`) describes. Cod
 
 ## Config
 
-`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names), with `<workspace>/.pi-rune/connections.json` merged on top by `id`. A project `config` replaces the whole config; it cannot redirect inherited credentials by overriding only an endpoint. A project may keep or tighten the global policy for the same ID, not relax it. Fix invalid config reported by `list` before invoking drivers:
+`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names) holds the user's global connections. `<workspace>/.pi-rune/connections.json` merges on top by `id`. A project-only connection is always `read-only`. List includes a `policy_note` explaining why, and inspect returns `{ policy_note, data }` with the driver output in `data`. For a global ID, the project can tighten the policy, but `env` and `stage` come from the global entry. A project `config` replaces the whole config; omit it to keep the global config. Fix invalid config reported by `list` before invoking drivers:
 
 ```json
 { "connections": [
@@ -13,7 +13,19 @@ The platform connection registry the plan (`connections-plan.md`) describes. Cod
 ] }
 ```
 
-`env` defaults to `dev`, `policy` to `confirm-writes`. `${NAME}` is filled from the environment only when a driver runs; a missing variable fails the call.
+`env` defaults to `dev`, and global `policy` defaults to `confirm-writes`. Only global values may use `${NAME}`: the driver runner fills it from the environment and fails if the variable is missing. Project entries with `${...}` are rejected.
+
+Keys that select a command, control how it starts, or can redirect credentials are global-only:
+
+| Platform | Global-only `config` keys |
+|---|---|
+| Airflow | `base_url` |
+| MCP | `command`, `args`, `env`, `cwd`, `url` |
+| dbt | `dbt_bin`, `profiles_dir` |
+| Postgres | `host_port`, `sqlalchemy_uri`, `options` |
+| S3 | `aws_endpoint_url` |
+| Databricks | `workspace_url`, `options` |
+| Snowflake | `account_id`, `options`, `private_key_path` |
 
 ## Flow
 
@@ -37,7 +49,7 @@ Operations and their `args`:
 | `pull` | `{ query?, resource?, limit?, output_file? }` |
 | `push` | `{ action, payload, dry_run }`; `dry_run: true` must write nothing |
 
-Drivers run with the workspace as their working directory and the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply.
+Python drivers run in the workspace with the bridge's (or CLI's) environment, so the person's SSO, profiles and `~/.databrickscfg` apply. They run with `uv --no-config` so a workspace `uv.toml` cannot redirect package indexes. MCP stdio children inherit only `PATH`, `HOME`, `USER`, `LANG` and `TMPDIR` (plus `SYSTEMROOT` and `APPDATA` on Windows), with the global connection's `config.env` added on top.
 
 ## Python drivers
 
@@ -56,4 +68,4 @@ Drivers run with the workspace as their working directory and the bridge's (or C
 - **Airflow** (`drivers/airflow.ts`, REST API v1 or v2): config `base_url` (required), `api_version` (`v1`, `v2`, default `auto`: from `base_url`'s `/api/vN` suffix, else probed), `token` (Bearer) or `username` / `password` (Basic), `headers`, `timeout_ms`. `test` reads the version and health. `inspect` lists DAGs, describes `<dag_id>` (tasks, recent runs) or `<dag_id>/<dag_run_id>`. `pull` resources `runs/<dag_id>[/<run_id>]`, `logs/<dag_id>/<run_id>/<task_id>[/<try>]`, `xcom/<dag_id>/<run_id>/<task_id>[/<key>]`. `push` actions `trigger_dag`, `pause_dag`, `unpause_dag`, `clear_task_instances` with payload `{ dag_id, … }` (or the DAG id as a string); the dry run reads the DAG (Airflow's own for `clear_task_instances`).
 - **MCP** (`drivers/mcp.ts`, any MCP server): stdio config `command`, `args`, `env`, `cwd`; streamable-HTTP config `url`, `token`, `headers`; `transport` (`stdio` / `http`) picks one when both are set; `timeout_ms`. Each call opens a fresh MCP session (a stdio server starts and stops with it). `inspect` lists tools (and resources and prompts when the server has them), `tools` / `resources` / `prompts`, or describes one tool. `pull` reads a resource URI or calls a tool annotated `readOnlyHint: true` with `query` as its JSON arguments; any other tool goes through `push` (`action` the tool name, `payload` its arguments). MCP has no dry run, so `confirm-writes` asks without a preview.
 
-Only open trusted workspaces and connect to trusted servers. A workspace's `.pi-rune/connections.json` can name commands (`command`, `dbt_bin`) the drivers run. MCP read-only annotations are server claims, not permissions. The bridge's policy and approval prompts govern the tools' normal flow; they do not sandbox a local agent with shell access to the config, credentials, or session token. Use least-privilege provider credentials, especially for pulls on systems without native read-only transactions.
+Only open trusted workspaces and connect to trusted servers. These config restrictions do not sandbox workspace code such as dbt projects. MCP read-only annotations are server claims, not permissions. The bridge's policy and approval prompts govern the tools' normal flow; they do not sandbox a local agent with shell access to the config, credentials, or session token. Use least-privilege provider credentials, especially for pulls on systems without native read-only transactions.

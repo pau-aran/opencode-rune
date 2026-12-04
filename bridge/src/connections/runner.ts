@@ -1,5 +1,5 @@
 // Runs one operation of a connection's driver. Python drivers run as
-// `uv run --quiet --no-project --with <deps> <script>`: the request envelope `{ op, connection, config, args }`
+// `uv run --quiet --no-config --no-project --with <deps> <script>`: the request envelope `{ op, connection, config, args }`
 // goes to stdin and the last stdout line is the answer `{ ok, data, error }`. uv caches each
 // platform's environment, so the platforms' libraries never meet. TypeScript drivers (REST, MCP)
 // are called in process with the same envelope.
@@ -47,10 +47,18 @@ export async function runDriver(connection: Connection, op: Operation, args: Rec
   const request = { op, connection: connection.id, config: expanded.config, args };
   try {
     context.signal?.throwIfAborted();
-    if (spec.driver.kind === "ts") return await (await spec.driver.load()).run(request, context);
-    const script = join(pythonDirectory(context.stateDirectory), spec.driver.script);
-    const command = ["uv", "run", "--quiet", "--no-project", ...spec.driver.deps.flatMap((dep) => ["--with", dep]), script];
-    return await runProcess(command, JSON.stringify(request), context);
+    const { driver } = spec;
+    const result = driver.kind === "ts"
+      ? await (await driver.load()).run(request, context)
+      : await runProcess([
+        "uv", "run", "--quiet", "--no-config", "--no-project",
+        ...driver.deps.flatMap((dep) => ["--with", dep]),
+        join(pythonDirectory(context.stateDirectory), driver.script),
+      ], JSON.stringify(request), context);
+    if (op === "inspect" && connection.policy_note && result.ok) {
+      return { ok: true, data: { policy_note: connection.policy_note, data: result.data } };
+    }
+    return result;
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

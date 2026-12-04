@@ -14,13 +14,14 @@ export type Policy = (typeof POLICIES)[number];
 /** `dev`, `staging`, `prod`, …: shown to the person as a badge, not interpreted. */
 export type Env = string;
 
-/** One entry of a `connections.json`, after defaults. `config` may hold `${ENV_VAR}` references. */
+/** One entry of a `connections.json`, after defaults. Only global config may hold `${ENV_VAR}` references. */
 export type Connection = {
   id: string;
   platform: PlatformId;
   stage?: string;
   env: Env;
   policy: Policy;
+  policy_note?: string;
   config: Record<string, unknown>;
 };
 
@@ -56,6 +57,6 @@ export type PlatformSpec = {
 export type Catalog = Partial<Record<PlatformId, PlatformSpec>>;
 
 /** A connection as the agent and `pi-rune connections list` see it: no config, so no secrets. */
-export type ConnectionSummary = Pick<Connection, "id" | "platform" | "stage" | "env" | "policy"> & {
+export type ConnectionSummary = Pick<Connection, "id" | "platform" | "stage" | "env" | "policy" | "policy_note"> & {
   capabilities: string[];
 };
