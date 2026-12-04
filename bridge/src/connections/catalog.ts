@@ -72,6 +72,52 @@ export const CATALOG: Catalog = {
     ],
     dryRun: true,
   },
+  // DataHub `RecipeForm/snowflake.ts`, plus `database`, `schema`, `private_key_path`, `token`, `options`.
+  snowflake: {
+    label: "Snowflake",
+    driver: { kind: "python", script: "snowflake_driver.py", deps: ["sqlalchemy>=2", "snowflake-sqlalchemy", "sqlparse", "pyarrow"] },
+    fields: [
+      { name: "account_id", required: true },
+      { name: "username" },
+      { name: "authentication_type" },
+      { name: "warehouse" },
+      { name: "role" },
+      { name: "database" },
+      { name: "schema" },
+      { name: "password", secret: true },
+      { name: "private_key_path" },
+      { name: "private_key", secret: true },
+      { name: "private_key_password", secret: true },
+      { name: "token", secret: true },
+      { name: "options" },
+    ],
+    dryRun: true,
+  },
+  // DataHub `bigquery_v2/bigquery_config.py`; credentials are the person's `gcloud` Application Default Credentials.
+  bigquery: {
+    label: "BigQuery",
+    driver: { kind: "python", script: "bigquery.py", deps: ["google-cloud-bigquery", "sqlalchemy>=2", "sqlparse", "pyarrow"] },
+    fields: [{ name: "project_id" }, { name: "location" }, { name: "maximum_bytes_billed" }],
+    dryRun: true,
+  },
+  // DataHub `RecipeForm/unity_catalog.tsx`, plus `profile`, `auth_type`, `catalog`, `schema`, `options`.
+  databricks: {
+    label: "Databricks",
+    driver: { kind: "python", script: "databricks_driver.py", deps: ["sqlalchemy>=2", "databricks-sqlalchemy", "databricks-sdk", "sqlparse", "pyarrow"] },
+    fields: [
+      { name: "workspace_url" },
+      { name: "profile" },
+      { name: "auth_type" },
+      { name: "warehouse_id" },
+      { name: "catalog" },
+      { name: "schema" },
+      { name: "token", secret: true },
+      { name: "client_id" },
+      { name: "client_secret", secret: true },
+      { name: "options" },
+    ],
+    dryRun: true,
+  },
 };
 
 /** The config problems that stop a connection's driver from running: missing required fields. */

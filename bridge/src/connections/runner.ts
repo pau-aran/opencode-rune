@@ -8,10 +8,13 @@ import { join, resolve } from "node:path";
 import { isVirtualBunfsPath, writeFileIfChanged } from "../pi/rune-env";
 import { CATALOG, validateConfig } from "./catalog";
 import base from "./drivers/python/base.py" with { type: "text" };
+import bigquery from "./drivers/python/bigquery.py" with { type: "text" };
+import databricks from "./drivers/python/databricks_driver.py" with { type: "text" };
 import dbt from "./drivers/python/dbt.py" with { type: "text" };
 import postgres from "./drivers/python/postgres.py" with { type: "text" };
 import protocol from "./drivers/python/protocol.py" with { type: "text" };
 import s3 from "./drivers/python/s3.py" with { type: "text" };
+import snowflake from "./drivers/python/snowflake_driver.py" with { type: "text" };
 import sqlBase from "./drivers/python/sql_base.py" with { type: "text" };
 import { expandConfig } from "./store";
 import type { Catalog, Connection, DriverContext, DriverResult, Operation } from "./types";
@@ -20,7 +23,17 @@ import type { Catalog, Connection, DriverContext, DriverResult, Operation } from
  * The Python driver files by name, embedded so a compiled bridge can write them out to run them.
  * A driver unit adds its files here as `import x from "./drivers/python/x.py" with { type: "text" }`.
  */
-const PYTHON_SOURCES: Record<string, string> = { "protocol.py": protocol, "base.py": base, "sql_base.py": sqlBase, "postgres.py": postgres, "s3.py": s3, "dbt.py": dbt };
+const PYTHON_SOURCES: Record<string, string> = {
+  "protocol.py": protocol,
+  "base.py": base,
+  "sql_base.py": sqlBase,
+  "postgres.py": postgres,
+  "s3.py": s3,
+  "dbt.py": dbt,
+  "snowflake_driver.py": snowflake,
+  "bigquery.py": bigquery,
+  "databricks_driver.py": databricks,
+};
 
 export type RunContext = DriverContext & { stateDirectory?: string; catalog?: Catalog };
 
