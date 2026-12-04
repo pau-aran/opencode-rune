@@ -444,10 +444,14 @@ fn ends_with_code(src: &str) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Markdown
 
-/// Pi Rune: a reply's Markdown with its headings in the accent colour and its inline code in the
-/// string colour, as Pi's terminal colours them; official keeps both in the text colour.
+/// Pi Rune: with Pi colours, a reply's headings, inline code and links in the theme's colours
+/// for Pi's `mdHeading`, `mdCode` and `mdLink`; official keeps them in the text colour.
 fn reply_style(p: &Pal, width: f32) -> rune_kit::MarkdownStyle {
-    markdown_style(p, p.text, width).heading_color(p.accent).inline_code_text(p.syntax.string)
+    let style = markdown_style(p, p.text, width);
+    if !crate::pi_colors::on() {
+        return style;
+    }
+    style.heading_color(p.warning).inline_code_text(p.v2.text_code_accent).link(p.info)
 }
 
 pub fn markdown_view<S: TimelineHost>(p: &Pal, src: &str, fade: f32, streaming: bool) -> El {

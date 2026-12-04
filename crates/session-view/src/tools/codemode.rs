@@ -263,12 +263,7 @@ pub fn mcp_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let d = Display::of(s, cx, c, expandable);
     let id = format!("tool-{}", c.id);
     let called = opencode_i18n::t!("ui.timeline.codemode.called");
-    let title = if d.busy() {
-        crate::working::shimmer(s, p, called, UI, 0.0).key("title")
-    } else {
-        // Pi Rune: accent, as `tools::title`.
-        text(called).key("title").font(UI).color(p.accent)
-    };
+    let title = super::title(s, p, called, UI, d.phase);
     let mut words = row().key("words").gap(6.0).center_y().shrink().min_w(0.0).child(title);
     if split_tool_namespace(c.name).is_some() {
         words = words.child(crate::style::align_baseline(namespace_chip(p, c.name), UI, CHIP_FONT));
@@ -484,12 +479,7 @@ pub fn codemode_search_tool<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) 
     }
     let query = field(c.input, "query").map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
     let label = opencode_i18n::t!("ui.timeline.codemode.searchedTools");
-    let title = if d.busy() {
-        crate::working::shimmer(s, p, label, UI, 0.0).key("title")
-    } else {
-        // Pi Rune: accent, as `tools::title`.
-        text(label).key("title").font(UI).color(p.accent)
-    };
+    let title = super::title(s, p, label, UI, d.phase);
     let mut r = row().key(format!("tool-{}", c.id)).w_full().min_h(28.0).gap(6.0).center_y().child(title);
     if let Some(q) = query {
         r = r.child(readable(p, text(q).key("value").font(UI).color(p.text).truncate_fade()).shrink().min_w(0.0));
