@@ -35,6 +35,20 @@ export const CATALOG: Catalog = {
     ],
     dryRun: false,
   },
+  // DataHub `RecipeForm/postgres.ts`, plus `sqlalchemy_uri` and `options` from its `sql_config.py`.
+  postgres: {
+    label: "PostgreSQL",
+    driver: { kind: "python", script: "postgres.py", deps: ["sqlalchemy>=2", "psycopg[binary]>=3.1", "sqlparse", "pyarrow"] },
+    fields: [
+      { name: "host_port" },
+      { name: "database" },
+      { name: "username" },
+      { name: "password", secret: true },
+      { name: "sqlalchemy_uri", secret: true },
+      { name: "options" },
+    ],
+    dryRun: true,
+  },
 };
 
 /** The config problems that stop a connection's driver from running: missing required fields. */
