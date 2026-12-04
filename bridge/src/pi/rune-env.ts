@@ -112,7 +112,7 @@ export function createBridgeSpawnOptions(options: {
   };
 }
 
-function isVirtualBunfsPath(dir: string): boolean {
+export function isVirtualBunfsPath(dir: string): boolean {
   return dir.includes("$bunfs") || dir.includes("~BUN");
 }
 
@@ -127,7 +127,7 @@ function shellQuotePosix(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-function writeFileIfChanged(dir: string, target: string, content: string, mode: number): void {
+export function writeFileIfChanged(dir: string, target: string, content: string, mode: number): void {
   try {
     if (existsSync(target) && readFileSync(target, "utf8") === content) return;
     mkdirSync(dir, { recursive: true, mode: 0o700 });
