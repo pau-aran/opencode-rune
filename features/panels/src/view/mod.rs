@@ -14,10 +14,10 @@ use crate::host::PanelsHost;
 use crate::keys::closing_side_entry;
 use crate::resize::{ResizeEffect, ResizeEvent};
 use crate::state::{
-    CloseTabGuardEvent, ResolvedRegion, SPLIT_MIN_H, resolve_side_region, session_side_mut, side_mounted, side_open,
-    toggle_side_region,
+    CloseTabGuardEvent, ResolvedRegion, SPLIT_MIN_H, SideFit, resolve_side_region, session_side_mut, side_mounted,
+    side_open, toggle_side_region,
 };
-use crate::width::{SESSION_MIN_W, chat_width, chat_width_max, side_width, split_ratio};
+use crate::width::{SESSION_MIN_W, chat_width, chat_width_max, side_covers_row, side_fit, side_width, split_ratio};
 
 pub use crate::dock::{bottom_dock, bottom_reserve_height};
 pub use crate::menus::context_menus;
@@ -86,6 +86,19 @@ static LAYOUT_RIGHT_FULL: Icon = Icon {
     body: r#"<g transform="matrix(-1 0 0 1 20 0)"><path d="M2.917 2.916H7.917V17.083H2.917Z" fill="currentColor"/><path d="M2.917 2.916H17.084V17.083H2.917ZM7.917 2.916V17.083" stroke="currentColor" stroke-linecap="square"/></g>"#,
 };
 
+/// The full screen toggle's glyphs: arrows out to cover the row, arrows in to give it back.
+static PANEL_EXPAND: Icon = Icon {
+    name: "panel-expand",
+    view: 20.0,
+    body: r#"<path d="M11.667 3.333H16.667V8.333M8.333 16.667H3.333V11.667M16.667 3.333L11.25 8.75M3.333 16.667L8.75 11.25" stroke="currentColor" stroke-linecap="square"/>"#,
+};
+
+static PANEL_COLLAPSE: Icon = Icon {
+    name: "panel-collapse",
+    view: 20.0,
+    body: r#"<path d="M16.667 8.333H11.667V3.333M3.333 11.667H8.333V16.667M11.667 8.333L16.25 3.75M8.333 11.667L3.75 16.25" stroke="currentColor" stroke-linecap="square"/>"#,
+};
+
 /// Right-hand column of `Side` tabs, animated on `SIDE_SPRING`.
 ///
 /// A region: a keystroke elsewhere builds none of it, nor resolves its tabs (each panel's `list`).
@@ -140,7 +153,9 @@ fn side_region_in<H: PanelsHost + 'static>(
     let w = side_width(host, laid_w);
 
     let col_open = on_session && side_open(host);
-    let slot_w = if col_open { w + 8.0 } else { 0.0 };
+    // Covering the row, the column keeps the chat panel's start inset as its own.
+    let inset = if col_open && side_fit(host) == SideFit::Full { 8.0 } else { 0.0 };
+    let slot_w = if col_open { w + 8.0 + inset } else { 0.0 };
 
     let outer = el()
         .key("side-region")
@@ -174,7 +189,7 @@ fn side_region_in<H: PanelsHost + 'static>(
     };
     let mut column = col()
         .key("side-column")
-        .pin(Some(bleed), Some(layer_top), None, Some(col_bottom - (layer_top - top)))
+        .pin(Some(bleed + inset), Some(layer_top), None, Some(col_bottom - (layer_top - top)))
         .w(w)
         .paint_contained_self()
         .opacity(if col_open { 1.0 } else { 0.0 })
@@ -325,6 +340,30 @@ pub(crate) fn strip_toggle<H: PanelsHost + 'static>(host: &H, p: &Pal) -> Option
     Some(side_toggle_shell(host, p, false)?.on_press_tx(|s: &mut H, tx: &mut Tx| toggle_side_region(s, tx)))
 }
 
+/// The full screen toggle before [`strip_toggle`]: the side region covers the session row, the
+/// chat panel behind it, or gives the chat panel its width back.
+pub(crate) fn strip_fit_toggle<H: PanelsHost + 'static>(host: &H, p: &Pal) -> El {
+    let full = side_fit(host) == SideFit::Full;
+    let label = if full { opencode_i18n::t!("rune.panel.fullscreen.exit") } else { opencode_i18n::t!("rune.panel.fullscreen.enter") };
+    el().key("side-fit-toggle")
+        .role("button")
+        .label_static(label)
+        .checked(full)
+        .help(label)
+        .size(28.0, 28.0)
+        .radius(6.0)
+        .center()
+        .hover(p.hover)
+        .press(p.pressed)
+        .hover_motion(INSTANT, INSTANT)
+        .on_press(|s: &mut H| {
+            let Some(sid) = s.panel_session_id().map(str::to_owned) else { return };
+            let st = session_side_mut(s, &sid);
+            st.fit = st.fit.toggled();
+        })
+        .child(icon(if full { &PANEL_COLLAPSE } else { &PANEL_EXPAND }, 16.0).color(p.icon_muted))
+}
+
 /// Whether the open side region's first strip holds the toggle (it reserves the slot then).
 pub(crate) fn toggle_in_strip(host: &dyn PanelsHost) -> bool {
     side_open(host) && !host.stage_active()
@@ -378,7 +417,7 @@ fn side_toggle_shell(host: &dyn PanelsHost, p: &Pal, pinned: bool) -> Option<El>
 /// leaves the side region `SIDE_PANE_MIN_W`; the side region takes the rest. A double press
 /// does nothing, as Desktop's handle ignores one.
 pub fn resize_handle<H: PanelsHost + 'static>(host: &H, _p: &Pal, zoomed_w: f32) -> Option<El> {
-    if host.active_session_id().is_none() || host.settings_open() || !side_open(host) || zoomed_w <= 0.0 {
+    if host.active_session_id().is_none() || host.settings_open() || !side_open(host) || side_covers_row(host) || zoomed_w <= 0.0 {
         return None;
     }
     let x = (zoomed_w - side_width(host, zoomed_w) - 16.0).max(0.0);

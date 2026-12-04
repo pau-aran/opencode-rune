@@ -92,7 +92,8 @@ pub(super) fn tab_bar<H: PanelsHost + 'static>(
     // (`tab-strip-scroll.ts`).
     let slug = pane_slug(pane);
     let controls = pane == SessionPane::Bottom || reserve_toggle;
-    let room = pane_w - 24.0 - if controls { 36.0 } else { 0.0 } - 36.0;
+    let fit_toggle = reserve_toggle && super::toggle_in_strip(host);
+    let room = pane_w - 24.0 - if controls { 36.0 } else { 0.0 } - if fit_toggle { 36.0 } else { 0.0 } - 36.0;
     let new_natural = 10.0 + rune::text::measure(opencode_i18n::t!("session.tab.new"), &[], TAB_UI, None).0 + CLOSE_END;
     let focused = is_pane_focused(host, pane, entries, pane_active);
     let active_of = |e: &ResolvedEntry| shown_new_id.is_none() && pane_active == Some(e.key.as_str());
@@ -236,6 +237,9 @@ pub(super) fn tab_bar<H: PanelsHost + 'static>(
         // Reserves space at the end of the top tab bar for the floating `side-toggle` button (`size-7`).
         // While the region is open the toggle sits in it, in the strip's Tab order.
         let toggle = super::toggle_in_strip(host).then(|| super::strip_toggle(host, p)).flatten();
+        if fit_toggle {
+            bar = bar.child(super::strip_fit_toggle(host, p));
+        }
         bar = bar.child(el().key("side-toggle-slot").size(28.0, 28.0).children(toggle));
     }
 

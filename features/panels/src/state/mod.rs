@@ -50,6 +50,8 @@ pub struct SessionSideState {
     pub split_ratio: Option<f32>,
     /// The bottom pane's height.
     pub bottom_height: Option<f32>,
+    /// Whether the open side region sits beside the chat panel or covers the session row.
+    pub fit: SideFit,
 }
 
 impl Default for SessionSideState {
@@ -62,6 +64,25 @@ impl Default for SessionSideState {
             session_width: None,
             split_ratio: None,
             bottom_height: None,
+            fit: SideFit::Beside,
+        }
+    }
+}
+
+/// How an open side region shares the session row. A Pi Rune addition with no Desktop
+/// counterpart: `Full` hides the chat panel behind the side region until toggled back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SideFit {
+    #[default]
+    Beside,
+    Full,
+}
+
+impl SideFit {
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Beside => Self::Full,
+            Self::Full => Self::Beside,
         }
     }
 }

@@ -347,7 +347,11 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
         // `paint_contained` establishes its children's pixel grid. The painted frame is
         // itself inside <main> (shell.tsx:304), not the element establishing containment.
         // Keep its ring, shadow and clip on the same grid as the content they surround.
-        .child(row().key("main-content").grow(1.0).min_w(0.0).h_full().paint_contained(main).child(panel))
+        .child({
+            let content = row().key("main-content").grow(1.0).min_w(0.0).h_full().paint_contained(main).child(panel);
+            // A side region covering the row hides the chat panel from the pointer and the keyboard.
+            if crate::panels::width::side_covers_row(s) { content.inert() } else { content }
+        })
         .child(crate::panels::view::side_region(s, p, win_w, bottom_reserve, main, cx));
     if let Some(dock) = dock {
         root = root.child(
