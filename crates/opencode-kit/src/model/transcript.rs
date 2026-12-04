@@ -116,7 +116,7 @@ impl Transcript {
         // empty read (`packages/client/src/solid/data.ts:2210-2211`, `opencode#68097`).
         let reloaded: HashSet<String> = fresh
             .iter()
-            .filter_map(|m| matches!(m, Message::Assistant(_)).then(|| m.id().to_owned()))
+            .filter(|&m| matches!(m, Message::Assistant(_))).map(|m| m.id().to_owned())
             .collect();
         clear_streaming_messages(&reloaded);
         let mut changed = usize::MAX;

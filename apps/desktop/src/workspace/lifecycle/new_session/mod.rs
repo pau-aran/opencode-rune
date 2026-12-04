@@ -540,7 +540,7 @@ impl App {
         if self.session(session).is_none() {
             let id = session.to_owned();
             self.job(move |srv| {
-                let _ = srv.delete_session(&id);
+                srv.delete_session(&id).ok();
                 Box::new(|_, _| {})
             });
         }

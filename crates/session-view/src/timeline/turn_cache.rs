@@ -38,15 +38,13 @@ pub(super) fn rows<S: TimelineHost>(
     s: &S, t: &Transcript, out: &mut Vec<RowSpec>, steps: &[Entry],
     start: usize, end: usize, live: bool, detail: &Detail, script_diffs: bool, flatten: bool,
 ) {
-    let version = s.transcript_version(&t.session);
     // With grouped/hidden commentary, future calls can change placement before the suffix.
     // The ordinary fold remains the authority for those turns and for unversioned hosts.
-    if version.is_none() || steps.len() < CHUNK || end - start != steps.len()
-        || detail.placement(Category::Commentary) != Placement::Separate
-    {
-        return super::turn_rows(out, steps, start, end, live, detail, script_diffs, flatten);
-    }
-    let version = version.unwrap();
+    let version = match s.transcript_version(&t.session) {
+        Some(v) if steps.len() >= CHUNK && end - start == steps.len()
+            && detail.placement(Category::Commentary) == Placement::Separate => v,
+        _ => return super::turn_rows(out, steps, start, end, live, detail, script_diffs, flatten),
+    };
     let key = (t.session.clone(), t.messages[start].id().to_owned());
     let flags = (*detail, script_diffs, flatten, crate::scroller::device_scale().to_bits());
     let mut turn = TURNS.with_borrow_mut(|cache| cache.remove(&key))
