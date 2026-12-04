@@ -5,7 +5,7 @@ Repo root. Read `AGENTS.md` (repo root and `bridge/`), `ARCHITECTURE.md`, and th
 ## Goal
 Settings › Extensions › Plugins gets "Install from Git link…" beside "Install from folder…". The user pastes a link to a GitHub/GitLab (or any git) repository; the app clones it and installs the plugin it finds, through the same path as a folder install (replace confirmation, copy into `<data>/plugins/<id>`, trust prompt on adopt).
 
-The test case is a real private repo: `https://gitlab.example.com/<user>/pi-rune-jira.git`, whose plugin lives in `plugin/` (`plugin.toml` there, not at the root). A local copy is at `~/dev/work/pi-rune-jira` (read only; never push to it).
+The test case is a real private repo: `https://gitlab.example.com/<user>/<repo>.git`, whose plugin lives in `plugin/` (`plugin.toml` there, not at the root). A local copy is at `~/dev/<repo>` (read only; never push to it).
 
 ## Design (decided with the user)
 - Clone with the system `git` (`git clone --depth 1 [--branch <ref>] <url> <temp dir>`), never a Rust git library, so private repos use the user's own SSH keys / credential helper. No password handling in the app. `GIT_TERMINAL_PROMPT=0` so a missing login fails instead of hanging; show a plain message for auth failure, not found, and git missing from `PATH`.
@@ -18,7 +18,7 @@ The test case is a real private repo: `https://gitlab.example.com/<user>/pi-rune
 1. The link parser and the clone + find step (no UI yet), wired into the machine.
 2. The dialog and button in Settings › Extensions, plus a command-palette entry "Install plugin from Git link…" next to the existing install command; i18n strings in `crates/opencode-i18n/locales/rune/en.json`.
 3. **Update:** an installed plugin that came from a link shows "Update", which re-clones the recorded link and replaces it through the same path.
-4. End to end: install the Jira plugin from `https://gitlab.example.com/<user>/pi-rune-jira.git` (and from its `/-/tree/main/plugin` link) in a dev build with an isolated profile; also a public GitHub repo if you can find a small plugin, or a local bare repo (`file://`). Uninstall it again. If the GitLab clone needs credentials you don't have in this shell, say so and test with a `file://` copy of the local checkout instead.
+4. End to end: install the Jira plugin from `https://gitlab.example.com/<user>/<repo>.git` (and from its `/-/tree/main/plugin` link) in a dev build with an isolated profile; also a public GitHub repo if you can find a small plugin, or a local bare repo (`file://`). Uninstall it again. If the GitLab clone needs credentials you don't have in this shell, say so and test with a `file://` copy of the local checkout instead.
 
 ## Rules
 - Worktree `~/dev/stack/pi-rune-wt/plugin-install-git`, branch `feat/plugin-install-git`. `git push -u origin feat/plugin-install-git` after every unit. Never push `main`. Do not change git config.
