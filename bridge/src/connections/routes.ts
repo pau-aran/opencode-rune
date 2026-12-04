@@ -27,6 +27,7 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
   const secret = randomBytes(32);
   const token = (sessionID: string) => createHmac("sha256", secret).update(sessionID).digest("hex");
   const pending = new Map<string, Pending>();
+  const shutdown = new AbortController();
 
   function agentSession(request: Request): string | undefined {
     const sessionID = request.headers.get("x-pi-rune-session") ?? "";
@@ -53,33 +54,39 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
 
   function find(body: Body) {
     const loaded = loadConnections(body.cwd, stateDirectory);
+    if (loaded.errors.length) throw new Error(`Connections configuration is invalid: ${loaded.errors.join("; ")}`);
     const connection = loaded.connections.find((entry) => entry.id === body.connection);
     if (connection) return connection;
     const known = loaded.connections.map((entry) => entry.id).join(", ") || "none";
     throw new Error(`No connection ${JSON.stringify(body.connection)} (configured: ${known}).`);
   }
 
-  // The gate outlives the request that started it (the answer comes in `confirm`), so it takes no abort signal.
+  // Approval arrives in a second request, so the gate uses the server lifetime, not the first request's.
   async function push(body: Body, sessionID: string): Promise<PushReply> {
-    const asked = Promise.withResolvers<PushReply>();
-    const id = randomUUID();
-    const entry: Pending = { sessionID, answer: () => {}, outcome: Promise.resolve({ type: "declined" }) };
-    const confirm = (prompt: ConfirmPrompt) => new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => entry.answer(false), CONFIRM_TIMEOUT_MS);
-      entry.answer = (approved) => {
-        clearTimeout(timer);
-        pending.delete(id);
-        resolve(approved);
-      };
-      pending.set(id, entry);
-      asked.resolve({ type: "confirm", id, ...prompt });
-    });
     if (typeof body.action !== "string" || !body.action.trim() || (body.dry_run !== undefined && typeof body.dry_run !== "boolean")) {
       return { type: "denied", reason: "Expected a nonempty action and an optional boolean dry_run." };
     }
     const input = { action: body.action, payload: body.payload, dryRun: body.dry_run === true };
-    entry.outcome = gatedPush(find(body), input, { cwd: body.cwd, env: process.env, stateDirectory, catalog, sessionID, confirm });
-    return Promise.race([entry.outcome, asked.promise]);
+    const connection = find(body);
+    const asked = Promise.withResolvers<PushReply>();
+    const outcome = Promise.resolve().then(() => gatedPush(connection, input, {
+      cwd: body.cwd, env: process.env, stateDirectory, catalog, sessionID, signal: shutdown.signal,
+      confirm: (prompt: ConfirmPrompt) => {
+        if (shutdown.signal.aborted) return Promise.resolve(false);
+        const id = randomUUID();
+        const { promise, resolve } = Promise.withResolvers<boolean>();
+        const answer = (approved: boolean) => {
+          clearTimeout(timer);
+          pending.delete(id);
+          resolve(approved);
+        };
+        const timer = setTimeout(() => answer(false), CONFIRM_TIMEOUT_MS);
+        pending.set(id, { sessionID, answer, outcome });
+        asked.resolve({ type: "confirm", id, ...prompt });
+        return promise;
+      },
+    }));
+    return Promise.race([outcome, asked.promise]);
   }
 
   const routes: Route[] = [
@@ -119,6 +126,7 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
     /** The variables a spawned Pi needs to use `sessionID`'s connections. */
     agentEnv: (sessionID: string) => ({ PI_RUNE_CONNECTIONS_TOKEN: token(sessionID) }),
     close: () => {
+      shutdown.abort();
       for (const entry of pending.values()) entry.answer(false);
     },
   };

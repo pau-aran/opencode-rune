@@ -26,12 +26,12 @@ test("the workspace file merges on top of the global one by id, with defaults", 
     { id: "lake", platform: "s3", env: "prod", policy: "read-only" },
   ] }));
   await writeFile(join(cwd, ".pi-rune", "connections.json"), JSON.stringify({ connections: [
-    { id: "wh", env: "staging", config: { role: "ENGINEER" } },
+    { id: "wh", env: "staging", policy: "full", config: { role: "ENGINEER" } },
     { id: "bad", platform: "oracle" },
   ] }));
   const { connections, errors } = loadConnections(cwd, state, {});
   expect(connections).toEqual([
-    { id: "wh", platform: "snowflake", env: "staging", policy: "confirm-writes", config: { account_id: "${SNOWFLAKE_ACCOUNT}", role: "ENGINEER" } },
+    { id: "wh", platform: "snowflake", env: "staging", policy: "confirm-writes", config: { role: "ENGINEER" } },
     { id: "lake", platform: "s3", env: "prod", policy: "read-only", config: {} },
   ]);
   expect(errors).toHaveLength(1);

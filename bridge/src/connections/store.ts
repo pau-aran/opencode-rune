@@ -1,6 +1,7 @@
 // Where connections come from: the global `<stateDirectory>/connections.json` (or
 // `PI_RUNE_CONNECTIONS`), with the workspace's `<cwd>/.pi-rune/connections.json` merged on top by
-// `id`. Both files hold `{ "connections": [ … ] }`. Secrets stay out of them: a config value may
+// `id`. A project can replace a config, but not mix fields from different trust domains or relax a
+// global policy. Both files hold `{ "connections": [ … ] }`. A config value may
 // be a `${ENV_VAR}` reference, expanded only when a driver runs.
 
 import { readFileSync } from "node:fs";
@@ -25,7 +26,17 @@ export function loadConnections(cwd: string, stateDirectory: string | undefined,
         continue;
       }
       const base = merged.get(id);
-      merged.set(id, base ? { ...base, ...entry, config: { ...asRecord(base.config), ...asRecord(entry.config) } } : entry);
+      if (!base) {
+        merged.set(id, entry);
+        continue;
+      }
+      const next = { ...base, ...entry };
+      if (next.platform !== base.platform && !Object.hasOwn(entry, "config")) delete next.config;
+      const basePolicy = POLICIES.indexOf((base.policy ?? "confirm-writes") as Policy);
+      if (basePolicy >= 0 && POLICIES.indexOf(next.policy as Policy) > basePolicy) {
+        next.policy = POLICIES[basePolicy];
+      }
+      merged.set(id, next);
     }
   }
   const connections: Connection[] = [];
@@ -64,14 +75,19 @@ function readEntries(file: string, errors: string[]): Record<string, unknown>[] 
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") errors.push(`${file}: ${(error as Error).message}`);
     return [];
   }
+  let parsed: { connections?: unknown } | null;
   try {
-    const parsed = JSON.parse(text) as { connections?: unknown };
-    if (!Array.isArray(parsed?.connections)) throw new Error('expected { "connections": [ … ] }');
-    return parsed.connections.filter((entry): entry is Record<string, unknown> => isRecord(entry));
-  } catch (error) {
-    errors.push(`${file}: ${(error as Error).message}`);
+    parsed = JSON.parse(text);
+  } catch {
+    errors.push(`${file}: invalid JSON`);
     return [];
   }
+  if (!Array.isArray(parsed?.connections)) {
+    errors.push(`${file}: expected { "connections": [ … ] }`);
+    return [];
+  }
+  if (!parsed.connections.every(isRecord)) errors.push(`${file}: each connection must be an object`);
+  return parsed.connections.filter(isRecord);
 }
 
 function toConnection(entry: Record<string, unknown>): Connection | string {
@@ -81,10 +97,6 @@ function toConnection(entry: Record<string, unknown>): Connection | string {
   if (!POLICIES.includes(policy as Policy)) return `${id}: unknown policy ${JSON.stringify(policy)} (one of ${POLICIES.join(", ")})`;
   if (typeof env !== "string" || (stage !== undefined && typeof stage !== "string") || !isRecord(config)) return `${id}: env and stage must be strings, config an object`;
   return { id, platform: platform as PlatformId, ...(stage ? { stage } : {}), env, policy: policy as Policy, config };
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

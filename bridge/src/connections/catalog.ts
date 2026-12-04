@@ -1,3 +1,8 @@
+// Config fields adapted from DataHub (https://github.com/datahub-project/datahub), Apache License 2.0:
+// datahub-web-react/src/app/ingestV2/source/builder/RecipeForm/ and
+// metadata-ingestion/src/datahub/ingestion/source/ (specific files below).
+// Modified for Pi Rune: describe connection options without ingestion or form dependencies.
+
 // The platforms a connection can name, with their drivers and config fields. A driver unit adds
 // its platform here and its driver file under `drivers/` (Python files also go in `runner.ts`'s
 // `PYTHON_SOURCES`); nothing else changes.
@@ -123,7 +128,10 @@ export const CATALOG: Catalog = {
 /** The config problems that stop a connection's driver from running: missing required fields. */
 export function validateConfig(spec: PlatformSpec, config: Record<string, unknown>): string[] {
   return spec.fields
-    .filter((field) => field.required && (config[field.name] === undefined || config[field.name] === ""))
+    .filter(({ name, required }) => {
+      const value = config[name];
+      return required && (typeof value !== "string" || !value.trim());
+    })
     .map((field) => `Missing config.${field.name}`);
 }
 

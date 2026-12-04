@@ -572,8 +572,9 @@ export async function runConnectionsCli(args: string[], io: SessionCliIo = {}): 
     }
     if (!["test", "inspect", "pull", "push"].includes(subcommand)) throw new CliUsageError(`Unknown connections command: ${subcommand}`);
     if (positionals.length !== 1) throw new CliUsageError(`Usage: pi-rune connections ${subcommand} <id>`);
+    if (loaded.errors.length) throw new CliRuntimeError("invalid_connections_config", "Connections configuration is invalid", { errors: loaded.errors });
     const connection = loaded.connections.find((entry) => entry.id === positionals[0]);
-    if (!connection) throw new CliRuntimeError("unknown_connection", `No connection ${positionals[0]}`, { errors: loaded.errors });
+    if (!connection) throw new CliRuntimeError("unknown_connection", `No connection ${positionals[0]}`);
     const limit = parsePositiveIntFlag("--limit", values.limit);
     const context = { cwd, env, stateDirectory };
 
