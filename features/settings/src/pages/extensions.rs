@@ -27,6 +27,7 @@ use crate::jobs::{SettingsJob, SettingsRequest};
 mod mcp_catalog;
 
 pub use mcp_catalog::is_mcp_catalog_integration;
+pub(crate) use mcp_catalog::McpDisconnectTarget;
 
 /// A tab's label: 13 on 16 at 440.
 const TAB: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
@@ -39,6 +40,7 @@ pub struct State {
     pub skills: Option<Vec<SkillInfo>>,
     pub sources: ConsoleSources,
     pub updates: UpdateState,
+    mcp_disconnect: mcp_catalog::McpDisconnect,
     /// Servers whose `/api/plugin/{check,update}` answered 404/405/501; cleared on reconnect.
     pub unsupported_update_servers: HashSet<ServerKey>,
 }
@@ -52,6 +54,7 @@ impl Default for State {
             skills: None,
             sources: ConsoleSources::default(),
             updates: UpdateState::default(),
+            mcp_disconnect: mcp_catalog::McpDisconnect::default(),
             unsupported_update_servers: HashSet::new(),
         }
     }
@@ -67,6 +70,7 @@ pub fn load(s: &mut dyn SettingsHost) {
         st.plugins = None;
         st.skills = None;
         st.sources = ConsoleSources::default();
+        let _ = st.mcp_disconnect.step(mcp_catalog::McpDisconnectEvent::ServerChanged);
         let unsupported = st.unsupported_update_servers.contains(&key);
         let _ = plugin_update::step(&mut st.updates, UpdateEvent::ServerChanged { unsupported });
     }
@@ -159,6 +163,11 @@ pub fn on_server_reconnected(s: &mut dyn SettingsHost, server: &ServerKey) {
     if s.settings_open() && s.settings_pages().page == Page::Extensions && s.settings_pages().extensions.server == *server {
         load(s);
     }
+}
+
+/// Lands a completed catalog credential removal on the Extensions page.
+pub(crate) fn mcp_disconnect_settled(s: &mut dyn SettingsHost, target: McpDisconnectTarget, result: Result<(), String>, tx: &mut Tx) {
+    mcp_catalog::dispatch_mcp_disconnect(s, mcp_catalog::McpDisconnectEvent::Settled(target, result), tx);
 }
 
 fn select_tab(s: &mut dyn SettingsHost, tab: ExtensionsTab, tx: &mut Tx) {
@@ -338,7 +347,9 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
             let trailing = match st.sources.connect(&m.name) {
                 Some(connect_url) => console_connect_button::<H>(p, format!("settings-mcp-connect-{}", m.name), &m.name, connect_url),
                 None => {
-                    let ctl = s.mcp_row_trailing(p, dir, m);
+                    let ctl = row().gap(8.0).center_y()
+                        .children(mcp_catalog::mcp_disconnect_button(s, p, m))
+                        .child(s.mcp_row_trailing(p, dir, m));
                     if managed.is_some() {
                         row()
                             .label(format!("{}: {}", m.name, t!("settings.extensions.console.temporary")))

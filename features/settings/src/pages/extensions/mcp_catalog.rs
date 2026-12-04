@@ -1,15 +1,17 @@
 //! Built-in MCP entries, shown only when the server advertises the matching integration.
 
 use opencode_i18n::t;
-use opencode_kit::integration::{Integration, McpServer};
+use opencode_kit::integration::{Connection, Integration, McpServer};
 use opencode_ui::palette::{Pal, kit};
 use opencode_ui::widgets;
 use rune::{El, Tx, col, icon, text};
+use rune::machine::{Attempt, Seq};
 use rune_kit::{ButtonVariant, ControlSize};
 use rune_theme_opencode::icons as ic;
 
 use super::{BODY, NAME, catalog_with, extension_row};
 use crate::host::SettingsHost;
+use crate::jobs::{SettingsJob, SettingsRequest};
 
 struct CatalogMcp {
     server: &'static str,
@@ -59,6 +61,103 @@ pub(super) fn in_mcp_catalog(s: &dyn SettingsHost, server: &McpServer) -> bool {
         .is_some_and(|i| !i.connections.iter().any(|c| c.credential))
 }
 
+/// The credential in a regular list row, even if disabled or expired.
+pub(super) fn mcp_catalog_credential<'a>(s: &'a dyn SettingsHost, server: &McpServer) -> Option<&'a Connection> {
+    mcp_integration(s, catalog_mcp(server)?)?.connections.iter().find(|c| c.credential)
+}
+
+/// A pending credential deletion and its reply fence.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct McpDisconnectTarget {
+    pub credential: String,
+    attempt: Attempt,
+}
+
+#[derive(Default)]
+enum McpDisconnectState {
+    #[default]
+    Idle,
+    Removing(McpDisconnectTarget),
+}
+
+#[derive(Default)]
+pub(super) struct McpDisconnect {
+    state: McpDisconnectState,
+    issued: Seq,
+}
+
+pub(super) enum McpDisconnectEvent {
+    Requested(String),
+    Settled(McpDisconnectTarget, Result<(), String>),
+    ServerChanged,
+}
+
+pub(super) enum McpDisconnectEffect {
+    Remove(McpDisconnectTarget),
+    Refresh,
+    Failed(String),
+}
+
+impl McpDisconnect {
+    pub(super) fn step(&mut self, event: McpDisconnectEvent) -> Option<McpDisconnectEffect> {
+        match (&self.state, event) {
+            (McpDisconnectState::Idle, McpDisconnectEvent::Requested(credential)) => {
+                let target = McpDisconnectTarget { credential, attempt: self.issued.next() };
+                self.state = McpDisconnectState::Removing(target.clone());
+                Some(McpDisconnectEffect::Remove(target))
+            }
+            (McpDisconnectState::Removing(active), McpDisconnectEvent::Settled(target, result)) if *active == target => {
+                self.state = McpDisconnectState::Idle;
+                Some(match result {
+                    Ok(()) => McpDisconnectEffect::Refresh,
+                    Err(error) => McpDisconnectEffect::Failed(error),
+                })
+            }
+            (_, McpDisconnectEvent::ServerChanged) => {
+                self.state = McpDisconnectState::Idle;
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Runs a catalog credential removal or refreshes the list on completion.
+pub(super) fn dispatch_mcp_disconnect(s: &mut dyn SettingsHost, event: McpDisconnectEvent, tx: &mut Tx) {
+    match s.settings_pages_mut().extensions.mcp_disconnect.step(event) {
+        Some(McpDisconnectEffect::Remove(target)) => {
+            s.spawn_job(SettingsJob::ActiveServer(SettingsRequest::DisconnectMcp { target }));
+        }
+        Some(McpDisconnectEffect::Refresh) => {
+            let dir = s.settings_pages().extensions.active_dir.clone();
+            s.sync_catalogs(None);
+            s.sync_mcp("");
+            if let Some(dir) = dir.filter(|d| !d.is_empty()) {
+                s.sync_mcp(&dir);
+            }
+        }
+        Some(McpDisconnectEffect::Failed(error)) => s.toast_fail(t!("common.requestFailed").into(), error),
+        None => return,
+    }
+    tx.instant();
+}
+
+/// The quiet credential removal action beside the MCP switch, like the official MCP status actions.
+pub(super) fn mcp_disconnect_button<H: SettingsHost + 'static>(s: &H, p: &Pal, server: &McpServer) -> Option<El> {
+    let credential = mcp_catalog_credential(s, server)?.id.clone();
+    let disabled = !s.can_write() || matches!(s.settings_pages().extensions.mcp_disconnect.state, McpDisconnectState::Removing(_));
+    Some(widgets::button(t!("common.disconnect"), ButtonVariant::GhostMuted)
+        .control_size(ControlSize::Small)
+        .disabled(disabled)
+        .on_press_tx(move |s: &mut H, tx: &mut Tx| {
+            if s.can_write() {
+                dispatch_mcp_disconnect(s, McpDisconnectEvent::Requested(credential.clone()), tx);
+            }
+        })
+        .build(kit(p))
+        .key(format!("settings-mcp-catalog-disconnect-{}", server.name)))
+}
+
 /// Uses the list card and row rhythm from packages/app/src/settings/providers/extensions.tsx.
 pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, list: &[McpServer]) -> Option<El> {
     let entries: Vec<_> = MCP_CATALOG.iter().filter(|entry| list.iter().any(|m| {
@@ -69,7 +168,7 @@ pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, lis
     }
     let rows = entries.iter().copied().enumerate().map(|(index, entry)| {
         let connect = widgets::button(t!("common.connect"), ButtonVariant::GhostMuted)
-            .control_size(ControlSize::Regular)
+            .control_size(ControlSize::Small)
             .disabled(!s.can_write())
             .on_press_tx(move |s: &mut H, tx: &mut Tx| s.open_mcp_catalog_connect(entry.integration, tx))
             .build(kit(p))

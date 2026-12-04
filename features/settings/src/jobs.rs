@@ -70,6 +70,9 @@ pub enum SettingsRequest {
         id: String,
         name: String,
     },
+    DisconnectMcp {
+        target: extensions::McpDisconnectTarget,
+    },
     DisconnectProvider {
         id: String,
         name: String,
@@ -185,6 +188,10 @@ pub enum SettingsReply {
     },
     ProjectRenamed {
         result: Result<Option<Project>, WireError>,
+    },
+    McpDisconnected {
+        target: extensions::McpDisconnectTarget,
+        result: Result<(), String>,
     },
     ProviderDisconnected {
         name: String,
@@ -342,6 +349,10 @@ pub fn execute_request(srv: &Server, request: SettingsRequest) -> SettingsReply 
                 .write("PATCH", &path, Some(json!({ "name": name })))
                 .map(|v| parse_project(v.get("data").unwrap_or(&v)));
             SettingsReply::ProjectRenamed { result }
+        }
+        SettingsRequest::DisconnectMcp { target } => {
+            let result = srv.credential_remove(&target.credential);
+            SettingsReply::McpDisconnected { target, result }
         }
         SettingsRequest::DisconnectProvider { id, name } => {
             let result = srv.integration(&id, None).and_then(|i| {
@@ -546,6 +557,9 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 Ok(None) => {}
                 Err(e) => host.toast_failed_wire(t!("rune.settings.project.saveFailed").into(), &e),
             }
+        }
+        SettingsReply::McpDisconnected { target, result } => {
+            extensions::mcp_disconnect_settled(host, target, result, tx);
         }
         SettingsReply::ProviderDisconnected { name, result } => {
             match result {
