@@ -10,7 +10,11 @@
 (`gcloud auth application-default login`, or `GOOGLE_APPLICATION_CREDENTIALS`).
 
 Config: `project_id` (default: the credentials' project), `location`, `maximum_bytes_billed`
-(every query job fails rather than bill more).
+(every query job fails rather than bill more; default 10 GiB).
+
+BigQuery's own dry run is the read-only boundary of a pull: its `statement_type` must be `SELECT`
+(a multi-statement script is `SCRIPT`). The keyword check before it is only an early error; a
+read-only connection needs credentials granted only reads (e.g. BigQuery Data Viewer and Job User).
 
 - `inspect`: no target lists datasets; `dataset` lists its tables; `dataset.table` or
   `project.dataset.table` describes one (schema, partitioning, clustering, view SQL).
@@ -25,6 +29,8 @@ from typing import Any, Dict, List, Optional
 from base import DEFAULT_LIST_LIMIT, DEFAULT_PULL_LIMIT, Driver, DriverError, int_arg, table_result
 from protocol import serve
 from sql_base import SqlDriver, first_keyword, require_read_only, sql_push_statements
+
+DEFAULT_MAXIMUM_BYTES_BILLED = 10 * 1024**3
 
 
 class BigQueryDriver(Driver):
@@ -57,8 +63,7 @@ class BigQueryDriver(Driver):
 
         # A cached result would estimate 0 bytes.
         config = bigquery.QueryJobConfig(dry_run=dry_run, use_query_cache=not dry_run)
-        if self.config.get("maximum_bytes_billed"):
-            config.maximum_bytes_billed = int(self.config["maximum_bytes_billed"])
+        config.maximum_bytes_billed = int(self.config.get("maximum_bytes_billed") or DEFAULT_MAXIMUM_BYTES_BILLED)
         return config
 
     def dry_run(self, sql: str) -> Dict[str, Any]:

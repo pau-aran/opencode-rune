@@ -7,14 +7,17 @@
 # Modified for Pi Rune: one SQLAlchemy driver for the connection registry's test/inspect/pull/push,
 # without DataHub's config models, probe framework, emitters or telemetry.
 """The shared SQLAlchemy driver. A SQL platform's driver subclasses `SqlDriver` and sets `scheme`;
-it overrides `url()` for its own config, `begin_read_only()` when the database can enforce
-read-only transactions, and `explain()` when its dry run is not `EXPLAIN <statement>`.
+it overrides `url()` for its own config, `read_connection()` when the database can enforce
+read-only transactions, `read_rows()` when its DBAPI needs another way to run one statement, and
+`explain()` when its dry run is not `EXPLAIN <statement>`.
 
 - `test`: connects and runs `SELECT 1`.
 - `inspect`: no target lists schemas; a schema lists its tables and views; `schema.table` (or a
   table of the default schema) describes columns, keys, indexes, comment and view definition.
 - `pull`: one read-only statement (`query`) or a table sample (`resource`), in a transaction that
-  is always rolled back.
+  is always rolled back, its rows streamed up to `limit`. The keyword check (`require_read_only`)
+  is only an early, friendly error: the boundary is the database's own (a read-only transaction,
+  one statement per call) and, where it has none, read-scoped credentials.
 - `push`: action `sql`, payload the SQL text (one or more statements), run in one transaction.
   With `dry_run`, each statement is `EXPLAIN`ed instead; nothing is written.
 """
@@ -30,7 +33,11 @@ from base import DEFAULT_LIST_LIMIT, DEFAULT_PULL_LIMIT, Driver, DriverError, in
 # SQL as written: a DBAPI with `%s` placeholders must not read the `%` of `LIKE 'a%'` as one.
 AS_WRITTEN = {"no_parameters": True}
 
-# Statements a pull may run. A database that can also enforce it does so in `begin_read_only`.
+# The rows an `EXPLAIN` may answer.
+EXPLAIN_ROWS = 10_000
+
+# Statements a pull may run: an early error only. The database enforces read-only in
+# `read_connection` and `read_rows` where it can.
 READ_KEYWORDS = ("select", "with", "show", "describe", "desc", "values", "table")
 
 
@@ -130,8 +137,15 @@ class SqlDriver(Driver):
         """Open a connection for pulls and dry runs; use native read-only transactions when available."""
         return self.engine.connect()
 
+    def read_rows(self, conn: sa.engine.Connection, sql: str, count: int) -> Tuple[List[str], List[Tuple[Any, ...]]]:
+        """Run one read statement and fetch at most `count` rows, streamed where the DBAPI can."""
+        result = conn.exec_driver_sql(sql, execution_options={**AS_WRITTEN, "stream_results": True})
+        if not result.returns_rows:
+            raise DriverError("The statement returned no rows; changes go through push.")
+        return list(result.keys()), [tuple(row) for row in result.fetchmany(count)]
+
     def explain(self, conn: sa.engine.Connection, statement: str) -> Any:
-        rows = conn.exec_driver_sql(f"EXPLAIN {statement}", execution_options=AS_WRITTEN).fetchall()
+        _, rows = self.read_rows(conn, f"EXPLAIN {statement}", EXPLAIN_ROWS)
         if rows and len(rows[0]) == 1:
             return "\n".join(str(row[0]) for row in rows)
         return [json_value(list(row)) for row in rows]
@@ -197,15 +211,13 @@ class SqlDriver(Driver):
         # Never committed: closing the connection rolls the transaction back.
         with self.read_connection() as conn:
             if query:
-                result = conn.exec_driver_sql(str(query), execution_options=AS_WRITTEN)
+                columns, rows = self.read_rows(conn, str(query), limit + 1)
             else:
                 schema, _, name = str(resource).rpartition(".")
                 table = sa.Table(name, sa.MetaData(), schema=schema or None)
                 result = conn.execute(sa.select(sa.text("*")).select_from(table).limit(limit + 1))
-            if not result.returns_rows:
-                raise DriverError("The statement returned no rows; changes go through push.")
-            columns = list(result.keys())
-            rows = [tuple(row) for row in result.fetchmany(limit + 1)]
+                columns = list(result.keys())
+                rows = [tuple(row) for row in result.fetchmany(limit + 1)]
         return table_result(self.connection, self.cwd, columns, rows[:limit], len(rows) > limit, args.get("output_file"))
 
     def push(self, args: Dict[str, Any]) -> Any:

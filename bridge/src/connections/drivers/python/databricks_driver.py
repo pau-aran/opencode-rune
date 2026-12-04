@@ -16,7 +16,11 @@ environment's `DATABRICKS_*` variables also apply. Config: `workspace_url` (or t
 - `inspect`: no target also lists catalogs; `jobs` lists jobs and `jobs/<job_id>` describes one;
   `catalog.schema.table` is described with `DESCRIBE TABLE`; schemas and tables otherwise come from
   `config.catalog`.
-- `pull`: `resource: "runs/<run_id>"` is a job run's status.
+- `pull`: `resource: "runs/<run_id>"` is a job run's status. A SQL pull is one statement: the
+  warehouse runs one statement per `execute` (a `BEGIN ... END` script counts as one, and the
+  keyword check refuses it). Databricks has no read-only transactions, so the keyword check is only
+  an early error and a read-only connection needs credentials granted only reads (`SELECT`, `USE`,
+  `BROWSE`).
 - `push`: action `sql`, or `run_job` with `{ job_id, job_parameters?, ... }` (its dry run shows the
   job without running it; the run starts and its `run_id` comes back without waiting).
 
