@@ -373,6 +373,11 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
     fn sync_mcp(&mut self, dir: &str) {
         let _ = dir;
     }
+    /// Opens the integration's own methods and forms from the MCP catalog.
+    fn open_mcp_catalog_connect(&mut self, integration: &str, tx: &mut Tx) {
+        self.open_connect(Some(integration), true, tx);
+    }
+
     fn mcp_servers(&self, dir: &str) -> Option<&[McpServer]> {
         let _ = dir;
         None

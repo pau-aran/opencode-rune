@@ -39,6 +39,11 @@ const MCP_CATALOG: &[CatalogMcp] = &[
     },
 ];
 
+/// Whether an integration belongs to a built-in MCP, rather than a model provider.
+pub fn is_mcp_catalog_integration(integration: &str) -> bool {
+    MCP_CATALOG.iter().any(|entry| entry.integration == integration)
+}
+
 fn catalog_mcp(server: &McpServer) -> Option<&'static CatalogMcp> {
     MCP_CATALOG.iter().find(|entry| entry.server == server.name && server.integration.as_deref() == Some(entry.integration))
 }
@@ -66,7 +71,7 @@ pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, lis
         let connect = widgets::button(t!("common.connect"), ButtonVariant::GhostMuted)
             .control_size(ControlSize::Regular)
             .disabled(!s.can_write())
-            .on_press_tx(move |s: &mut H, tx: &mut Tx| s.open_connect(Some(entry.integration), true, tx))
+            .on_press_tx(move |s: &mut H, tx: &mut Tx| s.open_mcp_catalog_connect(entry.integration, tx))
             .build(kit(p))
             .key(format!("settings-mcp-catalog-connect-{}", entry.server));
         extension_row(

@@ -66,7 +66,7 @@ pub fn select(host: &mut dyn McpHost, name: &str, tx: &mut Tx) {
     let status = crate::servers(host, &dir).and_then(|l| l.iter().find(|m| m.name == name)).map(|m| m.status.clone());
     match status {
         Some(McpStatus::Failed(_)) => crate::open_detail(host, name),
-        st => crate::toggle_server(host, &dir, name, st != Some(McpStatus::Connected)),
+        st => crate::toggle_from_ui(host, &dir, name, st != Some(McpStatus::Connected), tx),
     }
 }
 

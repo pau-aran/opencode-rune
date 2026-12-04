@@ -9,6 +9,11 @@ impl App {
     /// Invalidates and schedules refreshes for server-scoped catalogs, slash commands, mentions,
     /// extensions, and terminal shell detection on `*.updated` / `credential.*` SSE events.
     pub(super) fn invalidate_catalogs_on_event(&mut self, ty: &str, data: &Value, mut tx: Option<&mut Tx>) -> bool {
+        // packages/app/src/settings/providers/extensions.tsx follows the synced MCP list.
+        if ty == "mcp.status.changed" {
+            self.refresh_mcp_lists();
+            return true;
+        }
         if !matches!(
             ty,
             "provider.updated"

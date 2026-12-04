@@ -302,6 +302,10 @@ impl SettingsHost for App {
         App::sync_mcp(self, dir);
     }
 
+    fn open_mcp_catalog_connect(&mut self, integration: &str, tx: &mut Tx) {
+        crate::connect::open_integration_connect(self, integration, tx);
+    }
+
     fn mcp_servers(&self, dir: &str) -> Option<&[McpServer]> {
         App::mcp_servers(self, dir)
     }

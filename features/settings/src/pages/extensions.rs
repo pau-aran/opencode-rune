@@ -26,6 +26,8 @@ use crate::jobs::{SettingsJob, SettingsRequest};
 
 mod mcp_catalog;
 
+pub use mcp_catalog::is_mcp_catalog_integration;
+
 /// A tab's label: 13 on 16 at 440.
 const TAB: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 

@@ -402,7 +402,7 @@ pub(crate) fn run_effect(host: &mut dyn ConnectHost, effect: Effect, scope: Opti
             let keys: Vec<String> = crate::connection_models(host, &provider).into_iter().map(|m| m.key).collect();
             host.reveal_models(&keys);
         }
-        Effect::Connected(_) => {}
+        Effect::Connected(integration) => host.on_integration_connected(&integration, tx),
         Effect::Toast(provider) => {
             let name = crate::provider_name(host, &provider);
             let description = if crate::connection_models(host, &provider).is_empty() {

@@ -381,6 +381,9 @@ pub trait ConnectHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + 
     /// Prepares the shell before opening the Connect dialog (e.g. closes pickers/manage models
     /// and blurs composer).
     fn before_dialog_open(&mut self) {}
+
+    /// Notifies the host when sign-in finishes, including integrations with no models.
+    fn on_integration_connected(&mut self, _integration: &str, _tx: &mut Tx) {}
     /// Restores composer focus after closing the Connect or Welcome dialog when appropriate.
     fn auto_focus_composer(&mut self, tx: &mut Tx) {
         let _ = tx;
@@ -418,16 +421,21 @@ pub(crate) fn apply_modal(host: &mut dyn ConnectHost, event: ModalEvent, tx: &mu
 /// Opens the dialog on its list, or on `provider`'s sign-in. From Settings it signs in at the
 /// server's default location; from the composer, in the composer's folder.
 pub fn open(host: &mut dyn ConnectHost, provider: Option<&str>, from_settings: bool, tx: &mut Tx) {
-    open_with(host, provider, from_settings, false, tx);
+    open_with(host, provider, from_settings, false, false, tx);
 }
 
 /// Opens the dialog directly on `provider`'s accounts step when it has any, as picking it from
 /// the provider list does (`DialogConnectProvider` `accounts: true`, `opencode#66848`).
 pub fn open_accounts(host: &mut dyn ConnectHost, provider: &str, from_settings: bool, tx: &mut Tx) {
-    open_with(host, Some(provider), from_settings, true, tx);
+    open_with(host, Some(provider), from_settings, true, false, tx);
 }
 
-fn open_with(host: &mut dyn ConnectHost, provider: Option<&str>, from_settings: bool, accounts_step: bool, tx: &mut Tx) {
+/// Opens an integration's sign-in at the server default, without a back link to model providers.
+pub fn open_integration_connect(host: &mut dyn ConnectHost, integration: &str, tx: &mut Tx) {
+    open_with(host, Some(integration), true, false, true, tx);
+}
+
+fn open_with(host: &mut dyn ConnectHost, provider: Option<&str>, from_settings: bool, accounts_step: bool, standalone: bool, tx: &mut Tx) {
     tx.instant();
     host.before_dialog_open();
     let server = host.server_key();
@@ -438,7 +446,7 @@ fn open_with(host: &mut dyn ConnectHost, provider: Option<&str>, from_settings: 
         host,
         ModalEvent::OpenDialog(Box::new(Open {
             server,
-            dialog: Dialog::default(),
+            dialog: Dialog { standalone, ..Dialog::default() },
             auth_host,
             dir: dir.clone(),
             scope,
