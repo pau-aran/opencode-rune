@@ -1,4 +1,5 @@
-// Config fields adapted from DataHub (https://github.com/datahub-project/datahub), Apache License 2.0:
+// Config fields adapted from DataHub (https://github.com/datahub-project/datahub), Apache License 2.0,
+// (c) 2015 LinkedIn Corp.:
 // datahub-web-react/src/app/ingestV2/source/builder/RecipeForm/ and
 // metadata-ingestion/src/datahub/ingestion/source/ (specific files below).
 // Modified for Pi Rune: describe connection options without ingestion or form dependencies.
