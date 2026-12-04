@@ -4,7 +4,7 @@ The platform connection registry the plan (`connections-plan.md`) describes. Cod
 
 ## Config
 
-`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names), with `<workspace>/.pi-rune/connections.json` merged on top by `id` (`config` merges key by key):
+`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names), with `<workspace>/.pi-rune/connections.json` merged on top by `id`. A project `config` replaces the whole config; it cannot redirect inherited credentials by overriding only an endpoint. A project may keep or tighten the global policy for the same ID, not relax it. Fix invalid config reported by `list` before invoking drivers:
 
 ```json
 { "connections": [
@@ -56,4 +56,4 @@ Drivers run with the workspace as their working directory and the bridge's (or C
 - **Airflow** (`drivers/airflow.ts`, REST API v1 or v2): config `base_url` (required), `api_version` (`v1`, `v2`, default `auto`: from `base_url`'s `/api/vN` suffix, else probed), `token` (Bearer) or `username` / `password` (Basic), `headers`, `timeout_ms`. `test` reads the version and health. `inspect` lists DAGs, describes `<dag_id>` (tasks, recent runs) or `<dag_id>/<dag_run_id>`. `pull` resources `runs/<dag_id>[/<run_id>]`, `logs/<dag_id>/<run_id>/<task_id>[/<try>]`, `xcom/<dag_id>/<run_id>/<task_id>[/<key>]`. `push` actions `trigger_dag`, `pause_dag`, `unpause_dag`, `clear_task_instances` with payload `{ dag_id, … }` (or the DAG id as a string); the dry run reads the DAG (Airflow's own for `clear_task_instances`).
 - **MCP** (`drivers/mcp.ts`, any MCP server): stdio config `command`, `args`, `env`, `cwd`; streamable-HTTP config `url`, `token`, `headers`; `transport` (`stdio` / `http`) picks one when both are set; `timeout_ms`. Each call opens a fresh MCP session (a stdio server starts and stops with it). `inspect` lists tools (and resources and prompts when the server has them), `tools` / `resources` / `prompts`, or describes one tool. `pull` reads a resource URI or calls a tool annotated `readOnlyHint: true` with `query` as its JSON arguments; any other tool goes through `push` (`action` the tool name, `payload` its arguments). MCP has no dry run, so `confirm-writes` asks without a preview.
 
-A workspace's `.pi-rune/connections.json` can name commands (`command`, `dbt_bin`) the drivers run: treat it like any other code in the repository.
+Only open trusted workspaces and connect to trusted servers. A workspace's `.pi-rune/connections.json` can name commands (`command`, `dbt_bin`) the drivers run. MCP read-only annotations are server claims, not permissions. The bridge's policy and approval prompts govern the tools' normal flow; they do not sandbox a local agent with shell access to the config, credentials, or session token. Use least-privilege provider credentials, especially for pulls on systems without native read-only transactions.

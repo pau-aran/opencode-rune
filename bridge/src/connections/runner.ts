@@ -46,6 +46,7 @@ export async function runDriver(connection: Connection, op: Operation, args: Rec
   if (problems.length > 0) return { ok: false, error: `${connection.id}: ${problems.join("; ")}` };
   const request = { op, connection: connection.id, config: expanded.config, args };
   try {
+    context.signal?.throwIfAborted();
     if (spec.driver.kind === "ts") return await (await spec.driver.load()).run(request, context);
     const script = join(pythonDirectory(context.stateDirectory), spec.driver.script);
     const command = ["uv", "run", "--quiet", "--no-project", ...spec.driver.deps.flatMap((dep) => ["--with", dep]), script];
