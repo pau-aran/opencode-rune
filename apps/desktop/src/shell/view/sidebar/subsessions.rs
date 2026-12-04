@@ -74,15 +74,16 @@ pub fn step(folds: &mut Folds, event: FoldEvent) -> FoldEffect {
 pub static FOLDS: Slot<Folds> = Slot::new();
 
 /// The side tabs with each tab's subsessions under it. A subsession's own tab leaves the strip
-/// while one of its ancestors has a tab there: it shows under that one.
+/// while one of its ancestors has a tab there: it shows under that one. A tab Undo brought back
+/// waits out of the strip until its page has opened (`strip_motion`), as in `tab_strip`.
 pub(crate) fn side_tabs(s: &App, p: &Pal) -> El {
     let here = crate::servers::runtime::active(s);
     fn id_of<'a>(t: &'a crate::tabs::Tab, here: &opencode_kit::servers::ServerKey) -> Option<&'a str> {
         (!t.is_draft() && t.server == *here).then_some(t.id.as_str())
     }
-    let tabbed: HashSet<&str> = s.tabs.iter().filter_map(|t| id_of(t, here)).collect();
+    let tabbed: HashSet<&str> = s.tabs.iter().filter(|t| s.tab_in_strip(t)).filter_map(|t| id_of(t, here)).collect();
     let nested = |t: &crate::tabs::Tab| id_of(t, here).is_some_and(|id| s.ancestors(id).skip(1).any(|a| tabbed.contains(a)));
-    let shown: Vec<usize> = (0..s.tabs.len()).filter(|&i| s.tab_visible(&s.tabs[i]) && !nested(&s.tabs[i])).collect();
+    let shown: Vec<usize> = (0..s.tabs.len()).filter(|&i| s.tab_in_strip(&s.tabs[i]) && !nested(&s.tabs[i])).collect();
     let breaks = breaks(s, p, shown.iter().map(|&i| id_of(&s.tabs[i], here)));
     crate::view::tab_strip::tab_strip_filtered(s, p, "tabs", TabOrientation::Vertical, None, None, &shown, crate::view::tab_strip::Sections { breaks, bare: vec![] })
 }
@@ -95,16 +96,21 @@ pub(crate) fn breaks<'a>(s: &App, p: &Pal, ids: impl IntoIterator<Item = Option<
         .enumerate()
         .filter_map(|(i, id)| {
             let id = id?;
-            let mut rows = Vec::new();
-            tree(s, p, id, 1, &mut rows);
-            if rows.is_empty() {
-                return None;
-            }
-            let h = rows.iter().map(|(_, h)| h).sum();
-            let body = col().key(format!("subsessions-{id}")).role("group").w_full().children(rows.into_iter().map(|(e, _)| e));
+            let (body, h) = under(s, p, id)?;
             Some(TabBreak::new(format!("sub-{id}"), i + 1, body, h))
         })
         .collect()
+}
+
+/// Session `id`'s subsessions as one group, and its height; `None` when it has none.
+pub(crate) fn under(s: &App, p: &Pal, id: &str) -> Option<(El, f32)> {
+    let mut rows = Vec::new();
+    tree(s, p, id, 1, &mut rows);
+    if rows.is_empty() {
+        return None;
+    }
+    let h = rows.iter().map(|(_, h)| h).sum();
+    Some((col().key(format!("subsessions-{id}")).role("group").w_full().children(rows.into_iter().map(|(e, _)| e)), h))
 }
 
 /// `parent`'s fold row and, while open, its children, each followed by its own.

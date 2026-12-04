@@ -62,8 +62,6 @@ pub use store::store_version;
 pub use watch::{fire_watched, sync_editor_watches};
 pub(crate) use watch::SessionInputs;
 
-
-
 pub use opencode_plugin_runtime::contribs::Held;
 
 /// Per-VM cache of built host service objects, stored in `Session` user data.
@@ -235,7 +233,6 @@ pub fn lazy_signals(
     Ok(())
 }
 
-
 /// `ctx.CreateEditor(initial)`: the n-th editor this setup made is the window's n-th text field
 /// of the plugin, its text and caret kept across reloads.
 pub fn create_editor(
@@ -400,7 +397,6 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
         Dep::ReducedMotion => (*app.appearance_state.reduced_motion).hash(&mut h),
         Dep::HostWindowCount => crate::windows::host_window_count().hash(&mut h),
         Dep::Tooltip(key) => super::ui::tooltip::dep_version(app, key).hash(&mut h),
-        Dep::Now => (*app.now_ms).hash(&mut h),
         Dep::Server => (app.server_key(), app.can_write()).hash(&mut h),
         Dep::Servers => servers_version(app).hash(&mut h),
         Dep::Contract(id) => store::contract_generation(id).hash(&mut h),

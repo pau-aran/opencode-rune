@@ -87,6 +87,11 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.register_slot(&services::ui::LAYOUT_SCROLL);
         builder.register_slot(&crate::popup::context::MESSAGE_MENU_SNAPSHOT);
         builder.register_slot(&ui::prompt_dialog::PROMPT_DIALOG);
+        builder.register_slot(&ui::inspector::PLUGIN_INSPECTOR);
+        builder.add_setup("plugin_host.inspector", ui::inspector::on_setup);
+        builder
+            .schedule(crate::tick::stage::REACT_PANELS, "plugin_host.inspector.poll", ui::inspector::poll)
+            .after("panels.poll");
         builder.register_slot(&services::app_meta::WINDOW_VISIBILITY);
         builder.register_slot(&runtime::lifecycle::WINDOW_DISPOSE);
         builder.register_slot(&services::timeline::TIMELINE_NAV);
@@ -105,7 +110,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                 |s, tx| runtime::install::dispatch(s, runtime::install::Event::Install, tx),
             )
             .section("settings")
-            .when(|s| s.plugins.boot.is_started()),
+            .when(runtime::install::plugin_folders_ready),
         );
         builder.add_command(
             opencode_kernel::CommandEntry::<App>::from_key(
@@ -115,7 +120,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                 |s, tx| runtime::install::dispatch(s, runtime::install::Event::InstallLink, tx),
             )
             .section("settings")
-            .when(|s| s.plugins.boot.is_started()),
+            .when(runtime::install::plugin_folders_ready),
         );
         builder.add_visibility("plugin_host.visibility", |s, shown, _tx| {
             if services::app_meta::step_visibility(s, services::app_meta::VisibilityEvent::OsShown(shown)) {
@@ -168,12 +173,22 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                 .above(crate::mcp::SIGN_IN_OVERLAY_ID),
         );
         builder.register_overlay(
+            opencode_kernel::OverlayRegistration::<App>::new(ui::inspector::OVERLAY_ID)
+                .with_render(crate::overlays::layer::ELEVATED_DIALOG, |s, cx| {
+                    let p = crate::palette::pal(s.dark(cx));
+                    ui::inspector::view(s, p, cx)
+                })
+                .above("dialog.move_recovery")
+                .with_key(ui::inspector::key)
+                .with_dismiss(ui::inspector::dismiss),
+        );
+        builder.register_overlay(
             opencode_kernel::OverlayRegistration::<App>::new("plugin.dialog")
                 .with_render(crate::overlays::layer::ELEVATED_DIALOG, |s, cx| {
                     let p = crate::palette::pal(s.dark(cx));
                     dialog_view_in(s, p, cx, opencode_plugin_spec::DialogLayer::Elevated)
                 })
-                .above("dialog.move_recovery")
+                .above(ui::inspector::OVERLAY_ID)
                 .with_key(dialog_key)
                 .after_key(ui::prompt_dialog::OVERLAY_ID)
                 .with_dismiss(requests::dismiss_dialog),
@@ -203,6 +218,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                     ui::install_dialog::view(s, p, cx)
                 })
                 .above(ui::prompt_dialog::OVERLAY_ID)
+                .with_key(ui::install_dialog::key)
                 .with_dismiss(ui::install_dialog::dismiss),
         );
         builder.add_rest("plugin_host.rest", |s, keep| {

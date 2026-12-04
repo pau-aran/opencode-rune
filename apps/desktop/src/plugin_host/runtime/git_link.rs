@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 /// The file in an installed plugin's folder that records the link it came from. A plugin doesn't
 /// run from it (`sources::kept`), so it stays out of the hash the plugin is trusted by.
-const SOURCE_FILE: &str = ".rune-source";
+pub(super) const SOURCE_FILE: &str = ".rune-source";
 
 /// A repository, the branch or tag to clone (its default branch when none) and the folder in it
 /// that holds the plugin (found in the clone when none).
