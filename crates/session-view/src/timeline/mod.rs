@@ -111,9 +111,11 @@ impl RowSpec {
         let trim_bottom = rhythm::prose_bottom_trim(body);
         let md_el = markdown_view_find(s, p, &self.key, body, fade, live, Some(message), prompt);
         let md_el = if trim_bottom > 0.0 { md_el.mb(-trim_bottom) } else { md_el };
-        let words = col().w_full().pt(pt).child(md_el);
+        let hover = reply_hover(t, mi, part, live, footer);
+        let worked = hover.as_ref().filter(|_| !live).and_then(|_| parts::worked_for(t, mi)).map(|ms| parts::worked_divider(p, ms));
+        let words = col().w_full().pt(pt).children(worked).child(md_el);
         let row = self.wrap(s, words);
-        match reply_hover(t, mi, part, live, footer) {
+        match hover {
             Some(group) => row.hover_group_shared(group).hover_motion(crate::style::INSTANT, crate::style::INSTANT),
             None => row,
         }
