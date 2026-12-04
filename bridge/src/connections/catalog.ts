@@ -49,6 +49,13 @@ export const CATALOG: Catalog = {
     ],
     dryRun: true,
   },
+  // DataHub `dbt/dbt_core.py` (`DBTCoreConfig`), for the local dbt CLI instead of artifact paths.
+  dbt: {
+    label: "dbt Core",
+    driver: { kind: "python", script: "dbt.py", deps: [] },
+    fields: [{ name: "project_dir" }, { name: "profiles_dir" }, { name: "profile" }, { name: "target" }, { name: "dbt_bin" }],
+    dryRun: true,
+  },
   // DataHub `aws/aws_common.py` (`AwsConnectionConfig`), plus a default `bucket`.
   s3: {
     label: "Amazon S3",
