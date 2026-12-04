@@ -373,7 +373,7 @@ fn mcps<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
             extension_row(
                 p,
                 format!("settings-mcp-{}", m.name),
-                widgets::status_dot(p, dot_status),
+                mcp_catalog::mcp_catalog_status_mark(p, m, dot_status).unwrap_or_else(|| widgets::status_dot(p, dot_status)),
                 mcp_catalog::mcp_connection_name(s, p, m).unwrap_or(name_el),
                 badge,
                 Some(trailing),

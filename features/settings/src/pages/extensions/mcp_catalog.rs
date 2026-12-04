@@ -5,7 +5,7 @@ use opencode_kit::integration::{Connection, Integration, McpServer, McpStatus};
 use opencode_ui::palette::{Pal, kit};
 use opencode_ui::provider_mark::{CUSTOM, mcp_catalog_mark};
 use opencode_ui::widgets;
-use rune::{El, Tx, col, icon, text};
+use rune::{El, Tx, col, el, icon, text};
 use rune::machine::{Attempt, Seq};
 use rune_kit::{ButtonVariant, ControlSize};
 
@@ -48,6 +48,23 @@ pub fn is_mcp_catalog_integration(integration: &str) -> bool {
 
 fn catalog_mcp(server: &McpServer) -> Option<&'static CatalogMcp> {
     MCP_CATALOG.iter().find(|entry| entry.server == server.name && server.integration.as_deref() == Some(entry.integration))
+}
+
+fn mcp_catalog_logo(entry: &CatalogMcp) -> El {
+    icon(mcp_catalog_mark(entry.integration).unwrap_or(&CUSTOM), 16.0)
+}
+
+/// Keeps the brand mark in the MCP list, with the same status dot as other rows
+/// (packages/app/src/settings/providers/extensions.tsx) inset in a card-colored badge.
+pub(super) fn mcp_catalog_status_mark(p: &Pal, server: &McpServer, status: &str) -> Option<El> {
+    let entry = catalog_mcp(server)?;
+    Some(el().size(16.0, 16.0).child(mcp_catalog_logo(entry)).child(
+        widgets::status_dot(p, status)
+            .size(8.0, 8.0)
+            .radius(4.0)
+            .fill(p.layer1)
+            .pin(None, None, Some(-2.0), Some(-2.0)),
+    ))
 }
 
 fn mcp_integration<'a>(s: &'a dyn SettingsHost, entry: &CatalogMcp) -> Option<&'a Integration> {
@@ -199,7 +216,7 @@ pub(super) fn mcp_catalog_section<H: SettingsHost + 'static>(s: &H, p: &Pal, lis
             .build(kit(p))
             .busy(active)
             .key(format!("settings-mcp-catalog-connect-{}", entry.server));
-        let logo = icon(mcp_catalog_mark(entry.integration).unwrap_or(&CUSTOM), 16.0);
+        let logo = mcp_catalog_logo(entry);
         // Keep the mark beside the service, not the extra paragraph of error text.
         let logo = if error.is_some() { logo.self_start().mt(11.0) } else { logo };
         extension_row(
