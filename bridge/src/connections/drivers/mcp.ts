@@ -350,7 +350,7 @@ function createHttpTransport(config: Record<string, unknown>, context: DriverCon
 
   const post = async (body: Record<string, unknown>): Promise<Response> => {
     const signal = combineSignals(context.signal, timeoutMs);
-    const response = await fetch(url, { method: "POST", headers: requestHeaders(), body: JSON.stringify(body), signal });
+    const response = await fetch(url, { method: "POST", headers: requestHeaders(), body: JSON.stringify(body), signal, redirect: "error" });
     const nextSession = response.headers.get("mcp-session-id");
     if (nextSession) sessionId = nextSession;
     return response;
@@ -364,14 +364,14 @@ function createHttpTransport(config: Record<string, unknown>, context: DriverCon
       const id = nextId++;
       const response = await post({ jsonrpc: "2.0", id, method, ...(params !== undefined ? { params } : {}) });
       const contentType = response.headers.get("content-type") ?? "";
-      const text = await response.text();
       if (!response.ok) {
+        const text = await response.text();
         throw new Error(`MCP HTTP ${method} failed (${response.status}): ${text.trim().slice(0, 500) || response.statusText}`);
       }
       const message = contentType.includes("text/event-stream")
-        ? parseSseResponse(text, id)
-        : (safeJsonParse(text) as JsonRpcResponse | undefined);
-      if (!message) {
+        ? await readMcpSseResponse(response, id)
+        : (await response.json() as JsonRpcResponse | undefined);
+      if (message?.id !== id || (message.result === undefined && message.error === undefined)) {
         throw new Error(`MCP HTTP ${method} returned no JSON-RPC response for id ${id}.`);
       }
       if (message.error) throw new Error(formatRpcError(message.error));
@@ -386,28 +386,32 @@ function createHttpTransport(config: Record<string, unknown>, context: DriverCon
     },
     async close(): Promise<void> {
       if (!sessionId) return;
-      const signal = combineSignals(context.signal, 5_000);
-      await fetch(url, { method: "DELETE", headers: requestHeaders(), signal }).catch(() => {});
+      await fetch(url, { method: "DELETE", headers: requestHeaders(), signal: AbortSignal.timeout(5_000), redirect: "error" })
+        .then((response) => response.body?.cancel()).catch(() => {});
     },
   };
 }
 
-function parseSseResponse(body: string, expectedId: number): JsonRpcResponse | undefined {
-  const blocks = body.split(/\r?\n\r?\n/);
-  for (const block of blocks) {
-    const dataLines: string[] = [];
-    for (const line of block.split(/\r?\n/)) {
-      if (line.startsWith("data:")) {
-        dataLines.push(line.slice(5).replace(/^ /, ""));
+async function readMcpSseResponse(response: Response, expectedId: number): Promise<JsonRpcResponse | undefined> {
+  const reader = response.body?.getReader();
+  if (!reader) return undefined;
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return undefined;
+      const events = (buffer + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? "";
+      for (const event of events) {
+        const data = event.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5)).join("\n");
+        const message = safeJsonParse(data) as JsonRpcResponse | undefined;
+        if (message?.id === expectedId && (message.result !== undefined || message.error !== undefined)) return message;
       }
     }
-    if (dataLines.length === 0) continue;
-    const parsed = safeJsonParse(dataLines.join("\n")) as JsonRpcResponse | undefined;
-    if (parsed && parsed.id === expectedId && (parsed.result !== undefined || parsed.error !== undefined)) {
-      return parsed;
-    }
+  } finally {
+    void reader.cancel().catch(() => {});
   }
-  return undefined;
 }
 
 function buildHttpHeaders(config: Record<string, unknown>): Record<string, string> {

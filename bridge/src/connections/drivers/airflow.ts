@@ -75,7 +75,7 @@ async function createClient(config: Record<string, unknown>, context: DriverCont
       body = JSON.stringify(options.body);
     }
     const signal = combineSignals(context.signal, timeoutMs);
-    const response = await fetch(url, { method, headers: reqHeaders, body, signal });
+    const response = await fetch(url, { method, headers: reqHeaders, body, signal, redirect: "error" });
     const contentType = response.headers.get("content-type") ?? "";
     const text = await response.text();
     const parsed = contentType.includes("application/json") && text ? safeJsonParse(text) : undefined;
@@ -324,6 +324,7 @@ function combineSignals(signal: AbortSignal | undefined, timeoutMs: number): Abo
 }
 
 function enc(segment: string): string {
+  if (segment === "." || segment === "..") throw new Error("Airflow IDs cannot be URL dot segments.");
   return encodeURIComponent(segment);
 }
 
