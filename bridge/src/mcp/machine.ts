@@ -22,7 +22,7 @@ export type McpState =
   | { type: "failed"; error: string; auth: boolean };
 
 export type McpEvent =
-  | { type: "credential-saved" }
+  | { type: "credential-saved"; enabled: boolean }
   | { type: "credential-removed" }
   | { type: "enable" }
   | { type: "disable" }
@@ -62,7 +62,7 @@ export function step(machine: McpMachine, event: McpEvent): McpEffect[] {
 
   switch (event.type) {
     case "credential-saved":
-      return go({ type: "idle" }, ...live);
+      return go(event.enabled ? { type: "idle" } : { type: "disabled" }, ...live);
     case "credential-removed":
       return state.type === "signed-out" ? [] : go({ type: "signed-out" }, ...live);
     case "enable":

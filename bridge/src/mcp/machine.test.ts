@@ -14,7 +14,7 @@ describe("MCP server machine", () => {
   test("connects lazily and closes on disconnect", () => {
     const machine = initialMachine(undefined);
     expect(step(machine, { type: "need", retry: true })).toEqual([]);
-    expect(step(machine, { type: "credential-saved" })).toEqual([{ type: "changed" }]);
+    expect(step(machine, { type: "credential-saved", enabled: true })).toEqual([{ type: "changed" }]);
     expect(step(machine, { type: "need", retry: false })).toEqual([{ type: "open", attempt: 1 }, { type: "changed" }]);
     expect(machine.state).toEqual({ type: "connecting", attempt: 1 });
     step(machine, { type: "opened", attempt: 1, tools });
@@ -51,7 +51,7 @@ describe("MCP server machine", () => {
     step(machine, { type: "lost", attempt: 2, error: "expired", auth: true });
     expect(machine.state).toEqual({ type: "failed", error: "expired", auth: true });
     expect(step(machine, { type: "need", retry: true })).toEqual([]);
-    step(machine, { type: "credential-saved" });
+    step(machine, { type: "credential-saved", enabled: true });
     expect(machine.state).toEqual({ type: "idle" });
   });
 

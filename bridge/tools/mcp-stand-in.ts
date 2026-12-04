@@ -6,6 +6,8 @@
 //
 // Tools: `execute_sql` (rows from `LIMIT n`, 500 without one), `whoami`.
 // `POST /dev/revoke` forgets every issued token, as an expired or revoked sign-in would.
+// `/v1/chat/completions` is a scripted OpenAI-compatible model for driving a real Pi: it calls the
+// first `*_execute_sql` tool it is offered with the prompt as the query, then reports the result.
 
 import { createHash, randomBytes } from "node:crypto";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -84,6 +86,7 @@ export function startStandIn(port: number, options: { tokenSeconds?: number } = 
         refresh.clear();
         return new Response(null, { status: 204 });
       }
+      if (url.pathname === "/v1/chat/completions") return model(await request.json() as ChatRequest);
       if (url.pathname.includes("/mcp")) {
         const bearer = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
         const valid = bearer === STAND_IN_PAT || (access.get(bearer) ?? 0) > Date.now();
@@ -94,6 +97,28 @@ export function startStandIn(port: number, options: { tokenSeconds?: number } = 
     },
   });
   return { server, calls, url: server.url.origin };
+}
+
+type ChatRequest = { messages: Array<{ role: string; content?: unknown }>; tools?: Array<{ function: { name: string } }> };
+
+// One streamed answer: a tool call after a user message, or a sentence after a tool result.
+function model(request: ChatRequest): Response {
+  const last = request.messages.at(-1);
+  const text = (content: unknown): string => typeof content === "string"
+    ? content
+    : Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? "").join("") : "";
+  console.log(`model offered: ${(request.tools ?? []).map((candidate) => candidate.function.name).filter((name) => /^(snowflake|bigquery|databricks)_/.test(name)).join(", ") || "no catalog tools"}`);
+  const tool = request.tools?.find((candidate) => candidate.function.name.endsWith("_execute_sql"))?.function.name;
+  const delta = last?.role === "tool"
+    ? { content: `The query returned: ${text(last.content).slice(0, 200)}` }
+    : tool
+      ? { tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: tool, arguments: JSON.stringify({ query: text(last?.content) }) } }] }
+      : { content: "No catalog SQL tool is connected." };
+  const chunk = (body: Record<string, unknown>) => `data: ${JSON.stringify({ id: "chat_1", object: "chat.completion.chunk", created: 0, model: "scripted", ...body })}\n\n`;
+  const body = chunk({ choices: [{ index: 0, delta: { role: "assistant", ...delta }, finish_reason: null }] })
+    + chunk({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" in delta ? "tool_calls" : "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })
+    + "data: [DONE]\n\n";
+  return new Response(body, { headers: { "content-type": "text/event-stream" } });
 }
 
 if (import.meta.main) {

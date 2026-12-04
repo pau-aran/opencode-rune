@@ -95,6 +95,11 @@ describe("MCP catalog routes", () => {
 
     const denied = await call("POST", "/pi-rune/mcp/call", { name: "snowflake_execute_sql", input: { query: "drop table t" } }, agent());
     expect(denied.body).toEqual({ content: [{ type: "text", text: "SQL compilation error: permission denied" }], isError: true });
+
+    const replaced = await call("POST", "/api/integration/mcp-snowflake/connect/key", { key: "wrong", answer: { url: SNOWFLAKE_URL } });
+    expect(replaced.status).toBe(400);
+    expect(await statusOf("snowflake")).toEqual({ status: "connected" });
+    expect(mcp.integrations()[0]!.connections).toHaveLength(1);
   });
 
   test("the switch disables without forgetting; disconnect forgets", async () => {

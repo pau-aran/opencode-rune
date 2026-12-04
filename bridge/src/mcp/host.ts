@@ -195,16 +195,17 @@ export function createMcpHost(events: Pick<EventBus, "publish">, file: string) {
       return PROVIDERS.map((provider) => ({ provider, state: machine(provider.name).state }));
     },
 
-    /** Store a credential and connect with it; on failure forget it again and say why. */
+    /** Store a credential and connect with it; on failure put back the one before and say why. */
     async connect(name: string, credential: McpCredential): Promise<string | undefined> {
+      const previous = credentials[name];
       save(name, credential);
-      dispatch(name, { type: "credential-saved" });
+      dispatch(name, { type: "credential-saved", enabled: true });
       await need([name], true);
       const state = machine(name).state;
       if (state.type === "connected") return;
       const message = state.type === "failed" ? state.error : `${providerByName(name)!.title} did not answer in time.`;
-      save(name, undefined);
-      dispatch(name, { type: "credential-removed" });
+      save(name, previous);
+      dispatch(name, previous ? { type: "credential-saved", enabled: previous.enabled } : { type: "credential-removed" });
       return message;
     },
 
