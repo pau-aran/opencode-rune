@@ -308,6 +308,7 @@ fn cached_with<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call], after_c
     }
     let mut h = std::hash::DefaultHasher::new();
     (cx.session, cx.live, cx.sticky.to_bits(), crate::scroller::device_scale().to_bits(), p.theme, p.generation, p.dark, opencode_i18n::locale().id(), crate::style::hover_none(), s.reduced_motion(), s.session_directory(cx.session), s.timeline_detail()).hash(&mut h);
+    crate::pi_colors::on().hash(&mut h);
     let flatten = s.flatten_code_mode();
     let flat = s.full_codemode(cx.session) && !flatten;
     (s.full_codemode(cx.session), flatten, after_changes).hash(&mut h);
@@ -447,7 +448,7 @@ pub fn trigger<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, d: Display, t
     let gap = if t.compact { 6.0 } else { 8.0 };
     // A row reads like a group's label (`timeline-next.css`, rows in an opened group): the tool
     // muted, what it worked on bright, counts muted, all at one weight.
-    let mut words = row().key("words").gap(gap).center_y().shrink().min_w(0.0).child(title(s, p, &t.title, UI, d));
+    let mut words = row().key("words").gap(gap).center_y().shrink().min_w(0.0).child(title(s, p, &t.title, UI, d.phase));
     // Match official `basic-tool.css:107-110, 152-155` (`white-space: nowrap; overflow: hidden`)
     // by collapsing line breaks before `truncate_fade`, so multi-line inputs (such as MCP/plugin
     // tool args) cannot expand vertically out of this fixed 28 pt row and paint over neighbours.
@@ -514,14 +515,25 @@ pub fn trigger<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, d: Display, t
     line.child(button).child(row().key("actions").gap(2.0).center_y().children(actions))
 }
 
-fn title<S: TimelineHost>(s: &S, p: &Pal, t: &str, font: rune::TextStyle, d: Display) -> El {
-    if d.busy() {
-        return crate::working::shimmer(s, p, t, font).key("title");
+pub(super) fn title<S: TimelineHost>(s: &S, p: &Pal, t: &str, font: rune::TextStyle, phase: Phase) -> El {
+    let busy = matches!(phase, Phase::Pending | Phase::Running);
+    if !crate::pi_colors::on() {
+        if busy {
+            return crate::working::shimmer(s, p, t, font).key("title");
+        }
+        return text(t.to_owned()).key("title").font(font).color(p.muted);
     }
-    // Pi Rune: the tool's name in the accent colour, red when it failed, as Pi's terminal
-    // colours it; official mutes it (`timeline-next.css`).
-    let ink = if d.phase == Phase::Errored { p.danger } else { p.accent };
-    text(t.to_owned()).key("title").font(font).color(ink)
+    // Pi Rune: Pi colours lead the tool with a dot in its status's colour (Pi's `toolSuccessBg`,
+    // `toolErrorBg`, `toolPendingBg`) and name it in the text colour, red when it failed;
+    // official mutes it (`timeline-next.css`).
+    let (dot, ink) = match phase {
+        Phase::Completed => (p.success, p.text),
+        Phase::Errored => (p.danger, p.danger),
+        Phase::Pending | Phase::Running | Phase::Stopped => (p.faint, p.text),
+    };
+    let name = if busy { crate::working::shimmer(s, p, t, font) } else { text(t.to_owned()).font(rune::TextStyle { weight: 600.0, ..font }).color(ink) };
+    let dot = el().key("status").size(6.0, 6.0).radius(3.0).fill(dot);
+    row().key("title").gap(6.0).center_y().child(dot).child(name)
 }
 
 /// Hover-only `</>` button that opens `ExecuteDetails` for the parent `execute` script of a

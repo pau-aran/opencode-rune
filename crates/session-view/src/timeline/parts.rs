@@ -116,9 +116,7 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     let menu = s.user_menu(p, session, id, body, pending);
     let open = s.user_menu_open_on(id);
     let (top, end) = (if above { 4.0 } else { 10.0 }, if below { 4.0 } else { 10.0 });
-    // Pi Rune: a sent message tinted with the accent colour and ringed in it, so the user's turns
-    // stand out from the replies as in Pi's terminal; official fills it `layer2`.
-    let fill = if pending { p.layer1 } else { p.accent.alpha(0.22) };
+    let fill = if pending { p.layer1 } else { p.layer2 };
     let mut bubble = col()
         .key("bubble")
         .max_w(crate::style::bubble_max())
@@ -127,7 +125,6 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         .py(8.0)
         .corners([10.0, top, end, 10.0])
         .fill(fill)
-        .border(0.5, if pending { Color::TRANSPARENT } else { p.accent.alpha(0.5) })
         .hover_group_focus()
         // The bubble stays in the timeline's direction, so its tightened corners always face the
         // timeline's outer wall; its lines read their own way inside it (`dir_by_paragraph`).
@@ -317,6 +314,30 @@ pub fn turn_footer_text(t: &Transcript, message: usize, part: usize) -> bool {
     !t.messages[message + 1..message + 1 + next].iter().any(|m| matches!(m, Message::Assistant(a) if a.parts.iter().any(text)))
 }
 
+/// Pi Rune: how long the turn whose answer is message `mi` worked, from its first step to its
+/// last step's end, when it called a tool or thought before answering; none otherwise. Codex
+/// sets its answer apart this way ("Worked for 1m 23s"); official has no such line.
+pub fn worked_for(t: &Transcript, mi: usize) -> Option<i64> {
+    let turn = |m: &Message| matches!(m, Message::User { .. } | Message::Note { .. });
+    let start = t.messages[..mi].iter().rposition(turn).map_or(0, |i| i + 1);
+    let end = t.messages[mi..].iter().position(turn).map_or(t.messages.len(), |i| mi + i);
+    let steps = || t.messages[start..end].iter().filter_map(|m| if let Message::Assistant(a) = m { Some(a) } else { None });
+    let work = |p: &Part| matches!(p, Part::Tool { .. } | Part::Reasoning { .. });
+    if !steps().any(|a| a.parts.iter().any(work)) {
+        return None;
+    }
+    let first = steps().next()?.created;
+    let last = steps().filter_map(|a| a.completed).max()?;
+    Some(last - first)
+}
+
+/// Pi Rune: the line between a turn's work and its answer, `─── Worked for 1m 23s ───`.
+pub fn worked_divider(p: &Pal, ms: i64) -> El {
+    let rule = || el().h(1.0).grow(1.0).fill(p.border_muted);
+    let label = opencode_i18n::t!("rune.timeline.workedFor", duration = crate::turns::elapsed(ms));
+    row().key("worked").w_full().gap(10.0).center_y().pb(12.0).child(rule()).child(text(label).font(crate::style::UI.features("'tnum' 1")).color(p.faint)).child(rule())
+}
+
 /// The hover group part `part` of message `mi` shares with its turn's tail, a row of its own,
 /// as Desktop shows a footer while its text part is hovered: a finished turn's own
 /// ([`settled_hover`]), or the running turn's ([`REPLY_HOVER`], `footer`: [`footer_text`]).
@@ -502,10 +523,14 @@ fn ends_with_code(src: &str) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Markdown
 
-/// Pi Rune: a reply's Markdown with its headings in the accent colour and its inline code in the
-/// string colour, as Pi's terminal colours them; official keeps both in the text colour.
+/// Pi Rune: with Pi colours, a reply's headings, inline code and links in the theme's colours
+/// for Pi's `mdHeading`, `mdCode` and `mdLink`; official keeps them in the text colour.
 fn reply_style(p: &Pal, width: f32) -> rune_kit::MarkdownStyle {
-    markdown_style(p, p.text, width).heading_color(p.accent).inline_code_text(p.syntax.string)
+    let style = markdown_style(p, p.text, width);
+    if !crate::pi_colors::on() {
+        return style;
+    }
+    style.heading_color(p.warning).inline_code_text(p.v2.text_code_accent).link(p.info)
 }
 
 pub fn markdown_view<S: TimelineHost>(p: &Pal, src: &str, fade: f32, streaming: bool) -> El {

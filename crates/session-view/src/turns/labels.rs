@@ -105,9 +105,10 @@ fn render_car<S: TimelineHost>(s: &S, p: &Pal, group_key: &str, car: &Car, trail
         .animated_changes()
         .motion(SLIDE);
 
-    // Pi Rune: the verb in the accent colour, as tool names are (`tools::title`).
+    // Pi Rune: Pi colours put the verb in the accent colour, as Pi's terminal does.
     if !car.verb.is_empty() {
-        r = r.child(text(car.verb.clone()).key("verb").pr(6.0).font(UI).color(p.accent));
+        let ink = if crate::pi_colors::on() { p.accent } else { p.muted };
+        r = r.child(text(car.verb.clone()).key("verb").pr(6.0).font(UI).color(ink));
     }
     for (i, ns) in car.chips.iter().enumerate() {
         r = r.child(

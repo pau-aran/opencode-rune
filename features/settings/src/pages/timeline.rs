@@ -80,6 +80,10 @@ fn toggle_scroll_to_bottom_on_submit(s: &mut dyn SettingsHost) {
     change_settings(s, |x| x.scroll_to_bottom_on_submit = !x.scroll_to_bottom_on_submit);
 }
 
+fn toggle_pi_colors(s: &mut dyn SettingsHost) {
+    change_settings(s, |x| x.pi_colors = !x.pi_colors);
+}
+
 fn drag_scale(s: &mut dyn SettingsHost, g: &Drag, tx: &mut Tx) {
     if !matches!(g.phase, Phase::Down | Phase::Move) {
         return;
@@ -202,6 +206,18 @@ pub fn section<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                 switch(p, "scroll-to-bottom-on-submit-switch", st.scroll_to_bottom_on_submit)
                     .label_static(t!("rune.settings.timeline.row.scrollToBottomOnSubmit.title"))
                     .on_press(|s: &mut H| toggle_scroll_to_bottom_on_submit(s)),
+            ),
+        ),
+        (
+            "settings-pi-colors",
+            setting(
+                p,
+                "settings-pi-colors",
+                t!("rune.settings.timeline.row.piColors.title"),
+                t!("rune.settings.timeline.row.piColors.description"),
+                switch(p, "pi-colors-switch", st.pi_colors)
+                    .label_static(t!("rune.settings.timeline.row.piColors.title"))
+                    .on_press(|s: &mut H| toggle_pi_colors(s)),
             ),
         ),
     ];
