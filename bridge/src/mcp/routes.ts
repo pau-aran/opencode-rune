@@ -5,10 +5,10 @@
 //   `DELETE /api/credential/mcp-*` disconnects. `/api/integration` lists them through `integrations()`.
 //   `metadata.source: "mcp"` keeps them out of the model provider list, as the app filters it
 //   (`features/connect/src/view.rs` `groups`, after `packages/app`).
-// - `/pi-rune/mcp/*`: the Pi extension, proving itself with a token the bridge gives every Pi it
-//   spawns instead of the bridge's password.
+// - `/pi-rune/mcp/*`: the Pi extension, proving its session with a token the bridge derived for that
+//   session (as `browser/routes.ts`) instead of the bridge's password.
 
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";
@@ -31,7 +31,8 @@ const integrationPath = (tail = "") => new URLPattern({ pathname: `/api/integrat
 export type McpRoutes = ReturnType<typeof createMcpRoutes>;
 
 export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">) {
-  const token = randomBytes(32).toString("hex");
+  const secret = randomBytes(32);
+  const token = (sessionID: string) => createHmac("sha256", secret).update(sessionID).digest("hex");
   const attempts = new Map<string, { provider: McpProvider; attempt: OAuthAttempt }>();
 
   function integration(provider: McpProvider): Schemas["Integration.Info"] {
@@ -194,8 +195,9 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
       method,
       pattern: new URLPattern({ pathname: AGENT_PREFIX + path }),
       handle(request, server) {
+        const sessionID = request.headers.get("x-pi-rune-session") ?? "";
         const provided = request.headers.get("authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-        if (!provided || !timingSafeEqual(Buffer.from(provided), Buffer.from(token))) {
+        if (!sessionID || !provided || !timingSafeEqual(Buffer.from(provided), Buffer.from(token(sessionID)))) {
           return Response.json({ message: "Invalid MCP token" }, { status: 401 });
         }
         return handle(request, server);
@@ -218,8 +220,8 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
     /** The catalog's integrations, for `GET /api/integration`. */
     integrations: () => PROVIDERS.map(integration),
     isAgentRequest: (url: URL) => url.pathname.startsWith(AGENT_PREFIX),
-    /** The variables a spawned Pi needs for the MCP tools. */
-    agentEnv: (): Record<string, string> => ({ PI_RUNE_MCP_TOKEN: token }),
+    /** The variables a spawned Pi needs for `sessionID`'s MCP tools. */
+    agentEnv: (sessionID: string) => ({ PI_RUNE_MCP_TOKEN: token(sessionID) }),
     close(): void {
       for (const { attempt } of attempts.values()) attempt.cancel();
       attempts.clear();

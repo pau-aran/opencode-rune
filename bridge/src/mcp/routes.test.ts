@@ -31,7 +31,7 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
   return { status: response.status, body: response.status === 204 ? undefined : await response.json() as any };
 }
 
-const agent = () => ({ authorization: `Bearer ${mcp.agentEnv().PI_RUNE_MCP_TOKEN}` });
+const agent = () => ({ authorization: `Bearer ${mcp.agentEnv("ses_mcp").PI_RUNE_MCP_TOKEN}`, "x-pi-rune-session": "ses_mcp" });
 const statusOf = async (name: string) => (await call("GET", "/api/mcp")).body.data.find((server: { name: string }) => server.name === name).status;
 
 beforeAll(() => {
