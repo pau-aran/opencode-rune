@@ -74,7 +74,10 @@ export function createConnections(stateDirectory?: string, catalog: Catalog = CA
       pending.set(id, entry);
       asked.resolve({ type: "confirm", id, ...prompt });
     });
-    const input = { action: String(body.action ?? ""), payload: body.payload, dryRun: body.dry_run === true };
+    if (typeof body.action !== "string" || !body.action.trim() || (body.dry_run !== undefined && typeof body.dry_run !== "boolean")) {
+      return { type: "denied", reason: "Expected a nonempty action and an optional boolean dry_run." };
+    }
+    const input = { action: body.action, payload: body.payload, dryRun: body.dry_run === true };
     entry.outcome = gatedPush(find(body), input, { cwd: body.cwd, env: process.env, stateDirectory, catalog, sessionID, confirm });
     return Promise.race([entry.outcome, asked.promise]);
   }
