@@ -1,10 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
-import skillMarkdown from "../../skills/pi-rune/SKILL.md" with { type: "text" };
-import browserExtensionSource from "./browser/extension.ts" with { type: "text" };
-import hostExtensionSource from "./pi-rune-extension.ts" with { type: "text" };
-import type { PiPoolOptions } from "./pi/index";
-import { openCodeSessionId } from "./translate/session/history";
+import skillMarkdown from "../../../skills/pi-rune/SKILL.md" with { type: "text" };
+import browserExtensionSource from "../browser/extension.ts" with { type: "text" };
+import hostExtensionSource from "./rune-extension.ts" with { type: "text" };
+import type { PiPoolOptions } from "./index";
+import { openCodeSessionId } from "../translate/session/history";
 
 /** Bundled `skills/pi-rune/SKILL.md` text for `--skill` output and compiled bridge binaries. */
 export const PI_RUNE_SKILL_MARKDOWN: string = skillMarkdown;
@@ -23,7 +23,7 @@ export function resolvePiRuneSkillDirectory(stateDirectory?: string, env: NodeJS
     return !trimmed || trimmed === "none" ? undefined : resolve(trimmed);
   }
   if (!isVirtualBunfsPath(import.meta.dir)) {
-    const repoSkillDir = resolve(import.meta.dir, "..", "..", "skills", "pi-rune");
+    const repoSkillDir = resolve(import.meta.dir, "..", "..", "..", "skills", "pi-rune");
     if (existsSync(join(repoSkillDir, "SKILL.md"))) return repoSkillDir;
   }
   if (!stateDirectory) return undefined;
@@ -33,9 +33,9 @@ export function resolvePiRuneSkillDirectory(stateDirectory?: string, env: NodeJS
   return targetDir;
 }
 
-/** The host UI Pi extension (`pi-rune-extension.ts`), written to the state directory in a compiled bridge. */
+/** The host UI Pi extension (`rune-extension.ts`), written to the state directory in a compiled bridge. */
 export function resolveHostExtension(stateDirectory?: string): string | undefined {
-  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "pi-rune-extension.ts");
+  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "rune-extension.ts");
   if (!stateDirectory) return undefined;
   const targetDir = join(stateDirectory, "extensions");
   const targetFile = join(targetDir, "pi-rune-host.ts");
@@ -46,7 +46,7 @@ export function resolveHostExtension(stateDirectory?: string): string | undefine
 
 /** The browser tools' Pi extension (`browser/extension.ts`), written to the state directory in a compiled bridge. */
 export function resolveBrowserExtension(stateDirectory?: string): string | undefined {
-  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "browser", "extension.ts");
+  if (!isVirtualBunfsPath(import.meta.dir)) return resolve(import.meta.dir, "..", "browser", "extension.ts");
   if (!stateDirectory) return undefined;
   const targetDir = join(stateDirectory, "extensions");
   const targetFile = join(targetDir, "pi-rune-browser.ts");
@@ -60,7 +60,7 @@ export function ensurePiRuneCliShim(stateDirectory?: string): string | undefined
   if (!stateDirectory) return undefined;
   const binDir = join(stateDirectory, "bin");
   const isCompiled = isVirtualBunfsPath(import.meta.dir);
-  const entryScript = resolve(import.meta.dir, "index.ts");
+  const entryScript = resolve(import.meta.dir, "..", "index.ts");
   if (process.platform === "win32") {
     const target = join(binDir, "pi-rune.cmd");
     const body = isCompiled

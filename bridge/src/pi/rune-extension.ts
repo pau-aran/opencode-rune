@@ -1,5 +1,5 @@
 // The Pi extension that tells Pi about Pi Rune's native reply rendering (Mermaid diagrams).
-// The bridge passes it via `--extension` on every Pi process it spawns (`pi-rune-env.ts`).
+// The bridge passes it via `--extension` on every Pi process it spawns (`pi/rune-env.ts`).
 //
 // This file runs inside Pi, not the bridge: it imports nothing but Pi's types.
 
