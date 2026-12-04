@@ -17,6 +17,7 @@ or a whole `sqlalchemy_uri`; `options` go to SQLAlchemy's `create_engine`.
 
 from typing import Any, Dict, List, Tuple
 
+import psycopg
 import sqlalchemy as sa
 
 from base import DriverError
@@ -45,10 +46,15 @@ class PostgresDriver(SqlDriver):
         if first_keyword(sql) in CURSOR_KEYWORDS:
             return super().read_rows(conn, sql, count)
         with conn.connection.driver_connection.cursor() as cursor:
-            cursor.execute(sql, prepare=True)
-            if cursor.description is None:
+            try:
+                cursor.execute(sql, prepare=True)
+                rows = cursor.fetchmany(count) if cursor.description is not None else None
+            except psycopg.Error as error:
+                # SQLAlchemy's own error, as from `exec_driver_sql`, so a dry run reports it per statement.
+                raise sa.exc.DBAPIError.instance(sql, None, error, psycopg.Error) from None
+            if rows is None:
                 raise DriverError("The statement returned no rows; changes go through push.")
-            return [column.name for column in cursor.description], cursor.fetchmany(count)
+            return [column.name for column in cursor.description], rows
 
     def test(self, args: Dict[str, Any]) -> Any:
         result = super().test(args)
