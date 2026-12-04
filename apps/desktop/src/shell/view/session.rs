@@ -53,7 +53,7 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page: El, with_header: bo
             let has_pills = !pill_list.is_empty();
             // A long transcript's projection fills in above its newest rows on the frame after its first.
             let inputs = (
-                (p.theme, p.generation, p.dark, p.readable, opencode_ui::readability::stamp()),
+                (p.theme, p.generation, p.dark, p.readable, opencode_ui::readability::stamp(), session_view::pi_colors::on()),
                 opencode_i18n::locale().id(),
                 format!("{:?}", super::chrome::chrome()),
                 content_w.to_bits(),
