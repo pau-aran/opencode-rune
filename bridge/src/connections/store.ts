@@ -1,13 +1,13 @@
 // Where connections come from: the global `<stateDirectory>/connections.json` (or
 // `PI_RUNE_CONNECTIONS`), with the workspace's `<cwd>/.pi-rune/connections.json` merged on top by
 // `id`. A project can replace a config, but not mix fields from different trust domains, relax a
-// global policy or change its `env` and `stage`. A connection only the project defines is
+// global policy or change its `platform`, `env` or `stage`. A connection only the project defines is
 // `read-only`. Both files hold `{ "connections": [ … ] }`. A global config value may be a
 // `${ENV_VAR}` reference, expanded only when a driver runs; a project config value may not.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PLATFORMS, POLICIES, type Connection } from "./types";
+import { PLATFORMS, POLICIES, type Connection, type PlatformId, type Policy } from "./types";
 
 /**
  * Config keys a workspace file may not set: each names a program to run or redirects where the
@@ -46,6 +46,10 @@ export function loadConnections(cwd: string, stateDirectory: string | undefined,
         continue;
       }
       const base = merged.get(id);
+      if (project && base && Object.hasOwn(entry, "platform") && entry.platform !== base.fields.platform) {
+        errors.push(`${file}: ${id}: project override cannot change the connection platform`);
+        continue;
+      }
       const fields = mergeConnectionFields(base?.fields, entry, project ? "project" : "global");
       const problem = project ? projectConfigProblem(entry, fields.platform) : undefined;
       if (problem) errors.push(`${file}: ${id}: ${problem}`);
@@ -64,7 +68,6 @@ export function loadConnections(cwd: string, stateDirectory: string | undefined,
 function mergeConnectionFields(base: Record<string, unknown> | undefined, entry: Record<string, unknown>, source: "global" | "project"): Record<string, unknown> {
   if (!base) return entry;
   const next = { ...base, ...entry };
-  if (next.platform !== base.platform && !Object.hasOwn(entry, "config")) delete next.config;
   const basePolicy = base.policy === undefined ? "confirm-writes" : base.policy;
   const ceiling = POLICIES.findIndex((policy) => policy === basePolicy);
   if (ceiling < 0 && source === "project") next.policy = base.policy;
@@ -129,15 +132,16 @@ function readEntries(file: string, errors: string[]): Record<string, unknown>[] 
 }
 
 function toConnection(entry: Record<string, unknown>, origin: ConnectionEntry["origin"]): Connection | string {
-  const { id, stage, env = "dev", policy: requestedPolicy = "confirm-writes", config = {} } = entry;
-  const platform = PLATFORMS.find((platform) => platform === entry.platform);
-  if (!platform) return `${id}: unknown platform ${JSON.stringify(entry.platform)} (one of ${PLATFORMS.join(", ")})`;
-  const policy = POLICIES.find((policy) => policy === requestedPolicy);
-  if (!policy) return `${id}: unknown policy ${JSON.stringify(requestedPolicy)} (one of ${POLICIES.join(", ")})`;
-  if (typeof id !== "string" || typeof env !== "string" || (stage !== undefined && typeof stage !== "string") || !isRecord(config)) return `${id}: env and stage must be strings, config an object`;
+  // SAFETY: loadConnections checks the id before merging any entry.
+  const id = entry.id as string;
+  const { platform, stage, env = "dev", policy = "confirm-writes", config = {} } = entry;
+  if (!PLATFORMS.includes(platform as PlatformId)) return `${id}: unknown platform ${JSON.stringify(platform)} (one of ${PLATFORMS.join(", ")})`;
+  if (!POLICIES.includes(policy as Policy)) return `${id}: unknown policy ${JSON.stringify(policy)} (one of ${POLICIES.join(", ")})`;
+  if (typeof env !== "string" || (stage !== undefined && typeof stage !== "string") || !isRecord(config)) return `${id}: env and stage must be strings, config an object`;
+  // SAFETY: The membership checks above establish the platform and policy types.
   return {
-    id, platform, ...(stage ? { stage } : {}), env, config,
-    ...(origin === "project-only" ? { policy: "read-only", policy_note: PROJECT_ONLY_NOTE } : { policy }),
+    id, platform: platform as PlatformId, ...(stage ? { stage } : {}), env, config,
+    ...(origin === "project-only" ? { policy: "read-only", policy_note: PROJECT_ONLY_NOTE } : { policy: policy as Policy }),
   };
 }
 

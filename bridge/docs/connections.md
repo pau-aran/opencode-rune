@@ -4,7 +4,7 @@ The platform connection registry the plan (`connections-plan.md`) describes. Cod
 
 ## Config
 
-`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names) holds the user's global connections. `<workspace>/.pi-rune/connections.json` merges on top by `id`. A project-only connection is always `read-only`. List includes a `policy_note` explaining why, and inspect returns `{ policy_note, data }` with the driver output in `data`. For a global ID, the project can tighten the policy, but `env` and `stage` come from the global entry. A project `config` replaces the whole config; omit it to keep the global config. Fix invalid config reported by `list` before invoking drivers:
+`<state>/pi-rune/connections.json` (or the file `PI_RUNE_CONNECTIONS` names) holds the user's global connections. `<workspace>/.pi-rune/connections.json` merges on top by `id`. A project-only connection is always `read-only`. List includes a `policy_note` explaining why, and inspect returns `{ policy_note, data }` with the driver output in `data`. For a global ID, the project can tighten the policy but gets an error if it tries to change `platform`. `env` and `stage` come from the global entry. A project `config` replaces the whole config; omit it to keep the global config. Fix invalid config reported by `list` before invoking drivers:
 
 ```json
 { "connections": [

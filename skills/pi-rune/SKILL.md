@@ -116,7 +116,7 @@ When the workspace has configured connections (`<state>/pi-rune/connections.json
 - `platform_pull({ connection, query?, resource?, limit?, output_file? })`: read-only SQL in `query`, or a `resource` (a table to sample, `runs/…`, `logs/…`, an S3 key, `run_results`, a read-only MCP tool). Small results come back inline; larger ones, or any pull with `output_file` (`.parquet` / `.csv` inside the workspace), land in a file under `.pi-rune/data/` with a preview: read the file with your tools instead of pulling everything into chat.
 - `platform_push({ connection, action, payload, dry_run? })`: changes a system: `action: "sql"` with the SQL as `payload`, dbt `run` / `test` / `build` with a selection, Airflow `trigger_dag` / `pause_dag` / `unpause_dag` / `clear_task_instances`, S3 `put_object` / `copy_object` / `delete_object`, Databricks `run_job`, or an MCP tool name.
 
-Workspace-only connections are always `read-only`; list and inspect explain this in `policy_note`. A workspace override can tighten a global connection's policy but cannot change its `env` or `stage`. Put commands and credential endpoints in the global file, not the workspace file.
+Workspace-only connections are always `read-only`; list and inspect explain this in `policy_note`. A workspace override can tighten a global connection's policy but cannot change its `platform`, `env` or `stage`. Put commands and credential endpoints in the global file, not the workspace file.
 
 The connection's policy gates every push:
 
