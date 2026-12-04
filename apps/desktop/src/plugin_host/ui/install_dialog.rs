@@ -67,7 +67,7 @@ pub fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
             let body = vec![words(t!("rune.plugins.link.body").to_owned()), field].into_iter().chain(error).collect();
             (t!("rune.plugins.link.title"), body, vec![cancel, install])
         }
-        State::Cloning { what } => {
+        State::Cloning { what, .. } => {
             let busy = button(t!("rune.plugins.link.cloning"), ButtonVariant::Loading).build(k).key("plugin-install-busy");
             (t!("rune.plugins.link.title"), vec![words(what.clone())], vec![busy])
         }
@@ -106,7 +106,16 @@ pub fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
     sized_modal("plugin-install-dialog", p, DialogSize::Normal, Fit::Content, dialog_window(cx, *s.zoom), card)
 }
 
-/// Esc (`OverlayStack`): the dialog is answered No.
+/// Handles Escape while the install dialog owns focus, including during a non-cancellable clone.
+pub fn key(s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
+    if ev.key != rune::Key::Escape || !s.kernel.overlays.top().is_some_and(|top| top.id == OVERLAY_ID) {
+        return false;
+    }
+    dismiss(s, tx);
+    true
+}
+
+/// Dismisses a cancellable install dialog.
 pub fn dismiss(s: &mut App, tx: &mut Tx) {
     dispatch(s, Event::Cancel, tx);
 }

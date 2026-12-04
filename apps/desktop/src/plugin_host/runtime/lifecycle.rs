@@ -313,12 +313,17 @@ pub fn reload(app: &mut App, i: usize, prepared: Option<hot::Prepared>) {
     let prepared = match prepared {
         Some(prep) => prep,
         // A folder is read again on a worker, never on the app's thread.
-        None if p.origin.dir().is_some() => {
+        None if let Origin::Dir { files, .. } = &p.origin => {
             let (origin, manifest, id, deliver) = (p.origin.clone(), p.manifest.clone(), p.manifest.id.clone(), app.deliverer());
+            let snapshot = files.clone();
             tasks::run(move || {
                 let prepared = hot::prepare(&origin, &manifest);
                 deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
                     let Some(i) = app.plugins.find(&id) else { return };
+                    // A replacement or a newer reload already installed a different source snapshot.
+                    if !matches!(&app.plugins.list[i].origin, Origin::Dir { files, .. } if std::sync::Arc::ptr_eq(files, &snapshot)) {
+                        return;
+                    }
                     match prepared {
                         Ok(prep) => reload(app, i, Some(prep)),
                         Err(e) => console::push(&id, LogLevel::Error, &e),
