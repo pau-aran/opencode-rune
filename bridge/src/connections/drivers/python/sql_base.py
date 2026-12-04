@@ -31,8 +31,7 @@ from base import DEFAULT_LIST_LIMIT, DEFAULT_PULL_LIMIT, Driver, DriverError, in
 AS_WRITTEN = {"no_parameters": True}
 
 # Statements a pull may run. A database that can also enforce it does so in `begin_read_only`.
-READ_KEYWORDS = ("select", "with", "show", "describe", "desc", "explain", "values", "table")
-WRITE_TYPES = ("INSERT", "UPDATE", "DELETE", "MERGE", "UPSERT", "REPLACE", "CREATE", "CREATE OR REPLACE", "DROP", "ALTER")
+READ_KEYWORDS = ("select", "with", "show", "describe", "desc", "values", "table")
 
 
 def parse_host_port(host_port: str, default_port: Optional[int] = None) -> Tuple[str, Optional[int]]:
@@ -70,9 +69,12 @@ def require_read_only(query: str) -> None:
     statements = split_statements(query)
     if len(statements) != 1:
         raise DriverError(f"pull runs exactly one statement (got {len(statements)}); changes go through push.")
+    parsed = sqlparse.parse(statements[0])
     keyword = first_keyword(statements[0])
-    if keyword not in READ_KEYWORDS or sqlparse.parse(statements[0])[0].get_type() in WRITE_TYPES:
+    if keyword not in READ_KEYWORDS or (keyword in ("select", "with") and parsed[0].get_type() != "SELECT"):
         raise DriverError(f"pull runs read-only SQL ({', '.join(READ_KEYWORDS)}); {keyword.upper() or 'this'} goes through push.")
+    if any(token.ttype in sqlparse.tokens.Keyword and token.normalized == "INTO" for token in parsed[0].flatten()):
+        raise DriverError("SELECT INTO goes through push.")
 
 
 def sql_push_statements(platform: str, args: Dict[str, Any]) -> List[str]:
@@ -124,8 +126,9 @@ class SqlDriver(Driver):
         if self._engine is not None:
             self._engine.dispose()
 
-    def begin_read_only(self, conn: sa.engine.Connection) -> None:
-        """Make `conn`'s new transaction read-only, where the database can."""
+    def read_connection(self) -> sa.engine.Connection:
+        """Open a connection for pulls and dry runs; use native read-only transactions when available."""
+        return self.engine.connect()
 
     def explain(self, conn: sa.engine.Connection, statement: str) -> Any:
         rows = conn.exec_driver_sql(f"EXPLAIN {statement}", execution_options=AS_WRITTEN).fetchall()
@@ -192,8 +195,7 @@ class SqlDriver(Driver):
         elif not resource:
             raise DriverError("pull needs a query or a resource (a table name)")
         # Never committed: closing the connection rolls the transaction back.
-        with self.engine.connect() as conn:
-            self.begin_read_only(conn)
+        with self.read_connection() as conn:
             if query:
                 result = conn.exec_driver_sql(str(query), execution_options=AS_WRITTEN)
             else:
@@ -229,7 +231,7 @@ class SqlDriver(Driver):
                 continue
             try:
                 # A connection of its own, rolled back, so one failure does not abort the next.
-                with self.engine.connect() as conn:
+                with self.read_connection() as conn:
                     entry["plan"] = self.explain(conn, statement)
             except sa.exc.DBAPIError as error:
                 message = str(error.orig).strip()
