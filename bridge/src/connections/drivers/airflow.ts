@@ -10,6 +10,7 @@
 //   timeout_ms  — Per-request timeout in ms (default 30_000)
 
 import type { Driver, DriverContext, DriverRequest, DriverResult } from "../types";
+import { fitJsonString, jsonBytes } from "./json-cap";
 
 type ApiVersion = "v1" | "v2";
 
@@ -20,6 +21,8 @@ type AirflowClient = {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_LIMIT = 50;
+// A task log larger than this many UTF-8 bytes of JSON comes back as its end (where a failure shows).
+const MAX_LOG_BYTES = 64_000;
 
 export const airflowDriver: Driver = {
   async run(request: DriverRequest, context: DriverContext): Promise<DriverResult> {
@@ -181,7 +184,7 @@ async function runPull(client: AirflowClient, args: Record<string, unknown>): Pr
     const log = await client.request("GET", `/dags/${enc(dagId!)}/dagRuns/${enc(runId!)}/taskInstances/${enc(taskId!)}/logs/${tryNumber}`, {
       accept: "application/json, text/plain;q=0.9",
     });
-    return { dag_id: dagId, dag_run_id: runId, task_id: taskId, try_number: tryNumber, log };
+    return { dag_id: dagId, dag_run_id: runId, task_id: taskId, try_number: tryNumber, ...capLog(log) };
   }
 
   if (kind === "xcom") {
@@ -354,4 +357,12 @@ class AirflowHttpError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function capLog(log: unknown): Record<string, unknown> {
+  const text = typeof log === "string" ? log : (JSON.stringify(log) ?? "");
+  if (jsonBytes(log) <= MAX_LOG_BYTES) return { log };
+  const wrapper = { log: "", log_truncated: true, log_bytes: Buffer.byteLength(text) };
+  // The wrapper's empty `""` already counts the quotes `fitJsonString` budgets for.
+  return { ...wrapper, log: fitJsonString(text, MAX_LOG_BYTES - jsonBytes(wrapper) + 2, "tail") };
 }

@@ -13,8 +13,10 @@ the person's SSO in their browser, cached by the connector between runs), `wareh
 `private_key`) and `private_key_password` for `KEY_PAIR_AUTHENTICATOR`; `token` for
 `OAUTH_AUTHENTICATOR_TOKEN`; `options` go to SQLAlchemy's `create_engine`.
 
-Snowflake has no read-only transactions: a pull's read-only check is the statement's keyword, and
-DDL in a push commits as it runs.
+Every session sets `MULTI_STATEMENT_COUNT=1`, so Snowflake itself runs one statement per call
+whatever the account default. Snowflake has no read-only transactions: the pull's keyword check is
+only an early error, and a read-only connection needs a role granted only reads. DDL in a push
+commits as it runs.
 
 Not `snowflake.py`: run as a script, that name would shadow the `snowflake` package.
 """
@@ -90,6 +92,8 @@ class SnowflakeDriver(SqlDriver):
             if not get("token"):
                 raise DriverError("OAUTH_AUTHENTICATOR_TOKEN needs config.token")
             connect_args.setdefault("token", get("token"))
+        # Snowflake refuses a call with more than one statement, whatever the account or user default.
+        connect_args["session_parameters"] = {**(connect_args.get("session_parameters") or {}), "MULTI_STATEMENT_COUNT": 1}
         return {**options, "connect_args": connect_args}
 
     def private_key_der(self) -> bytes:

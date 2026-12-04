@@ -60,7 +60,7 @@ function stdioConn(policy: Connection["policy"] = "confirm-writes"): Connection 
     platform: "mcp",
     env: "dev",
     policy,
-    config: { command: process.execPath, args: ["-e", STDIO_MCP_SERVER] },
+    config: { command: process.execPath, args: ["-e", STDIO_MCP_SERVER], read_tools: ["echo", "delete_item"] },
   };
 }
 
@@ -143,10 +143,10 @@ describe("mcp driver (stdio)", () => {
     expect(blockedMutating.ok).toBe(false);
     expect((blockedMutating as { ok: false; error: string }).error).toContain("platform_push");
 
-    // Unannotated tools may write (MCP's default), so pull refuses them too.
-    const blockedUnannotated = await runDriver(c, "pull", { resource: "boom" }, ctx);
-    expect(blockedUnannotated.ok).toBe(false);
-    expect((blockedUnannotated as { ok: false; error: string }).error).toContain("not marked read-only");
+    // A tool outside config.read_tools goes through push, whatever its annotations.
+    const blockedUnlisted = await runDriver(c, "pull", { resource: "boom" }, ctx);
+    expect(blockedUnlisted.ok).toBe(false);
+    expect((blockedUnlisted as { ok: false; error: string }).error).toContain("config.read_tools");
   });
 
   test("pushes mutating tools through the policy gate and surfaces tool isError", async () => {
@@ -201,7 +201,7 @@ describe("mcp driver (streamable HTTP)", () => {
       platform: "mcp",
       env: "prod",
       policy: "full",
-      config: { url: srv.url, token: "tok-123" },
+      config: { url: srv.url, token: "tok-123", read_tools: ["query_metrics"] },
     };
     const res = await runDriver(c, "pull", { resource: "query_metrics", query: '{"metric":"cpu"}' }, { cwd: tmpdir(), env: {} });
     expect(res).toEqual({ ok: true, data: { content: [{ type: "text", text: "called:query_metrics" }], structuredContent: { metric: "cpu" } } });
