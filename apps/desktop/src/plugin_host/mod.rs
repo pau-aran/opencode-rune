@@ -468,6 +468,17 @@ fn notify_picker_inner(app: &mut App, kind: crate::pickers::Kind, only_new: bool
 
 /// Queues a server event for the plugins listening for its type, delivered on the next poll.
 pub fn server_event(app: &mut App, ty: &str, data: &serde_json::Value) {
+    // These Pi bridge events are the use itself, even before a window has drawn a plugin surface.
+    // Wake before looking for listeners so the first event isn't dropped or left buffered.
+    let pi_listener = match ty {
+        "pi.session.open" => Some("pi-sessions"),
+        "tui.toast.show" => Some("pi-toast"),
+        "pi.widget" => Some("pi-widget"),
+        _ => None,
+    };
+    if let Some(id) = pi_listener {
+        runtime::boot::ensure_plugin_running(app, id);
+    }
     let dormant_hit = dormant::listens(app, ty);
     let has_prefix_listener = app.plugins.running().any(|(_, p)| {
         p.half.events.borrow().iter().any(|(_, prefix, _, _)| ty.starts_with(prefix.as_str()))
