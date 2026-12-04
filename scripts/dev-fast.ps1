@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Runs `opencode-desktop` with the `dev-fast` profile (no PDB, 64 codegen units),
-  skips optional stories and the office feature crate via `--no-default-features --features knobs`,
+  skips optional stories and the office feature crate via `--no-default-features --features knobs,mcp`,
   and enables plugin hot reload (`--plugin-hot`).
 
 .EXAMPLE
@@ -17,7 +17,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$features = if ($Office -or $env:OPENCODE_DEV_OFFICE -eq '1') { 'knobs,office' } else { 'knobs' }
+$features = if ($Office -or $env:OPENCODE_DEV_OFFICE -eq '1') { 'knobs,mcp,office' } else { 'knobs,mcp' }
 
 Push-Location $root
 try {

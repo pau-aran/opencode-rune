@@ -32,7 +32,7 @@ The install embeds the built-in plugins so they stay compatible with the binary 
 ## Build the desktop app and bridge
 
 ```sh
-cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs
+cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs,mcp
 (cd bridge && bun install)
 ```
 

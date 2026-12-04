@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fast edit-compile-run loop for OpenCode (Rune) on macOS/Linux.
 # Uses the `dev-fast` profile (no DWARF, 64 codegen units), skips optional stories and
-# the office feature crate via `--no-default-features --features knobs`, and enables plugin hot reload.
+# the office feature crate via `--no-default-features --features knobs,mcp`, and enables plugin hot reload.
 #
 # Usage:
 #   scripts/dev-fast.sh [app args...]
@@ -11,9 +11,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-FEATURES="knobs"
+FEATURES="knobs,mcp"
 if [ "${OPENCODE_DEV_OFFICE:-0}" = "1" ]; then
-  FEATURES="knobs,office"
+  FEATURES="knobs,mcp,office"
 fi
 
 # Pi Rune: pick up the local Linux browser-engine feed built by scripts/browser-engine-feed.sh
