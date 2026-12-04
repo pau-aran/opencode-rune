@@ -32,6 +32,7 @@ Pi Rune gives Pi a GPU-accelerated desktop workspace — multi-session tabs, nes
 - **Review, files, terminal, and browser beside your chat:** Inspect changes in unified or split git diffs, browse project files with quick open, run commands in integrated terminal tabs, or open the embedded browser pane without leaving the window.
 - **Full Pi extension support:** Pi's interactive extension dialogs (`select`, `confirm`, `input`, `editor`) render as native forms, `notify` calls appear as toasts, and `setWidget` outputs display at the foot of the window.
 - **Providers, models, and Pi packages:** Manage API keys in **Settings → Providers**, choose which models appear in the picker under **Settings → Models**, and browse, install, or remove packages in **Settings → Pi packages**.
+- **MCP catalog:** Connect Snowflake, BigQuery, or Databricks in **Settings → Extensions → MCPs**. Results appear as tool output in the session. Use the switch to pause a server, or **Disconnect** to forget its saved credential.
 - **Customizable native UI:** Follows your system appearance or switches between light and dark themes, with custom UI, code, and terminal fonts, zoom, and keyboard shortcuts.
 
 <p align="center">
