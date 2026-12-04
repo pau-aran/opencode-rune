@@ -26,8 +26,9 @@ class PostgresDriver(SqlDriver):
     platform = "postgres"
     scheme = "postgresql+psycopg"
 
-    def begin_read_only(self, conn: sa.engine.Connection) -> None:
-        conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+    def read_connection(self) -> sa.engine.Connection:
+        # Override configured autocommit for reads and previews so the dialect starts a read-only transaction.
+        return self.engine.execution_options(isolation_level="READ COMMITTED", postgresql_readonly=True).connect()
 
     def test(self, args: Dict[str, Any]) -> Any:
         result = super().test(args)
