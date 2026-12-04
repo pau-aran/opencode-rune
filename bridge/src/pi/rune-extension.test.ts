@@ -3,9 +3,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { createBridgeSpawnOptions, resolveHostExtension } from "./pi-rune-env";
-import piRuneHost from "./pi-rune-extension";
-import { PiProcessPool } from "./pi/index";
+import { createBridgeSpawnOptions, resolveHostExtension } from "./rune-env";
+import piRuneHost from "./rune-extension";
+import { PiProcessPool } from "./index";
 
 describe("pi-rune host extension", () => {
   test("populates the pi_rune prompt section without overriding systemPrompt", () => {

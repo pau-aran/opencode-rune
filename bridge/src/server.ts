@@ -3,7 +3,7 @@ import { hostname, tmpdir } from "node:os";
 import { EventBus } from "./events";
 import { CatalogStore } from "./catalog/store";
 import { createBridgeRuntime, type BridgeRuntimeOptions } from "./runtime";
-import { createBridgeSpawnOptions, type BridgeEndpointRef } from "./pi-rune-env";
+import { createBridgeSpawnOptions, type BridgeEndpointRef } from "./pi/rune-env";
 import { createFormRoutes } from "./routes/form";
 import { createPiControlRoutes } from "./routes/pi-control";
 import { createSessionRoutes } from "./routes/session";

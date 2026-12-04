@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { runSessionCli } from "./cli";
-import { PI_RUNE_SKILL_MARKDOWN } from "./pi-rune-env";
+import { PI_RUNE_SKILL_MARKDOWN } from "./pi/rune-env";
 import { startBridgeServer } from "./server";
 import { registerBridgeService } from "./service-registration";
 
