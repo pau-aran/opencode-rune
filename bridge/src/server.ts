@@ -33,10 +33,10 @@ export function startBridgeServer(options: {
   const workspace = createWorkspace(events, options.stateDirectory, () => runtime.pool.sessions.list());
   const endpoint: BridgeEndpointRef = {};
   const browser = createBrowser(events, options.stateDirectory);
-  // `runtime` is created below; a push asks only after the server is up.
+  // `runtime` is created below; a push or catalog write asks only after the server is up.
   const approvals = (sessionID: string) => runtime.approval(sessionID);
   const connections = createConnections(options.stateDirectory, approvals);
-  const mcp = createMcpRoutes(createMcpHost(events, credentialFile()), events);
+  const mcp = createMcpRoutes(createMcpHost(events, credentialFile()), events, approvals);
   const runtime = createBridgeRuntime(options.version, workspace.resolveLocation, events, new CatalogStore(), {
     stateDirectory: options.stateDirectory,
     spawnOptions: createBridgeSpawnOptions({

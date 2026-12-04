@@ -15,7 +15,8 @@ const standIn = startStandIn(0, { tokenSeconds: 30 });
 const published: Array<{ type: string; data: unknown }> = [];
 const events = { publish: (type: string, data: unknown) => void published.push({ type, data }) };
 // SAFETY: the routes only call `publish`, with the contract's event types.
-const mcp = createMcpRoutes(createMcpHost(events as never, file), events as never);
+// The person approves every catalog write in these tests.
+const mcp = createMcpRoutes(createMcpHost(events as never, file), events as never, () => ({ signal: new AbortController().signal, ask: async () => true }));
 const fakeServer = { timeout() {} } as unknown as Bun.Server<PtySocketData>;
 const previous = { origin: process.env.PI_RUNE_MCP_DEV_ORIGIN, path: process.env.PATH };
 

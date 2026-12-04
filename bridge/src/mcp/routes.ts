@@ -6,15 +6,18 @@
 //   `metadata.source: "mcp"` keeps them out of the model provider list, as the app filters it
 //   (`features/connect/src/view.rs` `groups`, after `packages/app`).
 // - `/pi-rune/mcp/*`: the Pi extension, proving its session with a token the bridge derived for that
-//   session (as `browser/routes.ts`) instead of the bridge's password.
+//   session (as `browser/routes.ts`) instead of the bridge's password. A call to a tool the server
+//   does not annotate `readOnlyHint: true` runs only once the person approves it in the session's
+//   form dock, as a connections push (`Approval`, `translate/extension-ui.ts`).
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { EventBus } from "../events";
 import { requestDirectory } from "../local/git";
 import type { components, operations } from "../opencode-api";
 import type { Route } from "../routes/workspace";
+import type { Approval } from "../translate/extension-ui";
 import type { McpHost } from "./host";
-import type { McpState } from "./machine";
+import type { McpState, McpTool } from "./machine";
 import { startOAuth, type OAuthAttempt } from "./oauth";
 import { errorReply, toPiReply } from "./output";
 import { PROVIDERS, piToolName, providerByIntegration, type McpProvider, type Target } from "./providers";
@@ -24,13 +27,15 @@ type Schemas = components["schemas"];
 type Json<O extends keyof operations> = operations[O]["responses"] extends { 200: { content: { "application/json": infer T } } } ? T : never;
 
 const AGENT_PREFIX = "/pi-rune/mcp/";
+/** How long a write waits for the person's answer before it counts as declined. */
+const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 const IDS = PROVIDERS.map((provider) => provider.integrationID).join("|");
 const CREDENTIAL = new URLPattern({ pathname: `/api/credential/:credentialID(${IDS})` });
 const integrationPath = (tail = "") => new URLPattern({ pathname: `/api/integration/:integrationID(${IDS})${tail}` });
 
 export type McpRoutes = ReturnType<typeof createMcpRoutes>;
 
-export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">) {
+export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">, approvals: (sessionID: string) => Approval | undefined) {
   const secret = randomBytes(32);
   const token = (sessionID: string) => createHmac("sha256", secret).update(sessionID).digest("hex");
   const attempts = new Map<string, { provider: McpProvider; attempt: OAuthAttempt }>();
@@ -182,8 +187,16 @@ export function createMcpRoutes(host: McpHost, events: Pick<EventBus, "publish">
       const name = typeof body.name === "string" ? body.name : "";
       const provider = PROVIDERS.find((candidate) => name.startsWith(`${candidate.name}_`));
       if (!provider) return Response.json(errorReply(`Unknown tool ${name}.`));
+      const input = record(body.input);
+      // Bound to the session's run when the call arrived; without one, a write is declined.
+      const approval = approvals(request.headers.get("x-pi-rune-session")!);
+      const approve = async (tool: McpTool) => {
+        if (tool.annotations?.readOnlyHint === true) return true;
+        const prompt = { title: `Allow ${provider.title} ${tool.name}?`, message: `${provider.title} does not mark ${tool.name} read-only.\n${JSON.stringify(input, null, 2)}`, timeout: CONFIRM_TIMEOUT_MS };
+        return approval ? approval.ask(prompt, request.signal) : false;
+      };
       try {
-        return Response.json(toPiReply(await host.call(provider.name, name, record(body.input), request.signal)));
+        return Response.json(toPiReply(await host.call(provider.name, name, input, request.signal, approve)));
       } catch (error) {
         return Response.json(errorReply(error instanceof Error ? error.message : String(error)));
       }
