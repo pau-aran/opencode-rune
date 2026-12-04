@@ -74,6 +74,7 @@ export const CATALOG: Catalog = {
       { name: "aws_session_token", secret: true },
       { name: "aws_endpoint_url" },
       { name: "bucket" },
+      { name: "max_download_bytes" },
     ],
     dryRun: true,
   },

@@ -10,7 +10,8 @@
 Config (DataHub's `aws_config`): `aws_profile` (a named or SSO profile: run `aws sso login` first),
 or `aws_access_key_id` / `aws_secret_access_key` / `aws_session_token`, else boto3's default chain;
 `aws_role` (an ARN, or a list of ARNs / `{ RoleArn, ExternalId, ... }` assumed in turn);
-`aws_region`; `aws_endpoint_url` (an S3-compatible server); `bucket` (the default bucket).
+`aws_region`; `aws_endpoint_url` (an S3-compatible server); `bucket` (the default bucket);
+`max_download_bytes` (the largest object a pull downloads; default 1 GiB).
 
 An object is `s3://bucket/key`; without the scheme it is a key of `bucket`, or `bucket/key` when no
 `bucket` is configured.
@@ -19,7 +20,8 @@ An object is `s3://bucket/key`; without the scheme it is a key of `bucket`, or `
 - `inspect`: no target lists buckets (or the default bucket's top level); a bucket or prefix lists
   its prefixes and objects; an object describes it, with the schema of a Parquet object.
 - `pull`: `resource` an object. Parquet and CSV objects answer `limit` rows like a SQL pull; any
-  other object downloads to `output_file` or `.pi-rune/data/`, with a text preview.
+  other object up to `max_download_bytes` downloads to `output_file` or `.pi-rune/data/`, with a
+  text preview.
 - `push`: `put_object` `{ key, file | content, content_type? }` (`file` a workspace path),
   `copy_object` `{ source, destination }`, `delete_object` `{ key }`. `dry_run` checks the objects
   and says what would change.
@@ -38,6 +40,7 @@ from base import DEFAULT_LIST_LIMIT, DEFAULT_PULL_LIMIT, Driver, DriverError, da
 from protocol import serve
 
 PREVIEW_BYTES = 4_000
+DEFAULT_MAX_DOWNLOAD_BYTES = 1024**3
 TABLE_SUFFIXES = (".parquet", ".csv")
 
 
@@ -215,7 +218,7 @@ class S3Driver(Driver):
         if key.lower().endswith(TABLE_SUFFIXES) and (not output_file or str(output_file).endswith(TABLE_SUFFIXES)):
             columns, rows = self.sample(bucket, key, head["ContentLength"], limit + 1)
             return table_result(self.connection, self.cwd, columns, rows[:limit], len(rows) > limit, output_file)
-        return self.download(bucket, key, output_file)
+        return self.download(bucket, key, head["ContentLength"], output_file)
 
     def sample(self, bucket: str, key: str, size: int, count: int) -> Tuple[List[str], List[Any]]:
         """The first `count` rows of a Parquet or CSV object."""
@@ -239,7 +242,10 @@ class S3Driver(Driver):
         body.close()
         return columns, rows
 
-    def download(self, bucket: str, key: str, output_file: Optional[str]) -> Dict[str, Any]:
+    def download(self, bucket: str, key: str, size: int, output_file: Optional[str]) -> Dict[str, Any]:
+        cap = int(self.config.get("max_download_bytes") or DEFAULT_MAX_DOWNLOAD_BYTES)
+        if size > cap:
+            raise DriverError(f"s3://{bucket}/{key} is {size:,} bytes, over the {cap:,}-byte download cap; raise config.max_download_bytes to pull it")
         path = workspace_data_path(self.cwd, output_file or self.default_download(key))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "xb", opener=private_data_file) as handle:
