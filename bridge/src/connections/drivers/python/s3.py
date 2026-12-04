@@ -11,7 +11,7 @@ Config (DataHub's `aws_config`): `aws_profile` (a named or SSO profile: run `aws
 or `aws_access_key_id` / `aws_secret_access_key` / `aws_session_token`, else boto3's default chain;
 `aws_role` (an ARN, or a list of ARNs / `{ RoleArn, ExternalId, ... }` assumed in turn);
 `aws_region`; `aws_endpoint_url` (an S3-compatible server); `bucket` (the default bucket);
-`max_download_bytes` (the largest object a pull downloads; default 1 GiB).
+`max_download_bytes` (the most bytes one pull or inspect reads; default 1 GiB).
 
 An object is `s3://bucket/key`; without the scheme it is a key of `bucket`, or `bucket/key` when no
 `bucket` is configured.
@@ -21,7 +21,8 @@ An object is `s3://bucket/key`; without the scheme it is a key of `bucket`, or `
   its prefixes and objects; an object describes it, with the schema of a Parquet object.
 - `pull`: `resource` an object. Parquet and CSV objects answer `limit` rows like a SQL pull; any
   other object up to `max_download_bytes` downloads to `output_file` or `.pi-rune/data/`, with a
-  text preview.
+  text preview. Every read is a ranged GET pinned to the version (or ETag) `head_object` saw and
+  counted against `max_download_bytes`; a failed download leaves no file.
 - `push`: `put_object` `{ key, file | content, content_type? }` (`file` a workspace path),
   `copy_object` `{ source, destination }`, `delete_object` `{ key }`. `dry_run` checks the objects
   and says what would change.
@@ -31,6 +32,7 @@ import csv
 import io
 import os
 import re
+import shutil
 from typing import Any, Dict, List, Optional, Tuple
 
 import boto3
@@ -41,6 +43,7 @@ from protocol import serve
 
 PREVIEW_BYTES = 4_000
 DEFAULT_MAX_DOWNLOAD_BYTES = 1024**3
+DOWNLOAD_CHUNK_BYTES = 8 << 20
 TABLE_SUFFIXES = (".parquet", ".csv")
 
 
@@ -76,10 +79,14 @@ def assume_roles(session: boto3.Session, roles: Any, region: Optional[str]) -> b
 
 
 class RangeReader(io.RawIOBase):
-    """An object read with ranged GETs, so Parquet's footer is read without the whole object."""
+    """An object read with ranged GETs, so Parquet's footer is read without the whole object. Each GET
+    is pinned to the version `head` describes (its VersionId, else its ETag), so an overwrite fails
+    the read instead of changing its size, and all GETs together read at most `budget` bytes."""
 
-    def __init__(self, client: Any, bucket: str, key: str, size: int) -> None:
-        self.client, self.bucket, self.key, self.size, self.position = client, bucket, key, size, 0
+    def __init__(self, call: Any, bucket: str, key: str, head: Dict[str, Any], budget: int) -> None:
+        self.call, self.bucket, self.key, self.size, self.position = call, bucket, key, head["ContentLength"], 0
+        self.budget, self.remaining = budget, budget
+        self.pin = {name: head[field] for name, field in (("VersionId", "VersionId"), ("IfMatch", "ETag")) if head.get(field)}
 
     def readable(self) -> bool:
         return True
@@ -98,7 +105,16 @@ class RangeReader(io.RawIOBase):
         end = min(self.position + len(buffer), self.size)
         if end <= self.position:
             return 0
-        body = self.client.get_object(Bucket=self.bucket, Key=self.key, Range=f"bytes={self.position}-{end - 1}")["Body"].read()
+        if self.remaining <= 0:
+            raise DriverError(f"Reading s3://{self.bucket}/{self.key} passes the {self.budget:,}-byte download cap; raise config.max_download_bytes to pull it")
+        end = min(end, self.position + self.remaining)
+        wanted = end - self.position
+        stream = self.call("get_object", Bucket=self.bucket, Key=self.key, Range=f"bytes={self.position}-{end - 1}", **self.pin)["Body"]
+        body = stream.read(wanted + 1)
+        stream.close()
+        if len(body) > wanted:
+            raise DriverError(f"s3://{self.bucket}/{self.key}: the server ignored the byte range of a read")
+        self.remaining -= len(body)
         buffer[: len(body)] = body
         self.position += len(body)
         return len(body)
@@ -194,15 +210,21 @@ class S3Driver(Driver):
             **({"metadata": head["Metadata"]} if head.get("Metadata") else {}),
         }
         if key.lower().endswith(".parquet"):
-            parquet = self.parquet(bucket, key, head["ContentLength"])
+            parquet = self.parquet(bucket, key, head)
             result["row_count"] = parquet.metadata.num_rows
             result["columns"] = [{"name": field.name, "type": str(field.type), "nullable": field.nullable} for field in parquet.schema_arrow]
         return json_value(result)
 
-    def parquet(self, bucket: str, key: str, size: int) -> Any:
+    def reader(self, bucket: str, key: str, head: Dict[str, Any]) -> RangeReader:
+        return RangeReader(self.call, bucket, key, head, self.download_cap())
+
+    def download_cap(self) -> int:
+        return int(self.config.get("max_download_bytes") or DEFAULT_MAX_DOWNLOAD_BYTES)
+
+    def parquet(self, bucket: str, key: str, head: Dict[str, Any]) -> Any:
         import pyarrow.parquet as pq
 
-        return pq.ParquetFile(io.BufferedReader(RangeReader(self.client, bucket, key, size), buffer_size=1 << 20))
+        return pq.ParquetFile(io.BufferedReader(self.reader(bucket, key, head), buffer_size=1 << 20))
 
     def pull(self, args: Dict[str, Any]) -> Any:
         if not args.get("resource"):
@@ -216,14 +238,14 @@ class S3Driver(Driver):
         limit = int_arg(args, "limit", DEFAULT_PULL_LIMIT)
         output_file = args.get("output_file")
         if key.lower().endswith(TABLE_SUFFIXES) and (not output_file or str(output_file).endswith(TABLE_SUFFIXES)):
-            columns, rows = self.sample(bucket, key, head["ContentLength"], limit + 1)
+            columns, rows = self.sample(bucket, key, head, limit + 1)
             return table_result(self.connection, self.cwd, columns, rows[:limit], len(rows) > limit, output_file)
-        return self.download(bucket, key, head["ContentLength"], output_file)
+        return self.download(bucket, key, head, output_file)
 
-    def sample(self, bucket: str, key: str, size: int, count: int) -> Tuple[List[str], List[Any]]:
+    def sample(self, bucket: str, key: str, head: Dict[str, Any], count: int) -> Tuple[List[str], List[Any]]:
         """The first `count` rows of a Parquet or CSV object."""
         if key.lower().endswith(".parquet"):
-            parquet = self.parquet(bucket, key, size)
+            parquet = self.parquet(bucket, key, head)
             columns = parquet.schema_arrow.names
             rows: List[Any] = []
             for batch in parquet.iter_batches(batch_size=min(count, 10_000)):
@@ -231,7 +253,7 @@ class S3Driver(Driver):
                 if len(rows) >= count:
                     break
             return columns, rows[:count]
-        body = self.call("get_object", Bucket=bucket, Key=key)["Body"]
+        body = io.BufferedReader(self.reader(bucket, key, head), buffer_size=1 << 20)
         reader = csv.reader(io.TextIOWrapper(body, encoding="utf-8", newline=""))
         columns = next(reader, [])
         rows = []
@@ -239,17 +261,21 @@ class S3Driver(Driver):
             rows.append(row)
             if len(rows) >= count:
                 break
-        body.close()
         return columns, rows
 
-    def download(self, bucket: str, key: str, size: int, output_file: Optional[str]) -> Dict[str, Any]:
-        cap = int(self.config.get("max_download_bytes") or DEFAULT_MAX_DOWNLOAD_BYTES)
+    def download(self, bucket: str, key: str, head: Dict[str, Any], output_file: Optional[str]) -> Dict[str, Any]:
+        size, cap = head["ContentLength"], self.download_cap()
         if size > cap:
             raise DriverError(f"s3://{bucket}/{key} is {size:,} bytes, over the {cap:,}-byte download cap; raise config.max_download_bytes to pull it")
         path = workspace_data_path(self.cwd, output_file or self.default_download(key))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "xb", opener=private_data_file) as handle:
-            self.call("download_fileobj", Bucket=bucket, Key=key, Fileobj=handle)
+            try:
+                shutil.copyfileobj(self.reader(bucket, key, head), handle, DOWNLOAD_CHUNK_BYTES)
+            except BaseException:
+                handle.close()
+                os.remove(path)
+                raise
         result: Dict[str, Any] = {"file": os.path.relpath(path, self.cwd), "size": os.path.getsize(path)}
         with open(path, "rb") as handle:
             head = handle.read(PREVIEW_BYTES + 1)
