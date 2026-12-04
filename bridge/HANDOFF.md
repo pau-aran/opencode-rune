@@ -45,6 +45,20 @@ Merged: upstream `dev` to `301cf1be`; `fixes` (Ctrl+L stays with a focused termi
 
 Open: `cargo clippy -- -D warnings` stops on two upstream diagnostics (`features/settings/src/lib.rs:273`, `crates/session-view/src/timeline/mod.rs:720`); out-of-scope Pi models are hidden through `time.released: 1` (`src/catalog/map.ts`); extension providers cannot log in from the app because `pi auth login` does not load extensions (use Pi's `/login`); browser engine for local builds (`NotPublished` from Anomaly's feed) is being handled separately.
 
+## MCP catalog (2026-12-04, `feat/mcp-catalog-bridge`)
+
+The bridge hosts a built-in MCP catalog: Snowflake, BigQuery, Databricks (`src/mcp/`, research and choices in `docs/mcp-catalog.md`).
+
+- **Servers and seam.** `GET /api/mcp` always lists `snowflake`, `bigquery`, `databricks`, with integration IDs `mcp-*`. A server with no credential is `needs_auth` ("in the catalog"). After connecting it is `connected` / `pending` / `disabled` / `failed`, or `needs_auth` with a message when only a new sign-in helps.
+- **Integrations.** `/api/integration` lists the three with `metadata.source: "mcp"` (hidden from the provider Connect list). Their methods are Snowflake OAuth (`snowflake-oauth`, form `url`) + key (form `url`), BigQuery external (`gcloud`, form `project`), and Databricks OAuth (`databricks-oauth`, form `host`) + key (form `host`). OAuth runs as attempts with `mode: "auto"`, `paste: true`, a loopback redirect, and `complete` accepting the pasted redirect URL or a code. A connect saves the credential only if the server answers; otherwise it answers `400` with the server's reason. The credential connection's `id` is the integration ID and its `label` is the account host, project or workspace host. `DELETE /api/credential/mcp-*` disconnects. `POST /api/experimental/mcp/{server}/connect|disconnect` is the switch.
+- **Lifecycle.** One SDK client (`@modelcontextprotocol/sdk`, Streamable HTTP) per server, opened lazily (status list, tool sync, call) and closed on switch-off, disconnect and shutdown. Per-server machine in `src/mcp/machine.ts`; OAuth attempt machine in `src/mcp/oauth.ts`. Tokens refresh before expiry and on a 401, one refresh at a time. BigQuery asks `gcloud auth application-default print-access-token`.
+- **Credentials.** `<config>/pi-rune/mcp-credentials.json` (`XDG_CONFIG_HOME`, `~/Library/Application Support`, `%APPDATA%`), mode 0600, never Pi's `auth.json`.
+- **Tools in Pi.** `src/mcp/extension.ts` (passed with `--extension` like the browser tools; `PI_RUNE_MCP_TOKEN`) registers `snowflake_*`, `bigquery_*`, `databricks_*` under a namespace per server. It re-syncs before each run (retrying failed servers) and each turn, so toggles apply without restarting Pi. Results are text tool output. The longest row list is cut to 100 rows and text to 30,000 characters, with a note. Auth failures come back as tool errors that say to reconnect in Settings › Extensions › MCPs. Each namespace gets two prompt guidelines (read-only unless asked, LIMIT, summarise).
+- **Events.** `mcp.status.changed { server }` on every status change; `integration.updated` and `credential.updated { integrationID, credentialID }` on connect and disconnect.
+- **Dev stand-in.** `bun run tools/mcp-stand-in.ts 4192` serves Streamable HTTP MCP with auto-approving OAuth, the PAT `dev-pat` and a scripted model at `/v1/chat/completions`. `PI_RUNE_MCP_DEV_ORIGIN=http://127.0.0.1:4192` sends every catalog server there. Only a bridge run from source honours it; a compiled bridge ignores it.
+- **Not verified against the real services** (no accounts). Open questions: whether Snowflake's MCP endpoint accepts `LOCAL_APPLICATION` tokens, and whether Databricks accepts the `databricks-cli` client from a third-party app. PAT methods are the fallback for both (`docs/mcp-catalog.md`).
+- **Pi 1.7+ has its own MCP support** (`pi.registerMcpServer`, `mcp.json`). The catalog stays bridge-hosted so one client serves every Pi process, the app gets status and switches, and credentials stay out of Pi.
+
 ## Known gaps
 
 1. **Clippy**: ~300 pre-existing upstream diagnostics; fixes on branch `upstream-clippy`, not merged (merge cost). Decide: merge, offer upstream, or ignore.
@@ -53,6 +67,7 @@ Open: `cargo clippy -- -D warnings` stops on two upstream diagnostics (`features
 4. About page still shows OpenCode's wordmark and credits; the web build (`apps/web`) still reads unrenamed locale files.
 5. Deleting a session whose prompt is queued returns 409; interrupt first.
 6. Embedded-plugins (packaged) build with the skip list is not checked yet.
+7. On `main` (`dacdd5f1`), `bun test` fails 2 tests that predate the MCP catalog: the contract replay (`GET/POST /api/session` `agent` and `model.variant` shape) and `catalog routes` (an extra `/skill` command).
 
 ## Next
 
