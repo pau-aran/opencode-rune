@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "app": "opencode",
+  "artifact": "desktop-rune",
+  "channel": "dev",
+  "sequence": 1796489516,
+  "release": {
+    "version": "0.0.1",
+    "notes_url": "https://github.com/pau-aran/pi-rune/releases/tag/v0.0.1",
+    "rollout_percent": 100,
+    "targets": {
+      "linux-x64-appimage": {
+        "url": "https://github.com/pau-aran/pi-rune/releases/download/v0.0.1/Pi-Rune-0.0.1-linux-x64.AppImage",
+        "size": 106002936,
+        "sha256": "7cac5df5c291f6b79909718a1a6c8e4dd1da8438ed94ad1f7c1c49469078a932"
+      },
+      "linux-x64-deb": {
+        "url": "https://github.com/pau-aran/pi-rune/releases/download/v0.0.1/Pi-Rune-0.0.1-linux-x64.deb",
+        "size": 86026512,
+        "sha256": "26389fc67818a458c373feaca15addbdb7e8f838b51652a939dadf16ed0556d1"
+      },
+      "windows-x64": {
+        "url": "https://github.com/pau-aran/pi-rune/releases/download/v0.0.1/Pi-Rune-0.0.1-windows-x64.zip",
+        "size": 123515020,
+        "sha256": "44091bb5641dc3f1e86cb9513f050f048d461e5745ca209494dd06548a9f2e0b"
+      },
+      "windows-x64-zst": {
+        "url": "https://github.com/pau-aran/pi-rune/releases/download/v0.0.1/Pi-Rune-0.0.1-windows-x64.tar.zst",
+        "size": 94802574,
+        "sha256": "ab89d350d1ad25c3a8c46edb4827e1f448bf5abd780a2b48ded2ac1bb4f22fcb"
+      },
+      "linux-x64-rpm": {
+        "url": "https://github.com/pau-aran/pi-rune/releases/download/v0.0.1/Pi-Rune-0.0.1-linux-x64.rpm",
+        "size": 85994397,
+        "sha256": "54fff4ba4bbc4af048fc7c9c5f5012e23f8875e6d173ca814961e6b94d777490"
+      }
+    }
+  }
+}
