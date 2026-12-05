@@ -103,15 +103,29 @@ jobs:
           cd out
           rm -f SHA256SUMS
           sha256sum -- * > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Pi Rune $GITHUB_REF_NAME" --generate-notes -- *
+          # A re-pushed tag or a re-run finds its release already there: replace its assets
+          # rather than fail on `gh release create`.
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber -- *
+          else
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Pi Rune $GITHUB_REF_NAME" --generate-notes -- *
+          fi
       - name: Publish the update feed
         env:
           PI_RUNE_UPDATE_KEY: ${{ secrets.PI_RUNE_UPDATE_KEY }}
         run: |
+          # Only the newest version tag owns the feed: an older tag pushed again must not roll
+          # installed builds back to it.
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$newest" != "$GITHUB_REF_NAME" ]; then
+            echo "$GITHUB_REF_NAME isn't the newest version tag ($newest); leaving the update feed alone."
+            exit 0
+          fi
           bash .github/release/pi-publish-feed.sh out docs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/release
+          git diff --cached --quiet && { echo "The update feed is unchanged."; exit 0; }
           git commit -m "Publish the $GITHUB_REF_NAME update feed [skip ci]"
           for attempt in 1 2 3; do
             git push origin HEAD:main && exit 0
